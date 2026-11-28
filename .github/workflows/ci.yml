@@ -39,7 +39,8 @@ jobs:
         extras: [core]
         include:
           - {python: "3.9", os: ubuntu-24.04, extras: core}
-          # Optional extras (MuJoCo, OpenCV, PyAV, sounddevice, pyarrow) on the oldest and newest Python.
+          # Optional extras (MuJoCo, OpenCV, PyAV, sounddevice, pyarrow) on the oldest and newest Python
+          # (on 3.9 the sim extra installs nothing: mujoco 3.16 needs 3.10+).
           - {python: "3.9", os: ubuntu-24.04, extras: all}
           - {python: "3.13", os: ubuntu-latest, extras: all}
           # The core is pure Python; check it imports and runs on macOS too.

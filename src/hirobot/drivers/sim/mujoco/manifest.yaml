@@ -2,7 +2,7 @@
 sdk:
   - distribution: mujoco
     module: mujoco
-    minimum: "3.0"
-    install: pip install 'hirobot[sim]'
+    minimum: "3.16"
+    install: pip install 'hirobot[sim]' (Python 3.10+)
 verified: []
 maintainers: []

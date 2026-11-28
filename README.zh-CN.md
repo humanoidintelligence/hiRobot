@@ -145,7 +145,7 @@ hirobot info --config ur_ur5e      # 固定基座机械臂
 
 ### 仿真
 
-先在 MuJoCo G1 上调试控制代码。安装 extra 并获取 G1 模型
+先在 MuJoCo G1 上调试控制代码（需要 Python 3.10+，mujoco 3.16 的要求）。安装 extra 并获取 G1 模型
 （[命令](docs/setup/unitree.zh-CN.md#5-mujocog1可选)），然后在查看器中打开：
 
 ```bash

@@ -175,8 +175,8 @@ hirobot info --config ur_ur5e      # a fixed-base arm
 
 ### Simulation
 
-Debug control code on a MuJoCo G1 first. Install the extra and fetch the G1
-model ([commands](docs/setup/unitree.md#5-mujoco-g1-optional)), then open it in
+Debug control code on a MuJoCo G1 first (Python 3.10+, which mujoco 3.16 needs).
+Install the extra and fetch the G1 model ([commands](docs/setup/unitree.md#5-mujoco-g1-optional)), then open it in
 the viewer:
 
 ```bash

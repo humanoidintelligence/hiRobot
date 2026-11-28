@@ -4,6 +4,17 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.10] - 2026-11-28
+
+`sim` extra 在它支持的每个 Python 上都能装上了。
+
+### 变更
+
+- **不兼容**：`sim` extra 需要 mujoco 3.16 及以上、Python 3.10 及以上（`mujoco>=3.16; python_version >= '3.10'`；
+  `ik` extra 和 MuJoCo 驱动的 `minimum` 跟着改）。以前在 Python 3.9 上 `pip install 'hirobot[sim]'` 会选到没有 3.9 wheel 的
+  mujoco 3.5，从源码构建失败。3.16 之前的 mujoco 会去掉 URDF 网格路径里的目录，Fourier GR1 模型加载不了，H1-2 和 GR1T2
+  模型保持不住初始姿态。现在 Python 3.9 上这个 extra 什么都不装，仿真以外的功能照旧。
+
 ## [0.0.9] - 2026-11-28
 
 组装体里某个部件上的全身控制器在仿真里照常运行，应用也能读到它。插件包可以带自己的配置。
@@ -323,6 +334,7 @@
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.6...v0.0.7

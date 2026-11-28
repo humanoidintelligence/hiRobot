@@ -5,6 +5,20 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.10] - 2026-11-28
+
+The `sim` extra installs again on every Python it supports.
+
+### Changed
+
+- **breaking**: the `sim` extra needs mujoco 3.16 or newer and Python 3.10 or newer
+  (`mujoco>=3.16; python_version >= '3.10'`; the `ik` extra and the MuJoCo driver's
+  `minimum` follow). On Python 3.9, `pip install 'hirobot[sim]'` picked mujoco 3.5,
+  which has no 3.9 wheel, and failed building it from source. Before 3.16, mujoco
+  dropped the directories from URDF mesh paths, so the Fourier GR1 models did not
+  load, and the H1-2 and GR1T2 models did not hold their home pose. On Python 3.9
+  the extra now installs nothing; everything except simulation works as before.
+
 ## [0.0.9] - 2026-11-28
 
 Whole-body controllers on a part of an assembly keep running in simulation, and
@@ -505,6 +519,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.6...v0.0.7
