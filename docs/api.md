@@ -102,6 +102,7 @@ finally:
 | `observation_features`, `flatten_observation`, `action_features`, `flatten_action`, `image_features` | functions | `hirobot.core.features` | `Observation` / `Action` as named vectors (see [Features](#features)) |
 | `pose_compose`, `pose_inverse`, `pose_from_matrix`, `pose_from_axis_angle`, ... | functions | `hirobot.geometry.transforms` | Pose math on 7-vector poses `[x, y, z, qx, qy, qz, qw]` (not re-exported from `hirobot`) |
 | `Kinematics`, `BodyPoses` | classes | `hirobot.geometry.kinematics` | Forward kinematics of an MJCF model (see [Kinematics](#kinematics); not re-exported from `hirobot`) |
+| `camera_pose_in_base` | function | `hirobot.geometry.kinematics` | A camera's pose in the robot's base frame at an observation (see [Kinematics](#kinematics)) |
 | `__version__` | str | `hirobot` | Package version |
 
 The interfaces and registries for cameras, end-effectors and audio are in `hirobot.devices.camera`,
@@ -222,7 +223,21 @@ observation carries the same image object and the same stamp (`t`, `seq`), so
 treat images as read-only. `camera_fps: null` renders a camera without `fps` on
 every observation. The first observation after `connect`, `reset` or `set_state`
 always renders. A `mujoco` body on its own takes the same `camera_fps` driver
-option.
+option. A MuJoCo camera declared `depth: true` also renders `Observation.depth`
+with each frame (same stamp; metres along the optical axis, 0 where nothing is
+hit); the G1 sim configs (`unitree_g1_mujoco*`, `unitree_g1_dex3_mujoco`) turn it
+on for the head camera.
+
+A simulated base reports the world ground truth, `base_frame="world"`.
+`sim.odom: {drift: {pos_std, yaw_std, seed}}` (on a `mujoco` body on its own, the
+`odom` driver option) adds a planar random walk in x, y and yaw: the base pose and
+linear velocity are reported in a drifting `"odom"` frame and the truth goes to
+`extra["world_base_position"]` / `extra["world_base_orientation"]`. Each control
+period adds Gaussian steps of `pos_std * sqrt(dt)` (m) to x and y and
+`yaw_std * sqrt(dt)` (rad) to yaw; z, roll and pitch are untouched. Both default to
+0. `reset(seed)` starts the drift again from zero once its gain ramp is done,
+seeded by `seed` (else the configured `seed`; `null` draws one), so the same seed
+gives the same drift. In a shared world each body drifts on its own.
 
 To rehearse a motion in simulation before running it on hardware you can also
 open the real robot with `read_only: true`, build its `*_mujoco` config as a
@@ -370,7 +385,7 @@ which first calls `require_sdk` (below).
 | Name | Class | Module | Target |
 |---|---|---|---|
 | `toy` | `ToyRobot` | `drivers/sim/toy/` | Toy kinematic integrator, no dependencies. A floating-base toy reports `base_linear_acceleration` as an IMU does, `[0, 0, 9.81]` at rest |
-| `mujoco` | `MujocoRobot` | `drivers/sim/mujoco/` | MuJoCo physics, a robot of its own; renders cameras that have a `mount`, at their `fps` (`camera_fps`, default 30, for a camera without one; `None`: every observation); `ee_poses` for end-effectors that have a `frame`; `set_state` starts it from a measured pose. With a floating base, `base_linear_acceleration` is what an IMU accelerometer reads, as on the real Unitree G1: specific force (acceleration minus gravity) in the base frame, m/s², about `[0, 0, 9.81]` upright at rest; a welded base reads `[0, 0, 9.81]` |
+| `mujoco` | `MujocoRobot` | `drivers/sim/mujoco/` | MuJoCo physics, a robot of its own; renders cameras that have a `mount`, at their `fps` (`camera_fps`, default 30, for a camera without one; `None`: every observation); `ee_poses` for end-effectors that have a `frame`; `set_state` starts it from a measured pose. With a floating base the base pose is the world truth (`base_frame="world"`), or a drifting `"odom"` one with the `odom` option (see [`make_robot`](#make_robotconfig-overridesnone-simnone---robot)); `base_linear_acceleration` is what an IMU accelerometer reads, as on the real Unitree G1: specific force (acceleration minus gravity) in the base frame, m/s², about `[0, 0, 9.81]` upright at rest; a welded base reads `[0, 0, 9.81]` |
 | `unitree_sdk2` | `UnitreeRobot` | `drivers/body/unitree/sdk2/` | Unitree G1 / H1 / H1-2 / H2 |
 | `fourier_grx` | `FourierRobot` | `drivers/body/fourier/grx/` | Fourier GR1T1 / GR1T2 |
 | `agibot_gdk` | `AgibotG1Robot` | `drivers/body/agibot/gdk/` | AgiBot G1 (精灵 G01): arms, waist, head and grippers over the GDK's DDS topics; chassis over its controller box |
@@ -439,7 +454,7 @@ promise that two threads sending at once get any particular order.
 | `direct_joints` | class attribute | Joints a caller may command by name beside a non-joint mode. Empty by default |
 | `cartesian_targets` | property | End-effectors that take `CARTESIAN` pose targets: every end-effector when `CARTESIAN` is in `action_modes`, else none. Overridden by robots that track only some |
 | `cameras`, `microphones`, `speakers` | attributes | Attached devices by name: camera drivers, microphones and speakers. Empty on a bare driver; the assembly `make_robot` builds fills them, and every layer passes them up. See [Extension points](#extension-points-cameras-end-effectors-and-audio) |
-| `camera_info(name)` | method -> `CameraInfo` | Intrinsics and mount (extrinsics) of camera `name`, to turn `images[name]` and `depth[name]` (metres, registered to the colour image) into 3D. Intrinsics come from the first source that has them: the config's `intrinsics:`, the camera driver (after `connect()`; RealSense, Orbbec, ZED read them from the device), else an ideal pinhole from the mount's `fovy`. They are rescaled to the camera's declared `width` / `height`. `mount` is the pose of the optical frame in a robot link; for a head or wrist camera, composing it with the link's current pose is the caller's step. A child part's camera is named `<part>/<name>`. `KeyError` for an unknown camera |
+| `camera_info(name)` | method -> `CameraInfo` | Intrinsics and mount (extrinsics) of camera `name`, to turn `images[name]` and `depth[name]` (metres, registered to the colour image) into 3D. Intrinsics come from the first source that has them: the config's `intrinsics:`, the camera driver (after `connect()`; RealSense, Orbbec, ZED read them from the device), else an ideal pinhole from the mount's `fovy`. They are rescaled to the camera's declared `width` / `height`. `mount` is the pose of the optical frame in a robot link; for a head or wrist camera, `hirobot.camera_pose_in_base` composes it with the link's current pose. A child part's camera is named `<part>/<name>`. `KeyError` for an unknown camera |
 | `accepts_parts` | class attribute | Whether `send_action` takes `Action.parts`: `True` on an assembly with child parts, else `False` |
 | `now()` | optional | The robot's clock in seconds, what `Observation.stamps` times are on: `time.monotonic()` by default, simulated time in `toy` / `mujoco`. Wrappers return the inner robot's |
 | `idle_step()` | concrete | In simulation, let one control period pass under the last command (each layer steps its controller); on a real robot, nothing. For a caller with nothing new to send that wants the simulated world to keep going (a UI with no input, a layer skill playing). Sends no command, so it is not arbitrated: it may be called while another lease (a layer skill) holds the robot. Call it from one thread, at most once per period, not in a period where you send |
@@ -546,7 +561,7 @@ String enum selecting how a driver interprets an `Action`.
 | `CARTESIAN` (`"cartesian"`) | End-effector pose targets (7-vector) | `ee_targets` |
 | `CARTESIAN_DELTA` (`"cartesian_delta"`) | Per-tick end-effector deltas `[dx, dy, dz, dax, day, daz]` (axis-angle), as robosuite OSC_POSE takes them | `ee_targets` |
 | `BASE_VELOCITY` (`"base_velocity"`) | Walk at `[vx, vy, wz]` in the body frame (m/s, m/s, rad/s) | `base_velocity` |
-| `BASE_POSE` (`"base_pose"`) | Walk to `[x, y, yaw]` in the frame of `Observation.base_position`, then stand still | `base_target` |
+| `BASE_POSE` (`"base_pose"`) | Walk to `[x, y, yaw]` in `Observation.base_frame` (the frame of `base_position`), then stand still | `base_target` |
 | `MOTION_LATENT` (`"motion_latent"`) | An opaque motion token (e.g. a SONIC latent) | `latent` |
 | `MOTION_CLIP` (`"motion_clip"`) | Track a reference motion | `motion`, `append` |
 
@@ -564,18 +579,25 @@ driver's setup guide.
 | `joint_pos` | `(N,)` | every driver |
 | `joint_vel` | `(N,)` | every driver |
 | `joint_torque` | `(N,)` | drivers that measure or estimate torque |
-| `base_orientation` | `(4,)` quaternion | floating-base robots |
+| `base_orientation` | `(4,)` quaternion | floating-base robots; in `base_frame` when that is set. From an IMU alone (no `base_frame`), its yaw drifts |
 | `base_angular_velocity` | `(3,)` | floating-base robots (IMU) |
 | `base_linear_acceleration` | `(3,)` | floating-base robots (IMU) |
-| `base_position` | `(3,)` | usually simulators only |
-| `base_linear_velocity` | `(3,)` | usually simulators only |
+| `base_position` | `(3,)` | drivers that know where the base is, in `base_frame`: `mujoco`, a `toy` mobile base, the `ros2` driver with an `Odometry` topic, the `agibot_gdk` chassis, `unitree_sdk2` from `rt/odommodestate` if the robot publishes it |
+| `base_linear_velocity` | `(3,)` | the same drivers, in `base_frame` |
+| `base_frame` | `str` or `None` | the frame of `base_position` and `base_orientation`, one of `hirobot.core.types.BASE_FRAMES`: `"world"` (simulator ground truth, does not drift) or `"odom"` (continuous odometry that drifts over time, as in ROS REP 105). `None` when the driver reports no position. Not in the feature vectors |
 | `ee_poses` | `Dict[str, (7,)]` | arms / task-space drivers; `[x, y, z, qx, qy, qz, qw]` in the robot's base frame. Drivers convert their SDK's form (Franka's 4x4 `O_T_EE`, UR's axis-angle) |
 | `gripper` | `Dict[str, float]` | robots with grippers: measured opening per end-effector, in [0, 1], 0 closed and 1 open (the scale of `Action.gripper`). Filled by the body driver, or by a gripper's own end-effector driver (`opening` interface) |
 | `images` | `Dict[str, HxWxC uint8]` | cameras, keyed by `Camera.name` |
 | `depth` | `Dict[str, HxW float32]` | cameras with `depth: true`: depth in metres registered to `images[name]` (same size, same pixels), 0 where there is no reading |
-| `stamps` | `Dict[str, Stamp]` | every driver sets `stamps["body"]`; hands, grippers with their own topic and cameras add theirs under their name (`left/body` etc. for a part of an assembly). `Stamp(t, seq)`: `t` is when the reading arrived on `robot.now()`, `seq` counts the source's readings from 1. Age of a source: `robot.now() - obs.stamps[name].t`; a camera frame seen again has the same `seq`. `hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` lists sources older than `max_age` (seconds, or per source) or, by default, 3 nominal periods (`Camera.fps`, `control_hz`) |
+| `stamps` | `Dict[str, Stamp]` | every driver sets `stamps["body"]`; a driver that sets `base_position` also sets `stamps["odom"]` (equal to `stamps["body"]` when the odometry is read with the body state, as in simulation); hands, grippers with their own topic and cameras add theirs under their name (`left/body` etc. for a part of an assembly). `Stamp(t, seq)`: `t` is when the reading arrived on `robot.now()`, `seq` counts the source's readings from 1. Age of a source: `robot.now() - obs.stamps[name].t`; a camera frame seen again has the same `seq`. `hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` lists sources older than `max_age` (seconds, or per source) or, by default, 3 nominal periods (`Camera.fps`, `control_hz`) |
 | `instruction` | `str` or `None` | task instruction for a VLA |
 | `extra` | `Dict[str, Any]` | driver-specific signals (tactile, raw state, ...) |
+
+`reset()` does not zero odometry: an `"odom"` pose stays continuous across it, and
+a caller that needs to notice a jump checks for one itself. `Action.base_target`
+(`BASE_POSE`) is in the same frame as `base_position`. In an assembly with one
+floating-base part, `base_frame` stays a top-level field; with several it goes to
+`extra["<part>/base_frame"]`, and each part's odometry stamp is `stamps["<part>/odom"]`.
 
 ### `Action`
 
@@ -588,7 +610,7 @@ driver's setup guide.
 | `ee_targets` | `Dict[str, (7,) or (6,)]` | `{}` | Pose targets (`CARTESIAN`) or deltas (`CARTESIAN_DELTA`) |
 | `gripper` | `Dict[str, float]` | `{}` | Gripper opening target per end-effector, in [0, 1], 0 closed and 1 open, sent in any mode. Drivers convert to their hardware's range. A gripper with its own end-effector driver refuses values outside [0, 1] (`ValueError`) |
 | `base_velocity` | `(3,)` or `None` | `None` | `[vx, vy, wz]` (`BASE_VELOCITY`, or with `CARTESIAN`) |
-| `base_target` | `(3,)` or `None` | `None` | `[x, y, yaw]` (`BASE_POSE`) |
+| `base_target` | `(3,)` or `None` | `None` | `[x, y, yaw]` (`BASE_POSE`), in `Observation.base_frame` |
 | `latent` | `(D,)` or `None` | `None` | Motion token (`MOTION_LATENT`) |
 | `motion` | `MotionClip` or `None` | `None` | Reference motion (`MOTION_CLIP`) |
 | `append` | `bool` | `False` | `MOTION_CLIP`: queue after the playing clip instead of replacing it (streamed generation) |
@@ -656,7 +678,7 @@ until the next command replaces it. Layers pass it up unchanged.
 |---|---|---|
 | `mode` | `ControlMode` | The command's mode |
 | `done` | `bool` or `None` | `True` once a `BASE_POSE` goal is reached or a `MOTION_CLIP` has played out; `None` for a mode with no end (`BASE_VELOCITY`) |
-| `goal` | `[x, y, yaw]` or `None` | `BASE_POSE` target, in the frame of `Observation.base_position` |
+| `goal` | `[x, y, yaw]` or `None` | `BASE_POSE` target, in `Observation.base_frame` (the frame of `base_position`) |
 | `clip_time`, `clip_duration` | `float` or `None` | `MOTION_CLIP`: seconds played, and its length |
 
 ### `ActionChunk`
@@ -889,7 +911,7 @@ simulation check.
 | Argument | Effect |
 |---|---|
 | `num_dofs` | `joint_target` must have this length (unless `joint_names` is set: then one value per name, and every name must be a joint of `embodiment`). `None` skips the check |
-| `joint_limit` | Symmetric bound `[-joint_limit, joint_limit]` (rad) on `joint_target`. `None` skips it |
+| `joint_limit` | Allowed joint positions (rad) for `joint_target`: one number (symmetric `±v`), one number per joint, a `[lower, upper]` pair per joint, or `"embodiment"` for each joint's own `Joint.position_limit`. A joint-range check, so it does not apply to `PD` (see below). `None` skips it |
 | `clamp` | `False` (default): out-of-bound targets are refused. `True`: they are clipped into bounds |
 | `gripper_range` | `[low, high]` for gripper values; values are clipped into it. `None` skips it |
 | `max_joint_step` | Largest change (rad) of a position target from the last target the robot accepted, per joint, per command. `None` skips it |
@@ -905,11 +927,31 @@ Always checked: `joint_target` is 1-D, finite, and gripper values are finite;
 `base_velocity`, `base_target`, `latent`, every `ee_targets` entry and every
 array of `motion` are finite.
 
-Not checked: per-joint bounds (`Joint.position_limit`; only end-effector drivers clip to
-them). On robots whose limits are not symmetric (AgiBot G1's elbows, UR, Franka)
-the robot's own controller is the only per-joint limit. `joint_limit` applies to
-`joint_target` in every joint mode, including `VELOCITY`, where it holds
-velocities (rad/s).
+A real joint range is usually asymmetric (the Unitree G1's knee is `[-0.087,
++2.880]` rad), which one symmetric number cannot express: it is loose on one
+side or tight on the other. `joint_limit: embodiment` takes each joint's own
+`Joint.position_limit`, so the gate checks the robot's real range; a joint
+without one is not checked. A target a hair past a joint's own mechanical limit
+is clipped into the range instead of refused (`RANGE_TOLERANCE`, 0.05 rad),
+since that is where the joint can actually rest: joint limits are soft
+constraints in simulation, and encoders and slack do the same on hardware, so a
+loop that echoes measured positions back as targets (what `Robot.hold()` does)
+would otherwise be refused for asking the robot to stay where it already is. A
+tighter bound you write yourself is policy and is enforced exactly.
+
+`joint_limit` applies to `joint_target` in every joint mode except `PD`,
+including `VELOCITY`, where it holds velocities (rad/s).
+
+`PD` is exempt because its `joint_target` is not a pose the robot is meant to
+reach: it is a pull, and the joint settles where the gains and the load put it.
+A healthy walking policy routinely aims outside the joint range to ask for
+torque. Measured with SONIC on a Unitree G1 in MuJoCo, 72 of 700 ticks of a
+normal walk sent an ankle target outside the real range (peak +1.114 rad
+against a +0.524 limit) while the measured positions never left it; the peak
+corresponds to about 88% of that ankle's torque limit. Refusing those would
+stop the walk about 0.8 s in. To bound PD commands, use `max_joint_step` and
+`max_joint_error`, which compare the target with the robot's own state instead
+of a fixed range.
 
 ### Step and error limits
 
@@ -1196,7 +1238,7 @@ H.264 and writes one directory per episode:
   meta/info.json, meta/stats.json, meta/tasks.parquet, meta/episodes/chunk-000/file-000.parquet
   data/chunk-000/file-000.parquet
   videos/observation.images.<cam>/chunk-000/file-000.mp4
-  meta/hi/info.json           # hi.action_mode, hi.robot_config, hi.hirobot_version, hi.control_hz, hi.recorder_fps
+  meta/hi/info.json           # hi.action_mode, hi.robot_config, hi.hirobot_version, hi.control_hz, hi.recorder_fps, hi.base_frame
   meta/hi/alignment.json      # streams, image offsets, trimmed time, commands, lease events
   meta/hi/episode.json        # task, meta, start and stop times
   meta/qc.jsonl               # the save-time flags, then any reviewer verdicts
@@ -1205,6 +1247,8 @@ H.264 and writes one directory per episode:
 `meta/info.json` holds only LeRobot's own keys. The recorder's dataset-level
 keys are in `meta/hi/info.json`, one flat JSON object whose keys keep the `hi.`
 prefix (LeRobot drops unknown keys of `info.json` when it loads a dataset).
+`hi.base_frame` is the episode's first non-`None` `Observation.base_frame`
+(`null` when no observation had one).
 
 The state and action columns are the [features](#features) (`observation.state`,
 `action` and the rest). The recorder adds:
@@ -1294,6 +1338,35 @@ kin = Kinematics.from_mjcf("~/.cache/hirobot/assets/unitree_ros/robots/g1_descri
 poses = kin.forward(obs.joint_pos, base_pos=[0, 0, 0.79], base_quat=[0, 0, 0, 1],
                     joint_names=robot.embodiment.joint_names)
 pos, quat = poses["torso_link"]
+```
+
+### `camera_pose_in_base(source, camera, obs, *, mount=None, backend="numpy")`
+
+`hirobot.camera_pose_in_base` returns `(pos, quat)`, the pose of camera `camera`'s
+optical frame (OpenCV: z forward, x right, y down) in the robot's base frame at
+`obs`: the transform `base <- camera`, in metres and `[x, y, z, w]`. It runs forward
+kinematics of the body's MJCF (`Embodiment.model`) at `obs.joint_pos` to place the
+link the camera is mounted on, then applies the mount's `pos` / `quat`. The base
+frame is the root body of the model tree the joints are on (a humanoid's pelvis, an
+arm's base link), the frame of `Observation.ee_poses`; `base_position` /
+`base_orientation` are not used. Joints are matched by name (`name` or `name_joint`);
+embodiment joints the model lacks are ignored. The model is loaded once per path and
+backend.
+
+`source` is a robot (the mount comes from `camera_info`) or an `Embodiment` (the
+mount comes from its camera). `mount=` uses another mount (a new calibration);
+`backend` is as in `Kinematics.from_mjcf`. Raises `KeyError` for an unknown camera
+and `ValueError` when the camera has no mount, the embodiment has no model (none, or
+several bodies) or a URDF one, `obs.joint_pos` is missing or the wrong length, the
+mount link is not in the model (or, on a floating-base model, not on the base's
+tree), a joint between the base and that link is not an embodiment joint, or a
+`world` mount sits on a floating-base model.
+
+```python
+from hirobot import camera_pose_in_base
+
+obs = robot.get_observation()
+pos, quat = camera_pose_in_base(robot, "head", obs)   # base <- head camera
 ```
 
 ## Simulation assets
@@ -1396,6 +1469,7 @@ arbiter:
 sim:                       # optional; make_robot(..., sim=True) builds a shared MuJoCo world
   realtime: true
   camera_fps: 30           # cameras without fps; null renders every observation
+  odom: {drift: {pos_std: 0.01, yaw_std: 0.005, seed: 0}}   # optional; drifting odom base pose
 mcp:                       # optional; what `hirobot mcp` / serve_mcp serves (see MCP server)
   tools: [observe]
 ```
@@ -1567,7 +1641,7 @@ everyone who can reach that port command the robot, and logs a warning.
 | Category | Tool | What it does |
 |---|---|---|
 | `observe` | `describe_robot` | Name, kind, `control_hz`, joints (names and limits, in the order joint lists use), end effectors, cameras with intrinsics and mount, `action_modes`, the tools that are on, `max_steps` |
-| `observe` | `get_observation` | State as JSON (joint arrays as `{joint: value}`, end-effector poses, grippers, base, stamps) plus one JPEG per camera. `images: false` for state only; `cameras: [...]` to pick |
+| `observe` | `get_observation` | State as JSON (joint arrays as `{joint: value}`, end-effector poses, grippers, base, stamps) plus one JPEG per camera and each camera's pose at this observation (`camera_poses`). `images: false` for state only; `cameras: [...]` to pick; `depth: true` adds depth as resources (see [Depth and camera poses](#depth-and-camera-poses)) |
 | `observe` | `get_robot_status` | `get_status()` (faults, battery, temperatures, gate counts, command progress) plus `skill_running` and the MCP lease state |
 | `act` | `send_actions` | 1 to `max_steps` actions, one per control tick at `control_hz` (simulators too), then `hold`. A refused step ends the chunk. Returns `sent`, `of`, `stopped` (`done` / `refused` / `stop`), `error`, and the new observation |
 | `act` | `hold` | `hold()` |
@@ -1580,7 +1654,8 @@ everyone who can reach that port command the robot, and logs a warning.
 Only `observe` is on by default; motion must be enabled in the config or with
 `--tools`. There is no `estop` tool (an e-stop is for a person or a watchdog,
 not for a model to call) and no task-completion tool (that belongs to the
-agent or the benchmark). Depth images are not sent.
+agent or the benchmark). `send_actions` and `reset` take `images`, `cameras`
+and `depth` like `get_observation` and return the same observation fields.
 
 An action in `send_actions` is an `Action` as JSON: `mode` (one of
 `action_modes`), and the fields that mode uses. `joint_target` / `kp` / `kd`
@@ -1593,9 +1668,83 @@ with the config's `envelope` if it sets one. If someone with a higher priority
 takes the robot (`Priority.TAKEOVER`), the next command reports the
 preemption and is refused; it does not claim again.
 
-A tool the caller got wrong, or that the robot refused, comes back as a result
-with `isError` set and the reason as text. Results also carry the JSON as
-`structuredContent`.
+### Results and error codes
+
+Every result follows the conventions the hi* MCP servers share. Its
+`structuredContent` is `{ok, code, message, data, frames}`, the same keys on
+success and failure, and each tool's `outputSchema` declares it:
+
+| Key | What it is |
+|---|---|
+| `ok` | `true` on success; `false` also sets the result's `isError` |
+| `code` | `"OK"`, or an error code from the table below |
+| `message` | Why it failed (empty on success) |
+| `data` | What the tool returns (the fields in [Tools](#tools)); on a failure, what is known, e.g. `sent` and `stopped` of a `send_actions` |
+| `frames` | The frame a `data` field is in, by dotted path: `camera_poses`, `observation.ee_poses` are in `base`; `observation.base_position` / `base_orientation` in the observation's `base_frame` (`world` or `odom`) |
+
+The first text block repeats it for the model: `<tool>: ok` or
+`<tool> failed: <CODE>: <message>` on the first line, then `data` as JSON.
+Images and depth links follow as their own blocks.
+
+| Code | When |
+|---|---|
+| `INVALID_INPUT` | Unknown or disabled tool, unknown or missing argument, wrong type, malformed action |
+| `BUSY` | Another lease held the robot when the MCP lease was first claimed |
+| `LEASE_PREEMPTED` | A higher-priority caller took the robot from the MCP lease |
+| `SAFETY_REFUSED` | The `SafetyGate` or the `mcp: envelope:` refused a command |
+| `FAULT` | The robot is in a fault state; `reset` clears it |
+| `SKILL_REFUSED` | The robot refused a skill (unknown name, bad arguments) |
+| `BACKEND_UNAVAILABLE` | The robot tools are closed |
+| `INTERNAL` | Anything else (the server logs the traceback) |
+
+`FRAME_MISMATCH` and `TIMEOUT` are shared codes hiRobot does not raise yet.
+A client should treat a code it does not know as `INTERNAL`.
+
+A failed `send_actions` step ends the chunk with `ok: false` and the step's
+code, and `data` keeps `sent`, `of`, `stopped: "refused"`, `error` and the new
+observation; the robot holds. A tool that moves the robot sets
+`data.execution_uncertain: true` when it failed in a way that may have moved
+the robot (an unexpected driver error, a `hold` that failed); then read the
+state before going on. Only `INTERNAL` failures, and a failed `hold`, are
+uncertain: a refused command was never sent.
+
+The tools have all four MCP hints: the observe tools and `list_skills` are
+read-only, idempotent and closed-world; the others are not read-only and are
+open-world, since they act on the physical world; `hold`, `stop` and
+`stop_skill` are idempotent. None is destructive. Each tool's category is in
+its `_meta.category`.
+
+### Depth and camera poses
+
+An observation result (`get_observation`, `send_actions`, `reset`) with images
+or depth also has `camera_poses`: `{camera: [x, y, z, qx, qy, qz, qw]}`, the
+camera's optical frame (OpenCV: x right, y down, z forward) in the robot's base
+frame, in metres, computed by [`camera_pose_in_base`](#camera_pose_in_basesource-camera-obs--mountnone-backendnumpy)
+on the same observation as the images. So the pose belongs to those images even
+when a joint the camera rides on was moving. A camera without a mount, or on a
+robot without an MJCF model, has no entry; `describe_robot` still lists its
+mount. The base frame is the root body of the model (a humanoid's pelvis), not
+the world.
+
+With `depth: true`, each included camera that has depth (`describe_robot`:
+`"depth": true`) adds a `resource_link` content block and an entry in `depth`:
+`{camera, uri, width, height}`. The array itself is not in the result: read the
+URI with `resources/read` to get one `.npy` blob (`application/x-npy`, base64 as
+MCP blobs are). It is `float32`, `HxW`, metres along the optical axis, 0 where
+the sensor has no reading, at the camera's full resolution and registered to
+its colour image, so the camera's intrinsics from `describe_robot` apply
+without scaling. The link's `_meta` (also on the resource) gives `camera`,
+`dtype`, `shape`, `unit`, `frame` (`camera:<name>`, the camera's optical frame) and `stamp` (`{t, seq}`, the same as the
+observation's `stamps[camera]`), so a client can pair a depth image with the
+colour image it belongs to.
+
+The JPEG images are smaller than the camera (`image_max_side`). To use the
+intrinsics on a returned JPEG, scale them to its size:
+`CameraIntrinsics.scaled(width, height)`.
+
+The server keeps the last `depth_keep` depth images (default 8); an older URI
+is gone (`resources/read` fails with "no resource"). `resources/list` lists the
+ones still kept.
 
 ### `mcp:` config section
 
@@ -1608,6 +1757,7 @@ mcp:
   max_steps: 10                  # most actions per send_actions call, 1-50 (default 5)
   image_max_side: 512            # longest side of a returned image, px (default 512)
   image_quality: 80              # JPEG quality 1-100 (default 80)
+  depth_keep: 8                  # depth images kept for resources/read, 1-256 (default 8)
   envelope: {max_joint_step: 0.05}   # the mcp lease's limits; same keys as claim(envelope=...)
 ```
 

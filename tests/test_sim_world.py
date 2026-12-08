@@ -177,6 +177,43 @@ def test_scene_camera_sees_both_arms():
         robot.disconnect()
 
 
+def test_scene_depth_camera_measures_the_floor_with_its_frame():
+    # Two scene cameras 1.5 m above the floor (z = 0), 3 m from the arms, looking straight
+    # down (optical x = +x, z = -z: quat [1, 0, 0, 0]). Only "rgbd" declares depth.
+    down = [1, 0, 0, 0]
+    cams = {"rgbd": {"device": "camera", "width": 40, "height": 30, "fovy": 30, "fps": 10,
+                     "depth": True},
+            "rgb": {"device": "camera", "width": 40, "height": 30, "fovy": 30}}
+    cfg = {"defaults": ["robots/ur5e_dual"],
+           "sim": {"realtime": False, "ramp_seconds": 0.2},
+           "assembly": {"parts": {"left": {"overrides": {"body": MODEL}},
+                                  "right": {"overrides": {"body": MODEL}}, **cams},
+                        "placement": {"rgbd": {"pose": [3, 0, 1.5, *down]},
+                                      "rgb": {"pose": [3, 1, 1.5, *down]}}}}
+    robot = make_robot(cfg)
+    robot.connect()
+    try:
+        obs = robot.get_observation()
+        if "rgbd" not in obs.images:
+            pytest.skip("no OpenGL context for MuJoCo rendering on this machine")
+        assert set(obs.depth) == {"rgbd"} and "rgb" in obs.images
+        depth = obs.depth["rgbd"]
+        assert depth.shape == (30, 40) and depth.dtype == np.float32
+        np.testing.assert_allclose(depth, 1.5, atol=0.01)   # z, not range: flat everywhere
+        assert robot.camera_info("rgbd").depth and not robot.camera_info("rgb").depth
+        hold = Action(joint_target=obs.joint_pos.copy())
+        seen = [obs]
+        for _ in range(4):   # 30 Hz, 0.13 s: frames at 0 and 0.1 s
+            robot.send_action(hold)
+            seen.append(robot.get_observation())
+        assert [o.stamps["rgbd"].seq for o in seen] == [1, 1, 1, 2, 2]
+        assert seen[2].depth["rgbd"] is seen[0].depth["rgbd"]
+        assert seen[3].depth["rgbd"] is not seen[2].depth["rgbd"]
+        assert seen[3].images["rgbd"] is not seen[2].images["rgbd"]
+    finally:
+        robot.disconnect()
+
+
 def test_cameras_in_one_world_keep_their_own_frame_rates():
     # Two scene cameras in the shared world: "slow" declares 10 fps, "every" has none
     # and sim.camera_fps: null renders it on every observation. A reset re-renders both.

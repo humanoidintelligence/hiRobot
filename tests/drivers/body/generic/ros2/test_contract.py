@@ -152,6 +152,9 @@ def test_two_joint_state_topics_and_odometry(monkeypatch):
     obs = robot.get_observation()
     assert np.allclose(obs.joint_pos, [1, 2, 3])
     assert np.allclose(obs.base_position, [4, 0, 0]) and np.allclose(obs.base_linear_velocity, [0, 0.5, 0])
+    # Odometry is its own source: labelled "odom", stamped by its own arrival.
+    assert obs.base_frame == "odom"
+    assert obs.stamps["odom"].seq == 1 and obs.stamps["odom"] is not obs.stamps["body"]
     robot.disconnect()
 
 

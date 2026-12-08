@@ -10,7 +10,9 @@ For the read-only probe: each family has its own ``LowState_`` class and a
 state from :func:`low_state` reaches only subscribers of its family's type;
 ``hands`` maps ``rt/dex3/<side>/state`` topics to the ``HandState_`` they
 deliver; ``mode`` is the name ``CheckMode`` reports; topics in ``silent``
-never deliver. ``bus.publishers`` records every ``ChannelPublisher`` created
+never deliver. ``odom`` is the ``SportModeState_`` that ``rt/odommodestate``
+delivers on subscribe (``None``: the robot does not publish it; push later
+readings with ``bus.subscribers["rt/odommodestate"](msg)``). ``bus.publishers`` records every ``ChannelPublisher`` created
 and ``bus.switcher_calls`` every motion switcher call.
 """
 
@@ -92,9 +94,22 @@ def hand_state(q=0.1):
                                         for _ in range(7)])
 
 
+class SportModeState_:
+    pass
+
+
+def odom_state(position=(1.0, 2.0, 0.75), velocity=(0.3, -0.1, 0.0)):
+    """An ``rt/odommodestate`` ``SportModeState_`` with the fields the driver reads."""
+    imu = SimpleNamespace(quaternion=[1.0, 0.0, 0.0, 0.0], gyroscope=[0.0] * 3,
+                          accelerometer=[0.0, 0.0, 9.81], rpy=[0.0] * 3)
+    return SimpleNamespace(stamp=SimpleNamespace(sec=0, nanosec=0), imu_state=imu,
+                           position=list(position), velocity=list(velocity))
+
+
 class Bus:
-    def __init__(self, state, hands=None, mode="", silent=()):
+    def __init__(self, state, hands=None, mode="", silent=(), odom=None):
         self.state = state
+        self.odom = odom
         self.hands = dict(hands or {})
         self.mode = mode
         self.silent = set(silent)
@@ -110,14 +125,15 @@ class Bus:
         return [m for t, m in self.sent if t == topic]
 
 
-def install(monkeypatch, state=None, hands=None, mode="", silent=()):
+def install(monkeypatch, state=None, hands=None, mode="", silent=(), odom=None):
     """Install the fake; returns the :class:`Bus`. ``state=None`` means no LowState ever arrives.
 
     ``hands``: ``{topic: HandState_}`` delivered on subscribe. ``mode``: the name
     ``CheckMode`` reports (``None``: the switcher does not answer). ``silent``:
-    topics that never deliver.
+    topics that never deliver. ``odom``: the ``SportModeState_`` delivered on
+    ``rt/odommodestate`` (``None``: the topic is never published).
     """
-    bus = Bus(state, hands, mode, silent)
+    bus = Bus(state, hands, mode, silent, odom)
 
     class Publisher:
         def __init__(self, topic, _type):
@@ -145,6 +161,8 @@ def install(monkeypatch, state=None, hands=None, mode="", silent=()):
                 family = getattr(self.type, "family", None)
                 if family is None or getattr(bus.state, "_family", family) == family:
                     cb(bus.state)
+            elif self.topic == "rt/odommodestate" and bus.odom is not None:
+                cb(bus.odom)
             elif self.topic in bus.hands:
                 cb(bus.hands[self.topic])
 
@@ -194,6 +212,8 @@ def install(monkeypatch, state=None, hands=None, mode="", silent=()):
         dds.LowState_ = HgLowState_ if fam == "hg" else GoLowState_
         if fam == "hg":
             dds.HandState_ = HandState_
+        else:
+            dds.SportModeState_ = SportModeState_
         mods[f"unitree_sdk2py.idl.unitree_{fam}.msg.dds_"] = dds
     switcher = types.ModuleType("unitree_sdk2py.comm.motion_switcher.motion_switcher_client")
     switcher.MotionSwitcherClient = MotionSwitcherClient

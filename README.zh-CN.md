@@ -6,7 +6,9 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-[English](./README.md) | **简体中文** · **文档：** [支持的机器人](docs/supported_robots.zh-CN.md) · [设置指南](docs/setup/README.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [网页界面（hiApp）](https://github.com/humanoidintelligence/hiApp) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
+[English](./README.md) | **简体中文** · **文档：** [支持的机器人](docs/supported_robots.zh-CN.md) · [设置指南](docs/setup/README.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
+
+**配套项目：** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiApp](https://github.com/humanoidintelligence/hiApp)
 
 <!-- hardware-gallery:start -->
 
@@ -23,7 +25,7 @@
 
 <!-- toc -->
 
-<details>
+<details open>
 <summary><b>目录</b></summary>
 
 - [简介](#简介)
@@ -31,10 +33,10 @@
 - [Robot 一览](#robot-一览)
 - [快速开始](#快速开始)
   - [仿真](#仿真)
-  - [网页界面（hiApp）](#网页界面hiapp)
   - [真机：Unitree G1](#真机unitree-g1)
   - [多台机器人作为一个](#多台机器人作为一个)
-  - [用 AI agent 控制机器人（MCP）](#用-ai-agent-控制机器人mcp)
+  - [网页界面（hiApp）](#网页界面hiapp)
+  - [AI agent（MCP）](#ai-agentmcp)
 - [架构](#架构)
 - [仓库结构](#仓库结构)
 - [添加新机器人](#添加新机器人)
@@ -65,12 +67,20 @@ hiRobot 把这层胶水统一起来：
 - **仿真与真机对称**：仿真和硬件只是同一接口约定背后的不同驱动，由配置中的一个字段选择。
   MuJoCo 机器人可以单独运行，无需硬件即可调试；也可以从真机实测的姿态起步，在动作发出之前先预演它。
   仿真基准环境以驱动的形式接入同一接口约定，所以在仿真中评测过的代码无需修改就能在机器人上运行。
+  仿真模型（Unitree、Fourier、Franka、UR、ALOHA 等，附各自的许可证）放在 Hugging Face
+  （[hirobot-assets](https://huggingface.co/datasets/humanoidintelligence/hirobot-assets)）：`hirobot assets fetch unitree_g1` 一条命令下载，内置的 `*_mujoco` 配置
+  直接从缓存加载，不用设路径（[列表](docs/supported_robots.zh-CN.md#仿真机器人)）。
+- **对 agent 友好，自带 MCP 服务器**：`hirobot mcp <config>` 不用写胶水代码，就能把任何机器人提供给 LLM agent
+  （Claude Code、Claude Desktop 或任何 MCP 客户端）：agent 能读取关节、末端位姿、相机图像、深度和每个相机的位姿，
+  在你允许后还能发一小段一小段的动作或运行技能。默认只开观测；每条命令都取优先级最低的租约，并经过同一个 `SafetyGate`，
+  所以遥操作接管和安全门总是优先（见 [docs/mcp.zh-CN.md](docs/mcp.zh-CN.md)）。
+  Python 接口同样便于作为工具调用：`Robot.action_modes` 列出驱动接受的控制模式，`get_status` 报告电量、温度和关节故障，
+  `list_robot_skills()` 列出机器人能按名字做的事（行走、手势），每个技能附带参数的 JSON Schema；被拒绝的动作会抛出
+  `SafetyError`，而不会到达电机。[docs/api.zh-CN.md](docs/api.zh-CN.md) 记录了每个调用的参数和失败方式。
 - **与 VLA 无关**：无论是哪个模型，VLA 读取和产出的都是 hiRobot 的 `Observation` / `ActionChunk` 类型。
-  把一个 VLA 换成另一个（GR00T、π0.5、StarVLA），改变的是 hiAgent 指向的 hiVLA 服务，而不是机器人代码。
-- **对 agent 友好**：接口便于 agent 作为工具调用：`Robot.action_modes` 列出驱动接受的控制模式，
-  `get_status` 报告电量、温度和关节故障，`list_robot_skills()` 列出机器人能按名字做的事（行走、手势），每个都附带说明和参数的 JSON Schema，
-  `SafetyGate` 检查每一条命令，所以被拒绝的动作会抛出 `SafetyError`，而不会到达电机。
-  [docs/api.zh-CN.md](docs/api.zh-CN.md) 记录了每个调用的参数和失败方式。
+  VLA 可以单独驱动机器人，用一个循环把每个 action chunk 交给 `send_action`（hiVLA 的 `run_episode`）；
+  也可以由 agent（比如 [hiAgent](https://github.com/humanoidintelligence/hiAgent)）在自己的循环里作为一步来调用。无论哪种，把一个模型换成另一个
+  （GR00T、π0.5、StarVLA）只改变部署它的 [hiVLA](https://github.com/humanoidintelligence/hiVLA) 服务，而不是机器人代码。
 - **分步部署文档**：真机部署涉及许多新手猜不到的细节，所以每台支持的机器人都有一份设置指南，
   涵盖 SDK 安装、网络设置、上电与安全、连接参数、第一个控制循环和常见的坑。
 - **解耦设计**：每个部件（本体、末端执行器、摄像头、音频）都有自己的接口约定和注册表，每个驱动都放在自己的
@@ -78,14 +88,6 @@ hiRobot 把这层胶水统一起来：
   和一个共享的接口约定测试。机器人配置是一棵 `assembly:` 树，每个设备引用一份设备文件，全身控制等控制器
   则从各自的包以 `layers:` 的形式接入。在已支持的 SDK 上新增型号只需要配置；新增 SDK 只需要
   一个驱动目录及其测试，核心无需改动。
-
-> [!NOTE]
-> **配套项目。** [hiWBC](https://github.com/humanoidintelligence/hiWBC)
-> 在机器人接口之下负责全身平衡与行走，
-> [hiVLA](https://github.com/humanoidintelligence/hiVLA)（运动皮层）通过网络部署 VLA 模型，
-> [hiAgent](https://github.com/humanoidintelligence/hiAgent)（agent 操作层）从上方驱动机器人，
-> [hiApp](https://github.com/humanoidintelligence/hiApp) 是给最终用户的网页界面。
-> 下文以它们为例；hiRobot 可以单独工作，不 import 其中任何一个。
 
 > [!WARNING]
 > **状态：早期开发中。** API 尚不稳定，随时可能变动。
@@ -103,7 +105,7 @@ hiRobot 把这层胶水统一起来：
 这些机器人现在都可以用 hi 栈的网页界面 [hiApp](https://github.com/humanoidintelligence/hiApp) 在浏览器里操作：
 3D 模型、相机、关节曲线和滑条、技能、健康状态和急停，仿真和真机都行（见[网页界面](#网页界面hiapp)）。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-zh-dark.png"><img src="assets/hiapp/overview-zh-light.png" alt="hiApp 总览页，仿真 Unitree G1"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-zh-dark.png"><img src="assets/hiapp/overview-zh-light.png" alt="hiApp 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
 
 ## Robot 一览
 
@@ -179,19 +181,6 @@ robot.disconnect()
 UR5e、AgileX PiPER 和 WidowX 250 S 机械臂也有 MuJoCo 配置（`ur_ur5e_mujoco`、`agilex_piper_mujoco`、
 `trossen_wx250s_mujoco`）；每款机器人有哪些模型，见[仿真机器人](docs/supported_robots.zh-CN.md#仿真机器人)。
 
-### 网页界面（hiApp）
-
-[hiApp](https://github.com/humanoidintelligence/hiApp) 不用写代码就能在浏览器里操作任何 hiRobot 配置：选机器人，
-看它的 3D 模型、相机和关节曲线，用滑条动关节，运行技能，让它停下。每条命令和你自己的代码一样经过命令租约和安全门。
-
-```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
-pip install -e '.[camera]'
-hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
-```
-
-界面操作，以及从内网、外网访问的方法，见它的 README。
-
 ### 真机：Unitree G1
 
 从全新克隆到 G1 上的第一个动作：把右前臂抬到水平再放回。完整流程（包括每一步要检查什么，以及一次
@@ -264,30 +253,40 @@ robot.disconnect()
 动作的每个部分都先经安全门检查，全部通过后才发送；任何一个部件失败，整台机器人都会进入保持。
 扁平动作、部件摆放、世界坐标系和命名规则见 [docs/api.zh-CN.md](docs/api.zh-CN.md#robotassembly)。
 
-### 用 AI agent 控制机器人（MCP）
+### 网页界面（hiApp）
 
-`hirobot mcp` 把机器人作为一个 [MCP](https://modelcontextprotocol.io) 服务器提供出来，
-Claude Code 这样的 LLM agent 就能读取它、移动它；每条命令仍然经过 `send_action`、`SafetyGate` 和命令租约。
-它需要 Python 3.10+ 和 `mcp` extra：
+[hiApp](https://github.com/humanoidintelligence/hiApp) 不用写代码就能在浏览器里操作任何 hiRobot 配置：选机器人，
+看它的 3D 模型、相机和关节曲线，用滑条动关节，运行技能，让它停下。每条命令和你自己的代码一样经过命令租约和安全门。
+
+```bash
+git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+pip install -e '.[camera]'
+hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
+```
+
+界面操作，以及从内网、外网访问的方法，见它的 README。
+
+### AI agent（MCP）
+
+`hirobot mcp` 通过 [MCP](https://modelcontextprotocol.io) 把机器人提供给 Claude Code 这样的
+LLM agent；它的命令仍然经过 `SafetyGate` 和命令租约。需要 Python 3.10+：
 
 ```bash
 pip install -e '.[mcp]'
-hirobot mcp ur_ur5e        # 只读观测；通常由客户端启动它
 claude mcp add hirobot -- hirobot mcp ur_ur5e --tools observe act
 ```
 
-默认只开观测工具；要让机器人动，需要 `--tools observe act`。
-`python examples/mcp/client.py` 不用 LLM 就能试这些工具。其他客户端、HTTP、仿真里的完整演练和真机上的安全，
-见 [docs/mcp.zh-CN.md](docs/mcp.zh-CN.md)；示例文件在 [`examples/mcp/`](examples/mcp/)。
+不加 `--tools observe act` 时 agent 只能观测。其他客户端、HTTP 和真机上的用法见
+[docs/mcp.zh-CN.md](docs/mcp.zh-CN.md)。
 
 ## 架构
 
-![hiRobot 架构。hiRobot 内部：make_robot 把配置读成 Embodiment，并构建一个栈，从外到内依次是：Robot 接口约定（Observation / Action）、命令仲裁器（租约、优先级、包络、审计）、可选的 layer、layer 下面的 SafetyGate（限位、步长、电量、温度、仿真检查），再到 RobotAssembly 树（每个节点一台机器人，把本体和手、摄像头、音频合成一台；带子部件的节点把多台机器人当作一台来驱动，下发前检查每一部分、可选碰撞检查、出错全停）直到驱动；estop() 先到驱动，再到每个 layer（真机、仿真器、手、摄像头、音频），这些驱动与厂商 SDK 和仿真器通信。旁边是工具：DofMap、Kinematics、transforms。外围：上方是 hiAgent 和 hiVLA，通过网络交换观测和 action chunk，动作向下发给 Robot，观测向上返回；hiWBC 以 layer 的形式接入。所有配套项目都是可选的。](assets/architecture.png)
+![hiRobot 架构。顶部、hiRobot 之外：中间是 MCP 客户端（hiAgent、Claude Code、Claude Desktop，以及任何 MCP 客户端），它们通过 MCP 调用左边的 hiTool（感知和规划工具，只读，从不驱动机器人）和右边的 hiVLA（VLA 模型部署）。MCP 客户端通过 stdio 或 HTTP 连到 hirobot.mcp，这是 hiRobot 自带的可选 MCP 服务器，它把一台机器人的工具暴露出去（默认只开 observe；act、skill、episode 需要显式打开），并通过一个名为 "mcp"、优先级最低的租约下发命令，所以遥操作接管可以抢占它。hiVLA 也可以自己驱动机器人：它的 run_episode 在同进程内调用 Robot，读入 Observation，把 ActionChunk 交给 send_action。hiRobot 内部：make_robot 把配置读成 Embodiment，并构建一个栈，从外到内依次是：Robot 接口约定（connect、reset、get_observation、send_action、hold、part(path)、skill）、命令仲裁器（claim 取得租约，TAKEOVER > LAYER_SKILL > CALLER，按部件的租约、包络、审计）、可选的 layer（hiWBC 或你自己的，用 register_layer 注册，可作用于整棵树或某一个部件）、layer 下面的 SafetyGate（一个安全门，按关节的限位沿树向下合并，仿真检查），再到 RobotAssembly 根节点（拆分动作、合并观测、坐标系）直到驱动（body、sim、end_effector、camera、audio，每类设备一个目录）。左侧的 RobotAssembly 树面板给出一个例子：my_lab 下挂一台 g1（本体、两只手、头部摄像头）、一个 arms 节点（两条 UR5e 机械臂）、一个 scene 摄像头和一个麦克风，每一项都标出设备文件和放置方式。右侧：configs 到 Embodiment 到 make_robot，由它构建这个栈，旁边是工具（DofMap、Kinematics、collision）。驱动下方：通过厂商 SDK 连接的真机，以及共用同一套 Robot 约定的仿真器。所有配套项目都是可选的。](assets/architecture.png)
 
 hiRobot 负责机器人的输入输出。`make_robot` 读取一份配置（一棵设备文件组成的树，变成一个 `Embodiment`），
 构建一个由 `Robot` 组成的栈。从下往上：驱动和厂商 SDK 或仿真器通信；一个 `RobotAssembly` 把本体和它的手、
 摄像头、音频合成一台；硬件 `SafetyGate` 挂在这个 assembly 上；可选的 layer（用 `register_layer` 注册的插件，
-例如 hiWBC）包在外面；最外层有一个命令仲裁器，决定谁能给这台机器人发命令。`RobotAssembly` 也可以带子部件，
+例如负责全身平衡和行走的 [hiWBC](https://github.com/humanoidintelligence/hiWBC)）包在外面；最外层有一个命令仲裁器，决定谁能给这台机器人发命令。`RobotAssembly` 也可以带子部件，
 把多台这样的机器人当作一台来驱动：整棵树是一个 `Robot`，共用最外层的安全门和仲裁器，每个部件保留自己的
 安全门、layer 和租约。每条命令都经由 `Robot.send_action` 发出，它在驱动接触硬件之前运行安全门，拒绝时抛出
 `SafetyError`。硬件安全门在 layer 下面，所以 layer 算出来的关节目标也要过它，任何调用方都无法跳过。
@@ -298,11 +297,22 @@ hiRobot 负责机器人的输入输出。`make_robot` 读取一份配置（一�
 （遥操作接管）会抢占它，租约还可以带一套更严的安全包络。速度命令在 `command_timeout_s` 内没有刷新就会停下。
 `hirobot view` 在栈外以只读方式打开真机，在 MuJoCo 里显示它的姿态。
 
-配套项目从外部使用同一个 `Robot`。hiWBC 注册一个 layer（在配置中写 `layers: [{type: wbc, ...}]`），
+LLM agent 通过 `hirobot.mcp` 连到机器人 —— 它属于 hiRobot 本身，不是配套项目：
+`hirobot mcp <config>` 把一台机器人通过 MCP 暴露出去，agent 的工具调用就变成对 `Robot` 的普通调用。
+默认只开 `observe` 一类工具，`act`、`skill`、`episode` 需要显式打开；一次 `send_actions` 最多携带
+`max_steps` 个动作（默认 5，上限 50），发完随即 hold。命令会取一个名为 `mcp`、优先级最低的租约，
+所以遥操作接管可以抢占这个 agent；和任何其他调用方一样，命令要经过租约的安全包络和 `SafetyGate`。
+见 [docs/mcp.zh-CN.md](docs/mcp.zh-CN.md)。
+
+配套项目从外部使用同一个 `Robot`；hiRobot 可以单独工作，不 import 其中任何一个。
+[hiWBC](https://github.com/humanoidintelligence/hiWBC)（全身控制）注册一个 layer（在配置中写 `layers: [{type: wbc, ...}]`），
 它位于人形机器人的本体之上，每个控制周期把基座速度、motion clip 和 motion latent 转换成保持平衡的
-关节目标；这个 layer 本身也是一个 `Robot`，所以它上面的调用方无需改动。hiAgent 运行控制循环，
-并在同进程内调用 `Robot`：读取一个 `Observation`，发给 hiVLA 部署的模型，再把返回的 action chunk
-逐个 `Action` 发给机器人。
+关节目标；这个 layer 本身也是一个 `Robot`，所以它上面的调用方无需改动。[hiVLA](https://github.com/humanoidintelligence/hiVLA) 部署 VLA 模型，
+也可以自己驱动机器人：它的 `run_episode` 在同进程内读取 `Observation`，向模型要一个 action chunk，再逐个
+`Action` 发给机器人。[hiAgent](https://github.com/humanoidintelligence/hiAgent) 只作为 `hirobot.mcp` 的 MCP 客户端连到机器人；它也可以通过
+hiVLA 的 MCP 工具把机器人交给一个 VLA，这些 chunk 仍然经过 hiRobot。[hiTool](https://github.com/humanoidintelligence/hiTool) 把感知和规划模型（分割、检测、深度、抓取候选）作为 MCP 工具，
+和 `hirobot.mcp` 并列提供：agent 把从机器人拿到的图像、深度和 `camera_poses` 交给它，拿回可以下发的 3D 目标。
+hiTool 从不驱动机器人。
 
 核心概念：
 
@@ -420,6 +430,7 @@ SDK 缺失或版本过旧时会给出明确的错误。`manifest.yaml` 列出 SD
 ## 联系方式
 
 - [Peng Li](https://artpli.github.io): pengli.ds [at] gmail.com
+- [Xipeng Qiu](https://xpqiu.github.io): xpqiu [at] fudan.edu.cn
 
 ## 引用
 

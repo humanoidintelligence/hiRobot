@@ -47,25 +47,147 @@ def test_round_trip_in_process():
                 res = await client.call_tool("get_observation", {})
                 assert not res.is_error
                 assert [b.type for b in res.content] == ["text", "text", "image"]
-                data = json.loads(res.content[0].text)
-                assert data == res.structured_content and "joint_pos" in data["observation"]
+                assert res.content[0].text.startswith("get_observation: ok\n")
+                env = res.structured_content
+                assert (env["ok"], env["code"], env["message"]) == (True, "OK", "")
+                data = env["data"]
+                assert json.loads(res.content[0].text.split("\n", 1)[1]) == data
+                assert "joint_pos" in data["observation"]
                 assert res.content[2].mime_type == "image/jpeg"
                 assert base64.b64decode(res.content[2].data)[:2] == b"\xff\xd8"
 
                 res = await client.call_tool("send_actions", {"actions": [_pos(0.1), _pos(0.2)],
                                                               "images": False})
-                data = json.loads(res.content[0].text)
+                data = res.structured_content["data"]
                 assert (data["sent"], data["stopped"]) == (2, "done")
                 assert data["observation"]["joint_pos"]["elbow"] == pytest.approx(0.2)
 
+                # A refused step: an error result, with what happened in data.
                 res = await client.call_tool("send_actions", {"actions": [_pos(0.9)],
                                                               "images": False})
-                assert json.loads(res.content[0].text)["stopped"] == "refused"
+                env = res.structured_content
+                assert res.is_error and (env["ok"], env["code"]) == (False, "SAFETY_REFUSED")
+                assert res.content[0].text.startswith("send_actions failed: SAFETY_REFUSED: ")
+                assert env["data"]["stopped"] == "refused" and env["data"]["sent"] == 0
+                assert "execution_uncertain" not in env["data"]
 
                 res = await client.call_tool("send_actions", {"actions": []})
                 assert res.is_error and "1 to 5 actions" in res.content[0].text
+                assert res.structured_content["code"] == "INVALID_INPUT"
                 res = await client.call_tool("reset", {})
                 assert res.is_error and "not enabled" in res.content[0].text
+
+    anyio.run(go)
+
+
+def _arrays_in(value, path="", limit=64):
+    """Paths of lists longer than ``limit`` in ``value``: no big arrays in structuredContent."""
+    if isinstance(value, dict):
+        return [p for k, v in value.items() for p in _arrays_in(v, f"{path}.{k}", limit)]
+    if isinstance(value, list):
+        here = [path] if len(value) > limit and not all(isinstance(v, dict) for v in value) else []
+        return here + [p for i, v in enumerate(value) for p in _arrays_in(v, f"{path}[{i}]", limit)]
+    return []
+
+
+def test_results_follow_the_hi_mcp_conventions():
+    """Every tool: the shared result shape, error codes, no big arrays, all four hints.
+
+    The conventions are shared by the hi* MCP servers (result shape, error codes,
+    arrays as resources, annotations); docs/api.md "Results and error codes" has hiRobot's.
+    """
+    pytest.importorskip("mcp")
+    import re
+
+    import anyio
+    from mcp import Client
+
+    from hirobot.mcp import ERROR_CODES, build_server
+
+    robot = make_robot(CELL)
+    robot.connect()
+    calls = {"describe_robot": {}, "get_observation": {"depth": True}, "get_robot_status": {},
+             "send_actions": {"actions": [_pos(0.1)]}, "hold": {}, "stop": {},
+             "list_skills": {}, "run_skill": {"name": "nope"}, "stop_skill": {},
+             "reset": {"seed": 1}}
+    read_only = {"describe_robot", "get_observation", "get_robot_status", "list_skills"}
+    idempotent = read_only | {"hold", "stop", "stop_skill"}
+
+    async def go():
+        settings = McpSettings(tools=("observe", "act", "skill", "episode"))
+        with RobotTools(robot, settings) as tools:
+            async with Client(build_server(tools)) as client:
+                listed = (await client.list_tools()).tools
+                assert {t.name for t in listed} == set(calls)
+                for tool in listed:
+                    a = tool.annotations
+                    hints = (a.read_only_hint, a.destructive_hint, a.idempotent_hint,
+                             a.open_world_hint)
+                    assert None not in hints, tool.name
+                    ro = tool.name in read_only
+                    assert hints == (ro, False, tool.name in idempotent, not ro), tool.name
+                    assert tool.meta["category"] in settings.tools
+                    assert tool.output_schema["required"] == ["ok", "code", "message", "data",
+                                                              "frames"]
+                # The client checks each successful result against its outputSchema.
+                results = {name: await client.call_tool(name, args)
+                           for name, args in calls.items()}
+                for name, res in results.items():
+                    env = res.structured_content
+                    assert set(env) == {"ok", "code", "message", "data", "frames"}, name
+                    assert env["ok"] is (not res.is_error) is (env["code"] == "OK"), name
+                    assert re.fullmatch(r"[A-Z][A-Z0-9_]*", env["code"]), name
+                    assert env["code"] == "OK" or env["code"] in ERROR_CODES, name
+                    head = res.content[0].text.split("\n")[0]
+                    assert head == (f"{name}: ok" if env["ok"]
+                                    else f"{name} failed: {env['code']}: {env['message']}")
+                    assert not _arrays_in(env), (name, _arrays_in(env))
+                    assert "execution_uncertain" not in env["data"] or name not in read_only
+                assert results["run_skill"].structured_content["code"] == "SKILL_REFUSED"
+                obs = results["get_observation"].structured_content
+                assert all(f in ("base", "world", "odom") or f.startswith("camera:")
+                           for f in obs["frames"].values())
+                assert ("camera_poses" in obs["frames"]) == ("camera_poses" in obs["data"])
+
+    anyio.run(go)
+
+
+def test_depth_resource_round_trip_in_process():
+    pytest.importorskip("mcp")
+    import io
+
+    import anyio
+    import numpy as np
+    from mcp import Client, MCPError
+
+    from hirobot.core.stamps import Stamp
+    from hirobot.mcp import build_server
+
+    robot = make_robot(CELL)
+    robot.connect()
+    depth = np.linspace(0.2, 5.0, 48 * 64, dtype=np.float32).reshape(48, 64)
+    real = robot.get_observation
+    robot.get_observation = lambda: real().model_copy(update={
+        "depth": {"scene": depth}, "stamps": {"scene": Stamp(2.0, 3)}})
+
+    async def go():
+        with RobotTools(robot, McpSettings()) as tools:
+            async with Client(build_server(tools)) as client:
+                res = await client.call_tool("get_observation", {"images": False, "depth": True})
+                assert [b.type for b in res.content] == ["text", "resource_link"]
+                link = res.content[1]
+                assert link.mime_type == "application/x-npy" and link.meta["stamp"]["seq"] == 3
+                assert res.structured_content["data"]["depth"][0]["uri"] == str(link.uri)
+                assert link.meta["frame"] == "camera:scene"
+                assert "blob" not in json.dumps(res.structured_content)
+                listed = (await client.list_resources()).resources
+                assert [str(r.uri) for r in listed] == [str(link.uri)]
+                read = await client.read_resource(link.uri)
+                (blob,) = read.contents
+                got = np.load(io.BytesIO(base64.b64decode(blob.blob)), allow_pickle=False)
+                assert np.array_equal(got, depth)
+                with pytest.raises(MCPError, match="no resource"):
+                    await client.read_resource("hirobot://cell/depth/scene/999")
 
     anyio.run(go)
 
@@ -92,7 +214,7 @@ def test_round_trip_over_stdio(tmp_path):
             assert names[-1] == "reset" and "run_skill" not in names
             res = await client.call_tool("send_actions",
                                          {"actions": [_pos(0.05)] * 3, "images": False})
-            data = json.loads(res.content[0].text)
+            data = res.structured_content["data"]
             assert data["sent"] == 3
             assert data["observation"]["joint_pos"]["wrist_3"] == pytest.approx(0.05)
             res = await client.call_tool("send_actions", {"actions": [_pos(0.0)] * 4})

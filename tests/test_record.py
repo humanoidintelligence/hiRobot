@@ -64,6 +64,24 @@ def _record(robot, rec, task="pick the cube", steps=60, meta=None):
     return events
 
 
+def test_base_frame_goes_into_hi_info(tmp_path):
+    emb = Embodiment(name="toy_base", joints=[{"name": f"j{i}", "position_limit": (-1, 1)}
+                                              for i in range(3)],
+                     floating_base=True, control_hz=50)
+    robot = make_robot(toy_config(emb, driver={"type": "toy", "mobile_base": True}))
+    robot.connect()
+    robot.reset()
+    try:
+        with Recorder(robot, tmp_path, fps=FPS, frozen_s=10.0, **THREAD) as rec:
+            events = _record(robot, rec, steps=30)
+    finally:
+        robot.disconnect()
+    assert events[-1].state == "saved", events[-1].error
+    root = tmp_path / events[-1].path.rsplit("/", 1)[-1]
+    hi_info = json.loads((root / "meta/hi/info.json").read_text())
+    assert hi_info["hi.base_frame"] == "odom"
+
+
 def test_one_episode_is_a_lerobot_v3_dataset(robot, tmp_path):
     with Recorder(robot, tmp_path, fps=FPS, frozen_s=10.0) as rec:
         events = _record(robot, rec, meta={"operator": "ann", "robot_config": "toy"})
@@ -82,6 +100,7 @@ def test_one_episode_is_a_lerobot_v3_dataset(robot, tmp_path):
     assert hi_info["hi.robot_config"] == "toy" and hi_info["hi.action_mode"] == "position"
     assert hi_info["hi.recorder_fps"] == FPS and hi_info["hi.control_hz"] == 50
     assert set(hi_info) >= {"hi.hirobot_version"} and all(k.startswith("hi.") for k in hi_info)
+    assert hi_info["hi.base_frame"] is None  # an arm reports no base position
     n = info["total_frames"]
     assert n == saved.frames and n >= FPS  # 60 steps at 50 Hz is 1.2 s
     feats = info["features"]

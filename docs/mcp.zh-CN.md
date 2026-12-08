@@ -3,7 +3,7 @@
 [English](./mcp.md) | 简体中文
 
 `hirobot mcp` 把一台机器人作为 [MCP](https://modelcontextprotocol.io) 服务器提供出来。
-这样 LLM agent（Claude Code、Claude Desktop 或任何 MCP 客户端）就能读取机器人的状态和相机图像，
+这样 LLM agent（Claude Code、Claude Desktop 或任何 MCP 客户端）就能读取机器人的状态、相机图像和深度，
 在你允许时还能给它发一小段一小段的动作。每条命令都和其他调用方一样，经过机器人的 `send_action`、
 它的 `SafetyGate` 和一个命令租约。
 
@@ -122,6 +122,9 @@ mcp:
 
    客户端列出六个工具：`describe_robot`、`get_observation`、`get_robot_status`、`send_actions`、`hold`、`stop`。
 
+   每个结果的 `structuredContent` 都是 `{ok, code, message, data, frames}`（见[结果和错误码](./api.zh-CN.md#结果和错误码)）；
+   下面的 JSON 是其中的 `data`。
+
 2. 让 agent 描述这台机器人。它调用 `describe_robot`，返回关节（按关节列表使用的顺序）、动作模式和限制（有删节）：
 
    ```json
@@ -162,7 +165,8 @@ mcp:
                                   "wrist_1": 0.0, "wrist_2": 0.0, "wrist_3": 0.0}, "...": "..."}}
    ```
 
-5. 让它做一个大动作，例如一步把肘关节转到 0.5 rad。安全包络拒绝它，机器人保持不动，agent 读到原因：
+5. 让它做一个大动作，例如一步把肘关节转到 0.5 rad。安全包络拒绝它，机器人保持不动，agent 读到原因。
+   结果是一个错误，`send_actions failed: SAFETY_REFUSED: ...`，它的 `data` 说明发生了什么：
 
    ```json
    {"sent": 0, "of": 1, "stopped": "refused",
@@ -189,6 +193,8 @@ claude mcp add hirobot-g1 -- hirobot mcp unitree_g1_mujoco
 
 这样启动是只读观测。加 `--tools observe act` 后 agent 还可以动它的 29 个关节，骨盆像在龙门架上一样固定。
 调用里 `images: false` 不要图像，`cameras: [...]` 选其中几个相机。
+每次结果还带头部相机在那一刻的位姿（`camera_poses`）。头部相机也有深度：`depth: true` 时多一个指向 `.npy` 深度图的链接，
+客户端用 `resources/read` 读取（见[深度和相机位姿](./api.zh-CN.md#深度和相机位姿)）。
 
 ## 在真机上开放运动
 
@@ -257,20 +263,23 @@ MCP 服务器不增加通往硬件的新路径：agent 的动作和其他程序�
 **客户端启动不了 `hirobot`。** 客户端不用你 shell 的 `PATH` 和工作目录。用环境里 `hirobot` 的绝对路径，
 以及绝对的配置路径或内置名。路径写错时服务器立刻退出，并在 stderr 打出 `hirobot mcp: config file not found: ...`。
 
-**工具结果设了 `isError`。** 文本给出原因。agent 写错的调用（未知关节、缺参数、动作太多）这样返回，
-在发出任何东西之前就被拒绝的命令（另一个租约持有机器人、MCP 租约被抢占）也这样返回。
-`send_actions` 中没能发出的一步不一样：结果不是错误，它带 `"stopped": "refused"` 和写着原因的 `error`，机器人保持不动。常见原因：
+**工具结果设了 `isError`。** 第一行文本是 `<tool> failed: <CODE>: <message>`，`structuredContent` 里有同样的 `code` 和
+`message`（全部错误码见[结果和错误码](./api.zh-CN.md#结果和错误码)）。agent 写错的调用（未知关节、缺参数、动作太多）这样返回，
+机器人拒绝的命令也这样返回。`send_actions` 中被机器人拒绝的一步会结束整个动作块；`data` 里仍有 `sent`、`stopped: "refused"`
+和新观测，机器人保持不动。常见原因：
 
-| 文本开头 | 原因 |
+| 错误码和消息开头 | 原因 |
 |---|---|
-| `SafetyError: envelope of lease 'mcp':` | `mcp: envelope:` 的限制拒绝了这个动作 |
-| `SafetyError:`（其他） | 机器人的 `safety:` gate 拒绝了它 |
-| `ValueError: 1 validation error for Action` | 动作不符合它的模式，例如 `position` 模式下 `joint_target` 映射只写了部分关节 |
-| `the MCP lease was preempted by '<name>'` | 进程里另一个调用方以更高优先级拿走了机器人；重启服务器把它交回来 |
-| `RobotBusyError: ... is held by '<name>'` | agent 第一次发命令时另一个租约持有机器人；那个调用方必须先释放 |
+| `SAFETY_REFUSED: SafetyError: envelope of lease 'mcp':` | `mcp: envelope:` 的限制拒绝了这个动作 |
+| `SAFETY_REFUSED: SafetyError:`（其他） | 机器人的 `safety:` gate 拒绝了它 |
+| `INVALID_INPUT: ValueError: 1 validation error for Action` | 动作不符合它的模式，例如 `position` 模式下 `joint_target` 映射只写了部分关节 |
+| `LEASE_PREEMPTED: the MCP lease was preempted by '<name>'` | 进程里另一个调用方以更高优先级拿走了机器人；重启服务器把它交回来 |
+| `BUSY: RobotBusyError: ... is held by '<name>'` | agent 第一次发命令时另一个租约持有机器人；那个调用方必须先释放 |
+
+`data.execution_uncertain: true` 表示这次调用失败的方式可能已经让机器人动了（驱动意外报错）；先读状态再继续。
 
 **机器人忙。** MCP 服务器在第一条命令时才拿它的租约（名为 `mcp`），不是启动时。如果另一个调用方持有同等或更高优先级的租约，
-命令会以 `RobotBusyError` 被拒绝；那个租约释放后就能用。
+命令会以 `BUSY` 被拒绝；那个租约释放后就能用。
 
 **日志。** `hirobot mcp` 把日志写到 stderr，包括每次拒绝。用 stdio 时 stdout 是协议流：在你自己包装
 `serve_mcp` 的程序里，不要往 stdout 打印，否则客户端会收到损坏的消息。

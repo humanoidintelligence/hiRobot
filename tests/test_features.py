@@ -77,6 +77,17 @@ def test_floating_base_imu_and_base():
     assert len(observation_features(emb)["observation.base"]) == 6
 
 
+def test_base_frame_is_a_label_not_a_vector():
+    emb = _humanoid()
+    obs = Observation(joint_pos=np.zeros(2), base_position=np.array([1.0, 2, 0]),
+                      base_linear_velocity=np.zeros(3), base_frame="odom")
+    flat = flatten_observation(obs, emb)
+    assert np.allclose(flat["observation.base"], [1, 2, 0, 0, 0, 0])
+    assert not [k for k in flat if "frame" in k]
+    assert flat.keys() == flatten_observation(obs.model_copy(update={"base_frame": None}),
+                                              emb).keys()
+
+
 def test_wrong_length_raises():
     with pytest.raises(ValueError, match="joint_pos"):
         flatten_observation(Observation(joint_pos=np.zeros(5)), _arm())

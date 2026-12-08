@@ -23,7 +23,11 @@ when every body in the tree is simulated, as for a single simulated robot.
 Each per-joint key (``joint_limit``, ``max_joint_step``, ``max_joint_error``)
 becomes a list over the robot's joints, from the ``safety:`` that holds for
 each device (:func:`hirobot.loading.tree.joint_safety`); a joint no section limits
-gets no limit. ``gripper_range`` becomes ``{end effector: [lo, hi]}``. The
+gets no limit. ``joint_limit`` is a range: each device's value may be a number
+(symmetric), one number per joint, a ``[lower, upper]`` pair per joint, or
+``embodiment`` for the joints' own ``position_limit``, and the robot's gate
+gets whichever form covers them all (:func:`_joint_ranges`).
+``gripper_range`` becomes ``{end effector: [lo, hi]}``. The
 other keys (``clamp``, ``min_battery_soc``, ``max_joint_temperature``) hold for
 the whole robot; two parts that set different values are an error.
 """
@@ -45,8 +49,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-#: ``safety:`` keys with one value per joint.
-PER_JOINT = ("joint_limit", "max_joint_step", "max_joint_error")
+#: ``safety:`` keys with one positive value per joint.
+PER_JOINT = ("max_joint_step", "max_joint_error")
 #: ``safety:`` keys that hold for the whole robot.
 WHOLE_ROBOT = ("clamp", "min_battery_soc", "max_joint_temperature")
 
@@ -104,6 +108,7 @@ def tree_safety(spec: RobotSpec, embodiment: Embodiment) -> Dict[str, Any]:
     ee_names = {e.name for e in embodiment.end_effectors}
     n = embodiment.num_dofs
     per_joint: Dict[str, np.ndarray] = {}
+    ranges: Dict[str, np.ndarray] = {}
     grippers: Dict[str, Any] = {}
     whole: Dict[str, Tuple[Any, str]] = {}
     for path, dev in spec.root.walk():
@@ -125,6 +130,12 @@ def tree_safety(spec: RobotSpec, embodiment: Embodiment) -> Dict[str, Any]:
             arr = per_joint.setdefault(key, np.full(n, np.inf))
             for name, v in zip(joints, values):
                 arr[index[name]] = v
+        if cfg.get("joint_limit") is not None and joints:
+            arr = ranges.setdefault("joint_limit",
+                                    np.column_stack((np.full(n, -np.inf), np.full(n, np.inf))))
+            for name, bounds in zip(joints, _joint_ranges(cfg["joint_limit"], joints, path,
+                                                          embodiment, index)):
+                arr[index[name]] = bounds
         rng = cfg.get("gripper_range")
         if rng is not None:
             for ee in _gripper_names(dev, path, node_prefix):
@@ -149,10 +160,54 @@ def tree_safety(spec: RobotSpec, embodiment: Embodiment) -> Dict[str, Any]:
             out[key] = [float(v) for v in arr]
         if out[key] is None:
             del out[key]
+    for key, arr in ranges.items():
+        if np.all(np.isinf(arr)):
+            continue
+        symmetric = np.allclose(arr[:, 0], -arr[:, 1])
+        if symmetric and np.all(arr[:, 1] == arr[0, 1]):
+            out[key] = float(arr[0, 1])
+        elif symmetric:
+            out[key] = [float(v) for v in arr[:, 1]]
+        else:
+            out[key] = [[float(lo), float(hi)] for lo, hi in arr]
     grippers = {k: v for k, v in grippers.items() if v is not None}
     if grippers:
         out["gripper_range"] = grippers
     return out
+
+
+def _joint_ranges(value: Any, joints: List[str], path: str, embodiment: Embodiment,
+                  index: Mapping[str, int]) -> np.ndarray:
+    """One device's ``safety.joint_limit`` as ``[lower, upper]`` per joint of that device.
+
+    Takes the same four forms as the gate (:func:`hirobot.control.safety._range_value`):
+    a number, one number per joint, ``[lower, upper]`` per joint, or
+    ``embodiment`` for each joint's own ``Joint.position_limit``.
+    """
+    from hirobot.control.safety import FROM_EMBODIMENT
+
+    if isinstance(value, str):
+        if value != FROM_EMBODIMENT:
+            raise ValueError(f"safety.joint_limit for {path!r}: the only name it takes is "
+                             f"{FROM_EMBODIMENT!r}, got {value!r}")
+        out = np.empty((len(joints), 2))
+        for i, name in enumerate(joints):
+            limit = embodiment.joints[index[name]].position_limit
+            out[i] = (-np.inf, np.inf) if limit is None else limit
+        return out
+    arr = np.asarray(value, dtype=float)
+    if arr.ndim == 0:
+        return np.column_stack((np.full(len(joints), -float(arr)),
+                                np.full(len(joints), float(arr))))
+    if arr.ndim == 1:
+        if arr.shape != (len(joints),):
+            raise ValueError(f"safety.joint_limit for {path!r} has {arr.size} values for its "
+                             f"{len(joints)} joints")
+        return np.column_stack((-arr, arr))
+    if arr.shape != (len(joints), 2):
+        raise ValueError(f"safety.joint_limit for {path!r} has {arr.shape[0]} [lower, upper] "
+                         f"pairs for its {len(joints)} joints")
+    return arr
 
 
 # ---------------------------------------------------------------- building

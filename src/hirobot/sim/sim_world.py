@@ -19,7 +19,9 @@ next frame time, every ``1 / fps`` (:class:`FrameClock`): its ``Camera.fps``,
 else ``sim.camera_fps`` (:data:`SIM_CAMERA_FPS`, 30); ``camera_fps: null``
 renders on every observation. In between an observation gets the same image
 object with the same stamp, as from a real camera. The first observation after
-connect, a ``reset`` or a ``set_state`` renders.
+connect, a ``reset`` or a ``set_state`` renders. A camera with ``depth: true``
+renders its depth image from the same state with each frame
+(:func:`render_rgbd`: metres along the optical axis, 0 where nothing is hit).
 
 **Actuators.** Each joint is driven by a torque (the view's PD). An actuator
 the MJCF declares as a position or velocity servo (MuJoCo Menagerie arms) is
@@ -29,6 +31,13 @@ drives (a model without actuators, a URDF) gets such a motor.
 An actuator no view drives (a wrist roll the embodiment does not list, a
 zero-torque gripper) holds the pose it had at connect: a PD of
 :data:`HOLD_KP` / :data:`HOLD_KD`, set once when the world connects.
+
+**Odometry.** A moving body reports its base pose as the world truth
+(``base_frame="world"``, ``stamps["odom"]`` the body's stamp). ``sim.odom.drift``
+(``pos_std`` m/√s, ``yaw_std`` rad/√s, ``seed``) makes every moving body report
+it in a drifting ``"odom"`` frame instead, a planar random walk of its own
+(:class:`~hirobot.drivers.sim.mujoco.driver.OdomDrift`), with the truth in
+``extra["world_base_position"]`` / ``["world_base_orientation"]``.
 
 **Stage.** A world whose models bring no floor, light or sky gets a default one
 (:mod:`hirobot.sim.stage`), so cameras see something; the floor is drawn only.
@@ -68,7 +77,7 @@ _OPTICAL_TO_MUJOCO = np.array([1.0, 0.0, 0.0, 0.0])
 WORLD = "world"
 #: Keys of the ``sim:`` section.
 SIM_KEYS = ("backend", "scene", "timestep", "realtime", "viewer", "fixed_base", "ramp_seconds",
-            "damping_kd", "start_from", "camera_fps")
+            "damping_kd", "start_from", "camera_fps", "odom")
 #: Frame rate of a simulated camera whose ``Camera.fps`` is not set (``sim.camera_fps``,
 #: the ``mujoco`` driver's ``camera_fps``); ``None`` there renders every observation.
 SIM_CAMERA_FPS = 30.0
@@ -103,6 +112,7 @@ class FrameClock:
         #: Frames rendered (the ``seq`` of the last frame's stamp).
         self.seq = 0
         self._frame: Optional[Tuple[np.ndarray, Stamp]] = None
+        self._depth: Optional[np.ndarray] = None
         self._t0: Optional[float] = None
         self._next = 0.0
 
@@ -110,24 +120,57 @@ class FrameClock:
         """Render on the next :meth:`frame`; frame numbers go on."""
         self._t0 = None
 
-    def frame(self, t: float, render: Callable[[], Optional[np.ndarray]]
-              ) -> Optional[Tuple[np.ndarray, Stamp]]:
-        """The frame at simulated time ``t``: ``render()``'s image if one is due, else the last."""
+    def frame(self, t: float, render: Callable[[], Any]) -> Optional[Tuple[np.ndarray, Stamp]]:
+        """The frame at simulated time ``t``: ``render()``'s image if one is due, else the last.
+
+        ``render()`` returns the image, an ``(image, depth)`` pair (an RGB-D
+        camera: :meth:`rgbd` gives both), or ``None`` (nothing rendered).
+        """
         last = self._frame
         if last is not None and self._t0 is not None and self.period is not None \
                 and last[1].t <= t < self._next - 1e-9:
             return last
-        image = render()
-        if image is None:
+        rendered = render()
+        if rendered is None:
             return None
+        image, depth = rendered if isinstance(rendered, tuple) else (rendered, None)
         self.seq += 1
         self._frame = (image, Stamp(float(t), self.seq))
+        self._depth = depth
         if self.period is not None:
             if self._t0 is None or t < self._t0:
                 self._t0 = float(t)
             k = math.floor((t - self._t0) / self.period + 1e-6) + 1
             self._next = self._t0 + k * self.period
         return self._frame
+
+    def rgbd(self, t: float, render: Callable[[], Any]
+             ) -> Optional[Tuple[np.ndarray, Optional[np.ndarray], Stamp]]:
+        """:meth:`frame` with the depth rendered with it (``None`` without): one capture, one stamp."""
+        frame = self.frame(t, render)
+        return None if frame is None else (frame[0], self._depth, frame[1])
+
+
+def render_rgbd(renderer: Any, model: Any, depth: bool) -> Any:
+    """``renderer``'s colour image, and with ``depth`` an ``(image, depth)`` pair of one scene.
+
+    The scene must be updated first. Depth is what MuJoCo's depth rendering
+    gives: HxW float32 metres along the optical axis (z, as an RGB-D sensor
+    reports, not the range to the optical centre), on the colour image's pixel
+    grid. Pixels at the far plane (nothing hit) are 0, "no reading". The
+    renderer is switched back to colour afterwards.
+    """
+    image = renderer.render()
+    if not depth:
+        return image
+    renderer.enable_depth_rendering()
+    try:
+        z = renderer.render()
+    finally:
+        renderer.disable_depth_rendering()
+    far = float(model.vis.map.zfar) * float(model.stat.extent)
+    z[z >= far * (1.0 - 1e-4)] = 0.0  # float32 far plane, a little off the exact value
+    return image, z
 
 
 @dataclass
@@ -276,6 +319,7 @@ class SimWorld:
             raise ValueError("a simulation world needs at least one body with a model")
         self.bodies = list(bodies)
         self.cameras = [c for c in cameras if c.mount is not None]
+        self._depth_cameras = {c.name for c in self.cameras if c.depth}
         self.scene = None if scene is None else os.path.expanduser(str(scene))
         self.timestep = None if timestep is None else float(timestep)
         self.period = 1.0 / float(control_hz) if control_hz else 0.02
@@ -587,14 +631,18 @@ class SimWorld:
         for r in renderers.values():
             r.close()
 
-    def render_camera(self, name: str) -> Optional[np.ndarray]:
-        """Camera ``name`` rendered from the current state, or ``None`` without a renderer."""
+    def render_camera(self, name: str) -> Any:
+        """Camera ``name`` rendered from the current state, or ``None`` without a renderer.
+
+        The colour image; for a camera with ``depth: true`` an ``(image,
+        depth)`` pair from the same state (:func:`render_rgbd`).
+        """
         r = self._renderers.get(name)
         if r is None:
             return None
         with self.lock:
             r.update_scene(self.data, camera=f"hirobot/{name}")
-            return r.render()
+            return render_rgbd(r, self.model, name in self._depth_cameras)
 
     def camera_frame(self, name: str) -> Optional[Tuple[np.ndarray, Stamp]]:
         """Camera ``name``'s frame now: a new one if due at its fps, else the last one.
@@ -602,11 +650,16 @@ class SimWorld:
         ``None`` without a renderer. The stamp is the simulated time it was
         rendered at and the camera's own frame count.
         """
+        frame = self.camera_rgbd(name)
+        return None if frame is None else (frame[0], frame[2])
+
+    def camera_rgbd(self, name: str) -> Optional[Tuple[np.ndarray, Optional[np.ndarray], Stamp]]:
+        """:meth:`camera_frame` with its depth image (``None`` unless the camera has ``depth: true``)."""
         clock = self._clocks.get(name)
         if clock is None or name not in self._renderers:
             return None
         with self.lock:
-            return clock.frame(self.now(), lambda: self.render_camera(name))
+            return clock.rgbd(self.now(), lambda: self.render_camera(name))
 
     def restart_cameras(self) -> None:
         """Every camera renders on its next frame (the state jumped: a reset, ``set_state``)."""
@@ -672,8 +725,10 @@ class WorldCamera:
         return self.world.camera_frame(self.name)
 
     def latest_rgbd(self) -> Optional[Tuple[np.ndarray, Optional[np.ndarray], Stamp]]:
-        frame = self.latest()
-        return None if frame is None else (frame[0], None, frame[1])
+        """The frame with its depth, rendered together (depth ``None`` without ``depth: true``)."""
+        if self.world.model is None:
+            return None
+        return self.world.camera_rgbd(self.name)
 
     def stop(self) -> None:
         """Nothing: the world closes its renderers."""
@@ -724,6 +779,9 @@ def sim_options(sim: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
         raise NotImplementedError(
             f"sim.start_from: {sim['start_from']!r} is not supported yet; start from the real "
             "robot's pose with examples/rehearse_in_sim.py (MujocoRobot.set_state)")
+    from hirobot.drivers.sim.mujoco.driver import odom_option  # it imports this module
+
+    odom = odom_option(sim.get("odom"), "sim.odom")
     return {"scene": None if scene is None else str(scene["mjcf"]),
             "timestep": sim.get("timestep"), "realtime": bool(sim.get("realtime", True)),
             "viewer": bool(sim.get("viewer", False)),
@@ -732,7 +790,8 @@ def sim_options(sim: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
             "ramp_seconds": float(sim.get("ramp_seconds", 2.0)),
             "damping_kd": float(sim.get("damping_kd", 8.0)),
             "camera_fps": camera_fps_option(sim.get("camera_fps", SIM_CAMERA_FPS),
-                                            "sim.camera_fps")}
+                                            "sim.camera_fps"),
+            "odom": None if odom is None else {"drift": odom}}
 
 
 @dataclass
@@ -821,6 +880,8 @@ def build_world(spec: Any, layout: Any, options: Mapping[str, Any]) -> TreeWorld
             kw: Dict[str, Any] = {"prefix": prefix, "path": path,
                                   "ramp_seconds": options["ramp_seconds"],
                                   "damping_kd": options["damping_kd"]}
+            if options.get("odom") is not None:
+                kw["odom"] = options["odom"]
             for key, arg in (("kp", "default_kp"), ("kd", "default_kd"),
                              ("armature", "armature"), ("home", "initial_joint_pos")):
                 if model.get(key) is not None:

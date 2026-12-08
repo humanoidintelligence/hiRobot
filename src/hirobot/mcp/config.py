@@ -7,6 +7,7 @@ Only the root config may have it, like ``arbiter:``. Example::
       max_steps: 10              # send_actions: most steps per call (1-50, default 5)
       image_max_side: 512        # longest side of a returned image, px (default 512)
       image_quality: 80          # JPEG quality 1-100 (default 80)
+      depth_keep: 8              # depth resources kept for resources/read (1-256, default 8)
       envelope: {max_joint_step: 0.05}   # the MCP lease's limits (see Robot.claim)
 
 :func:`hirobot.mcp.serve_mcp` takes the same names as keyword arguments, which
@@ -26,7 +27,7 @@ CATEGORIES: Tuple[str, ...] = ("observe", "act", "skill", "episode")
 #: The most steps one ``send_actions`` call may carry, whatever the config says.
 MAX_STEPS_LIMIT = 50
 
-_KEYS = ("tools", "max_steps", "image_max_side", "image_quality", "envelope")
+_KEYS = ("tools", "max_steps", "image_max_side", "image_quality", "depth_keep", "envelope")
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class McpSettings:
     max_steps: int = 5
     image_max_side: int = 512
     image_quality: int = 80
+    depth_keep: int = 8
     envelope: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -53,6 +55,7 @@ class McpSettings:
         _int_in(self.max_steps, "max_steps", 1, MAX_STEPS_LIMIT)
         _int_in(self.image_max_side, "image_max_side", 16, 8192)
         _int_in(self.image_quality, "image_quality", 1, 100)
+        _int_in(self.depth_keep, "depth_keep", 1, 256)
         if not isinstance(self.envelope, Mapping):
             raise ValueError(f"mcp: envelope: must be a mapping, got {self.envelope!r}")
         from hirobot.control.safety import ENVELOPE_KEYS

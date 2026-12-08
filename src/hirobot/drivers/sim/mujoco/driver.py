@@ -27,6 +27,9 @@ also :meth:`now`) and the camera's frame count; when it is new it matches the
 body's time. The first observation after :meth:`connect`, :meth:`reset` or
 :meth:`set_state` renders. Images are the camera's full resolution,
 unprocessed; treat them as read-only, since a repeated frame is the same array.
+A camera with ``depth: true`` also fills ``Observation.depth``, rendered from
+the same state with each frame and sharing its stamp: HxW float32 metres along
+the optical axis (z, as an RGB-D sensor reports), 0 where nothing is hit.
 
 End-effectors with a ``frame`` get ``Observation.ee_poses``: the pose of
 ``frame.body`` (plus the frame's offset) in the robot's base frame, the root
@@ -55,10 +58,12 @@ from __future__ import annotations
 
 import atexit
 import logging
+import math
 import os
 import threading
 import time
-from typing import List, Mapping, Optional, Sequence, Tuple, Union
+import zlib
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
@@ -71,7 +76,7 @@ from hirobot.geometry.transforms import (pose_compose, pose_inverse, quat_multip
                                          quat_to_matrix)
 from hirobot.core.types import Action, ControlMode, Observation
 from hirobot.sim.sim_world import (SIM_CAMERA_FPS, FrameClock, camera_fps_option,
-                                   exclude_hand_contacts, rename_joints)
+                                   exclude_hand_contacts, rename_joints, render_rgbd)
 from hirobot.control.watchdog import DEFAULT_COMMAND_TIMEOUT_S, CommandWatchdog
 
 logger = logging.getLogger(__name__)
@@ -82,6 +87,99 @@ _GL_ERROR: Optional[BaseException] = None
 _VIEWER_HZ = 60.0
 #: Half a turn about x, ``[x, y, z, w]``: OpenCV optical frame -> MuJoCo camera frame.
 _OPTICAL_TO_MUJOCO = np.array([1.0, 0.0, 0.0, 0.0])
+#: Keys of the ``odom.drift`` option.
+ODOM_DRIFT_KEYS = ("pos_std", "yaw_std", "seed")
+
+
+def odom_option(value: Any, where: str = "odom") -> Optional[Dict[str, Any]]:
+    """``value`` checked as the ``odom`` option: ``{"drift": {...}}``, or ``None`` (no drift).
+
+    Returns the drift's ``{"pos_std", "yaw_std", "seed"}`` with defaults filled
+    in (``0``, ``0``, ``None``), or ``None`` without a ``drift``.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{where} must be a mapping with drift:, got {value!r}")
+    unknown = sorted(set(value) - {"drift"})
+    if unknown:
+        raise ValueError(f"{where}: unknown key(s) {unknown}; it takes ['drift']")
+    drift = value.get("drift")
+    if drift is None:
+        return None
+    if not isinstance(drift, Mapping):
+        raise ValueError(f"{where}.drift must be a mapping of {list(ODOM_DRIFT_KEYS)}, "
+                         f"got {drift!r}")
+    unknown = sorted(set(drift) - set(ODOM_DRIFT_KEYS))
+    if unknown:
+        raise ValueError(f"{where}.drift: unknown key(s) {unknown}; it takes "
+                         f"{list(ODOM_DRIFT_KEYS)}")
+    out: Dict[str, Any] = {}
+    for key in ("pos_std", "yaw_std"):
+        v = drift.get(key, 0.0)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) \
+                or v < 0:
+            raise ValueError(f"{where}.drift.{key} must be a number >= 0, got {v!r}")
+        out[key] = float(v)
+    seed = drift.get("seed")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int) or seed < 0):
+        raise ValueError(f"{where}.drift.seed must be an integer >= 0 or null, got {seed!r}")
+    out["seed"] = seed
+    return out
+
+
+class OdomDrift:
+    """Simulated odometry drift: a planar random walk ``T_drift`` in x, y and yaw.
+
+    The reported base pose is ``T_drift ∘ true pose``: the position is turned
+    by the drift's yaw about z and shifted by its ``(x, y)``, the orientation
+    turned by its yaw; z, roll and pitch are untouched. :meth:`step` adds
+    Gaussian increments of ``pos_std * sqrt(dt)`` (m) to x and y and
+    ``yaw_std * sqrt(dt)`` (rad) to yaw. :meth:`restart` goes back to identity
+    with the generator reseeded, so the same seed gives the same drift.
+
+    Args:
+        pos_std: Position noise density, m/√s.
+        yaw_std: Yaw noise density, rad/√s.
+        seed: Seed of the walk; ``None`` draws one from the OS.
+        key: Mixed into the seed, so bodies sharing a world drift apart.
+    """
+
+    def __init__(self, pos_std: float = 0.0, yaw_std: float = 0.0,
+                 seed: Optional[int] = None, key: int = 0) -> None:
+        self.pos_std, self.yaw_std = float(pos_std), float(yaw_std)
+        self.seed, self.key = seed, int(key)
+        self.restart()
+
+    def restart(self, seed: Optional[int] = None) -> None:
+        """Identity again, the generator reseeded with ``seed`` (default: the configured one)."""
+        seed = self.seed if seed is None else seed
+        self._rng = np.random.default_rng(None if seed is None else [int(seed), self.key])
+        self.x = self.y = self.yaw = 0.0
+
+    def step(self, dt: float) -> None:
+        """Advance the walk by ``dt`` seconds."""
+        s = math.sqrt(max(0.0, float(dt)))
+        dx, dy, dyaw = self._rng.standard_normal(3)
+        self.x += self.pos_std * s * dx
+        self.y += self.pos_std * s * dy
+        self.yaw += self.yaw_std * s * dyaw
+
+    def apply(self, obs: Observation) -> None:
+        """Move ``obs``'s base pose and linear velocity into the drifted ``odom`` frame.
+
+        The truth goes to ``extra["world_base_position"]`` / ``["world_base_orientation"]``.
+        """
+        obs.extra["world_base_position"] = obs.base_position.copy()
+        obs.extra["world_base_orientation"] = obs.base_orientation.copy()
+        c, s = math.cos(self.yaw), math.sin(self.yaw)
+        rot = np.array([[c, -s, 0.0], [s, c, 0.0], [0.0, 0.0, 1.0]])
+        obs.base_position = rot @ obs.base_position + np.array([self.x, self.y, 0.0])
+        q_yaw = np.array([0.0, 0.0, math.sin(self.yaw / 2), math.cos(self.yaw / 2)])
+        obs.base_orientation = quat_multiply(q_yaw, obs.base_orientation)
+        if obs.base_linear_velocity is not None:
+            obs.base_linear_velocity = rot @ obs.base_linear_velocity
+        obs.base_frame = "odom"
 
 
 @register_body("mujoco")
@@ -115,6 +213,14 @@ class MujocoRobot(Robot):
             ``fps`` of its own; ``None`` renders it on every observation.
         joint_names: Model joint -> new name, applied before the model compiles
             (``model.joint_names``: H1's MJCF calls the waist ``torso_joint``).
+        odom: Simulated odometry drift, off by default:
+            ``{"drift": {"pos_std": m/√s, "yaw_std": rad/√s, "seed": int}}``
+            (:class:`OdomDrift`). With it the base pose is reported in a drifting
+            ``"odom"`` frame and the truth goes to ``extra["world_base_position"]``
+            / ``["world_base_orientation"]``; without it the base pose is the
+            world truth (``base_frame="world"``). :meth:`reset` restarts the
+            drift from identity, reseeded by its ``seed`` (else the configured
+            one); a real robot's reset does not touch its odometry.
     """
 
     simulated = True
@@ -138,8 +244,11 @@ class MujocoRobot(Robot):
         command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S,
         camera_fps: Optional[float] = SIM_CAMERA_FPS,
         joint_names: Optional[Mapping[str, str]] = None,
+        odom: Optional[Mapping[str, Any]] = None,
     ) -> None:
         self._embodiment = embodiment
+        drift = odom_option(odom)
+        self._drift = None if drift is None else OdomDrift(**drift, key=self._drift_key())
         self._joint_names = dict(joint_names or {})
         self._camera_fps = camera_fps_option(camera_fps)
         self._n = embodiment.num_dofs
@@ -187,6 +296,19 @@ class MujocoRobot(Robot):
     @property
     def embodiment(self) -> Embodiment:
         return self._embodiment
+
+    def _drift_key(self) -> int:
+        """Mixed into the drift's seed (a view of a shared world: its prefix)."""
+        return 0
+
+    def _step_drift(self) -> None:
+        """One control period of odometry drift (after each physics period)."""
+        if self._drift is not None:
+            self._drift.step(self.control_period)
+
+    def _restart_drift(self, seed: Optional[int] = None) -> None:
+        if self._drift is not None:
+            self._drift.restart(seed)
 
     def _per_joint(self, value, name: str) -> np.ndarray:
         arr = np.asarray(value, dtype=float)
@@ -279,18 +401,21 @@ class MujocoRobot(Robot):
         for r in renderers.values():
             r.close()
 
-    def _render(self, name: str):
+    def _render(self, name: str, depth: bool):
         r = self._renderers[name]
         r.update_scene(self.data, camera=f"hirobot_{name}")
-        return r.render()
+        return render_rgbd(r, self.model, depth)
 
     def _render_images(self, obs: Observation) -> None:
         """Every mounted camera's frame, new when due at its fps (caller holds the lock)."""
         t = float(self.data.time)
+        depth = {c.name for c in self._cameras if c.depth}
         for name in self._renderers:
-            frame = self._clocks[name].frame(t, lambda: self._render(name))
+            frame = self._clocks[name].rgbd(t, lambda: self._render(name, name in depth))
             if frame is not None:
-                obs.images[name], obs.stamps[name] = frame
+                obs.images[name], d, obs.stamps[name] = frame
+                if d is not None:
+                    obs.depth[name] = d
 
     def _restart_cameras(self) -> None:
         """The state jumped (reset, set_state): every camera renders on its next frame."""
@@ -450,6 +575,7 @@ class MujocoRobot(Robot):
             self._write_q(self._initial)
         self._mj.mj_forward(self.model, self.data)
         self._ticks = 0
+        self._restart_drift()
         self._cmd_q = self._read_q()
         self._clocks = {c.name: FrameClock(c.fps if c.fps else self._camera_fps)
                         for c in self._cameras}
@@ -469,7 +595,9 @@ class MujocoRobot(Robot):
         """Ramp kp from 0 while holding the current pose (mirrors the Unitree driver).
 
         An :meth:`estop` from another thread ends the ramp at the next step
-        (:class:`~hirobot.core.robot.RobotStoppedError`), damped.
+        (:class:`~hirobot.core.robot.RobotStoppedError`), damped. With ``odom``
+        drift, the drift starts again from identity once the ramp is done,
+        reseeded with ``seed`` (else the configured one), so runs reproduce.
         """
         token = self._stop_token()
         self._restart_cameras()
@@ -482,6 +610,7 @@ class MujocoRobot(Robot):
                 self._advance()
             if self._realtime:
                 self._wait(self.control_period, token)
+        self._restart_drift(seed)
 
     def _set_command(self, q, kp, kd, dq, tau) -> None:
         z = np.zeros(self._n)
@@ -503,6 +632,7 @@ class MujocoRobot(Robot):
                 d.ctrl[self._mact] = np.clip(tau, self._mtau_lo, self._mtau_hi)
                 mj.mj_step(m, d)
             self._ticks += 1
+            self._step_drift()
         self.render()
 
     def _send_action(self, action: Action) -> None:
@@ -574,6 +704,9 @@ class MujocoRobot(Robot):
                     # at the start of that step: same length, one step of turn apart.
                     rot = quat_to_matrix(obs.base_orientation)
                     obs.base_linear_acceleration = rot.T @ (d.qacc[fv:fv + 3] - gravity)
+                    obs.base_frame = "world"
+                    if self._drift is not None:
+                        self._drift.apply(obs)  # -> "odom", the truth in extra
                 else:
                     obs.base_orientation = np.array([0.0, 0.0, 0.0, 1.0])
                     obs.base_angular_velocity = np.zeros(3)
@@ -585,6 +718,8 @@ class MujocoRobot(Robot):
                 self._mj.mj_kinematics(self.model, d)
                 obs.ee_poses = self._ee_poses()
             obs.stamps["body"] = Stamp(float(d.time), self._ticks + 1)
+            if obs.base_position is not None:
+                obs.stamps["odom"] = obs.stamps["body"]  # read with the body state
             self._render_images(obs)
         return obs
 
@@ -692,12 +827,14 @@ class MujocoView(MujocoRobot):
                  ramp_seconds: float = 2.0, damping_kd: float = 8.0,
                  initial_joint_pos: Optional[Sequence[float]] = None,
                  armature: Union[None, float, Sequence[float]] = None,
-                 command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S) -> None:
+                 command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S,
+                 odom: Optional[Mapping[str, Any]] = None) -> None:
+        self._path = path
         super().__init__(embodiment, model_path=path,
                          realtime=world.realtime, default_kp=default_kp,
                          default_kd=default_kd, ramp_seconds=ramp_seconds,
                          damping_kd=damping_kd, initial_joint_pos=initial_joint_pos,
-                         armature=armature, command_timeout_s=command_timeout_s)
+                         armature=armature, command_timeout_s=command_timeout_s, odom=odom)
         self.world = world
         self._prefix = prefix
         self._path = path
@@ -736,6 +873,7 @@ class MujocoView(MujocoRobot):
 
     def connect(self) -> None:
         self.world.connect()  # builds the model and binds every view, once
+        self._restart_drift()
         self._connected = True
 
     def _bind(self, world) -> None:
@@ -783,8 +921,12 @@ class MujocoView(MujocoRobot):
         m.actuator_biasprm[a, 2] = -kd
         d.ctrl[a] = kp * qs + kd * dqs + tau_ff
 
+    def _drift_key(self) -> int:
+        return zlib.crc32(self._path.encode())
+
     def _after_step(self) -> None:
-        """Hook after each world step (nothing yet)."""
+        """After each world step: one period of odometry drift."""
+        self._step_drift()
 
     def reset(self, seed: Optional[int] = None) -> None:
         """Ramp kp from 0 holding the current pose; the world steps with it.
@@ -803,6 +945,7 @@ class MujocoView(MujocoRobot):
                 self.world.step()
             if self._realtime:
                 self._wait(self.control_period, token)
+        self._restart_drift(seed)
 
     def _open_renderers(self) -> None:
         """Nothing: the world renders every camera."""
@@ -815,9 +958,11 @@ class MujocoView(MujocoRobot):
         for cam in self._embodiment.cameras:
             if cam.mount is None:
                 continue
-            frame = self.world.camera_frame(self._prefix + cam.name)
+            frame = self.world.camera_rgbd(self._prefix + cam.name)
             if frame is not None:
-                obs.images[cam.name], obs.stamps[cam.name] = frame
+                obs.images[cam.name], d, obs.stamps[cam.name] = frame
+                if d is not None:
+                    obs.depth[cam.name] = d
 
     def _restart_cameras(self) -> None:
         """The world's state jumped: every camera in it renders on its next frame."""

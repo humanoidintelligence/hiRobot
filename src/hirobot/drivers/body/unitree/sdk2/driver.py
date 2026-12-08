@@ -27,6 +27,17 @@ Health signals (:meth:`UnitreeRobot.get_status`): motor temperatures and fault
 codes come from ``LowState`` on both families. On ``hg`` the battery and main
 board are separate topics (``rt/lf/bmsstate``, ``rt/lf/mainboardstate``, both
 ~20 Hz on a G1); on ``go`` the battery rides inside ``LowState``.
+
+Odometry (``odometry``, on by default): the driver also subscribes to
+``rt/odommodestate`` (Unitree's Odometer Service, a ``unitree_go``
+``SportModeState_``) and forwards it as is, with no state estimation of its own.
+While its newest reading is fresh (no older than ``odometry_max_age_s``),
+:meth:`UnitreeRobot.get_observation` sets ``base_position`` (``position``),
+``base_linear_velocity`` (``velocity``), ``base_frame = "odom"`` and
+``stamps["odom"]`` (its own arrival time and sequence number). A stale reading,
+or a robot that does not publish the topic, fills none of them. The odometry
+drifts and is not reset by :meth:`UnitreeRobot.reset`. ``base_orientation``
+still comes from the ``LowState`` IMU.
 """
 
 from __future__ import annotations
@@ -53,6 +64,9 @@ _LOWSTATE_TOPIC = "rt/lowstate"
 # hg family only: battery and main-board state, published by the robot at ~20 Hz.
 _BMS_TOPIC = "rt/lf/bmsstate"
 _MAINBOARD_TOPIC = "rt/lf/mainboardstate"
+# Unitree Odometer Service (unitree_go SportModeState_): odom-frame position and velocity.
+_ODOM_TOPIC = "rt/odommodestate"
+_ODOM_MAX_AGE_S = 0.2  # older readings are not forwarded
 # Legacy H1 motor slots that take mode 0x01 (ankles 10-11, arms 12-19); the
 # rest take 0x0A. From unitree_sdk2_python example/h1/low_level.
 _H1_WEAK_MOTORS = tuple(range(10, 20))
@@ -107,6 +121,13 @@ class UnitreeRobot(Robot):
             the two never fight over the motors. Exclusive with
             ``release_motion_mode`` (which hands ``rt/lowcmd`` to hiRobot) and
             ``read_only``.
+        odometry: Subscribe to ``rt/odommodestate`` and fill ``base_position`` /
+            ``base_linear_velocity`` / ``base_frame = "odom"`` from it while it is
+            fresh (see the module docstring). A robot without the topic simply
+            never fills them. Floating-base embodiments only.
+        odometry_max_age_s: Oldest odometry reading :meth:`get_observation` still
+            uses, in seconds (the same 0.2 s the driver allows the ``LowState`` IMU
+            yaw for the built-in skills).
     """
 
     def __init__(
@@ -125,6 +146,8 @@ class UnitreeRobot(Robot):
         go_weak_motors: Sequence[int] = _H1_WEAK_MOTORS,
         builtin_skills: Optional[str] = None,
         command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S,
+        odometry: bool = True,
+        odometry_max_age_s: float = _ODOM_MAX_AGE_S,
     ) -> None:
         if read_only and release_motion_mode:
             raise ValueError("read_only and release_motion_mode are mutually exclusive")
@@ -176,6 +199,12 @@ class UnitreeRobot(Robot):
         self._board_subscriber = None
         self._bms_state = None
         self._board_state = None
+        self._odometry = bool(odometry) and embodiment.floating_base
+        self._odom_max_age = float(odometry_max_age_s)
+        self._odom_subscriber = None
+        # (message, Stamp) of the newest odometry reading, swapped as one tuple.
+        self._odom: Optional[tuple] = None
+        self._odom_stamps = StampCounter()
         self._crc = None
         self._mode_machine = 0
         self._connected = False
@@ -216,6 +245,10 @@ class UnitreeRobot(Robot):
             from unitree_sdk2py.idl.unitree_go.msg.dds_ import LowCmd_, LowState_
 
             BmsState_ = MainBoardState_ = None  # the go family has no separate topics
+        # The odometer topic is a unitree_go message on both families.
+        SportModeState_ = None
+        if self._odometry:
+            from unitree_sdk2py.idl.unitree_go.msg.dds_ import SportModeState_
 
         return {
             "ChannelPublisher": ChannelPublisher,
@@ -226,6 +259,7 @@ class UnitreeRobot(Robot):
             "LowState_": LowState_,
             "BmsState_": BmsState_,
             "MainBoardState_": MainBoardState_,
+            "SportModeState_": SportModeState_,
         }
 
     def connect(self) -> None:
@@ -244,6 +278,10 @@ class UnitreeRobot(Robot):
             self._board_subscriber = sdk["ChannelSubscriber"](
                 _MAINBOARD_TOPIC, sdk["MainBoardState_"])
             self._board_subscriber.Init(self._on_board, 10)
+        if sdk["SportModeState_"] is not None:
+            # Best-effort like the health topics: a robot without it never fills odom.
+            self._odom_subscriber = sdk["ChannelSubscriber"](_ODOM_TOPIC, sdk["SportModeState_"])
+            self._odom_subscriber.Init(self._on_odom, 10)
 
         self._low_cmd = sdk["LowCmdDefault"]()
         self._crc = sdk["CRC"]()
@@ -310,6 +348,9 @@ class UnitreeRobot(Robot):
     def _on_board(self, msg) -> None:
         self._board_state = msg
 
+    def _on_odom(self, msg) -> None:
+        self._odom = (msg, self._odom_stamps.tick())
+
     def _on_state(self, msg) -> None:
         self._low_state_stamp = self._state_stamps.tick()
         self._low_state = msg
@@ -361,7 +402,21 @@ class UnitreeRobot(Robot):
             obs.base_linear_acceleration = np.array(imu.accelerometer)
         if stamp is not None:
             obs.stamps["body"] = stamp
+        self._fill_odometry(obs)
         return obs
+
+    def _fill_odometry(self, obs: Observation) -> None:
+        """Copy the newest ``rt/odommodestate`` reading into ``obs`` if it is fresh."""
+        odom = self._odom
+        if odom is None:
+            return
+        msg, stamp = odom
+        if self.now() - stamp.t > self._odom_max_age:
+            return
+        obs.base_position = np.array(msg.position, dtype=float)
+        obs.base_linear_velocity = np.array(msg.velocity, dtype=float)
+        obs.base_frame = "odom"
+        obs.stamps["odom"] = stamp
 
     def get_status(self) -> RobotStatus:
         """Battery, motor temperatures / faults and main-board temperature.

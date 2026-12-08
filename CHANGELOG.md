@@ -5,6 +5,86 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.11] - 2026-12-08
+
+An MCP agent gets depth images and the pose of each camera at the moment of
+the images, and every MCP result has one shape with an error code. Observations say which frame the base pose is in, and the Unitree
+G1 reports its odometry. The safety gate checks real, asymmetric joint ranges
+and no longer range-checks PD targets.
+
+### Added
+
+- **Depth over MCP**: `get_observation`, `send_actions` and `reset` take
+  `depth: true`. Each included camera with depth adds a `resource_link` to a
+  `.npy` (`application/x-npy`): float32 metres along the optical axis, 0 where
+  there is no reading, at the camera's full resolution and registered to its
+  colour image, so the intrinsics from `describe_robot` apply. Clients read it
+  with `resources/read`; the result itself never carries the array. The link's
+  `_meta` gives `camera`, `dtype`, `shape`, `unit`, `frame` and `stamp`
+  (`{t, seq}`) to pair it with its colour image. The server keeps the last
+  `depth_keep` depth images (`mcp:` config, default 8).
+- **Camera poses over MCP**: an observation result with images or depth carries
+  `camera_poses`, `{camera: [x, y, z, qx, qy, qz, qw]}`, each camera's optical
+  frame in the robot's base frame, computed on the same observation as the images.
+- **`hirobot.camera_pose_in_base(source, camera, obs)`**: a camera's pose in the
+  robot's base frame at an observation, from forward kinematics of the body's
+  MJCF at `obs.joint_pos` and the camera's mount. Returns `(pos, quat)`, the
+  transform base <- camera, quaternion `[x, y, z, w]`. For a head or wrist
+  camera whose link moves.
+- **`Observation.base_frame`**: `"world"` (simulator ground truth) or `"odom"`
+  (drifting odometry, as in ROS REP 105), the frame of `base_position` and
+  `base_orientation`; `BASE_POSE` targets are in the same frame. Every driver
+  that reports `base_position` also sets `stamps["odom"]`. The recorder writes the
+  episode's first value as `hi.base_frame` in `meta/hi/info.json`, and MCP
+  observations include it.
+- **Unitree G1 odometry**: the `unitree_sdk2` driver subscribes to
+  `rt/odommodestate` and, while the newest reading is at most 0.2 s old
+  (`odometry_max_age_s`), fills `base_position`, `base_linear_velocity`,
+  `base_frame: "odom"` and `stamps["odom"]`. It forwards the reading as is. On by
+  default, read-only mode included; `odometry: false` turns it off.
+- **Simulated odometry drift**: `sim: {odom: {drift: {pos_std, yaw_std, seed}}}`
+  (the `odom` option of a standalone `mujoco` body) adds a planar random walk to
+  the base pose, reported as `"odom"`, with the truth in
+  `extra["world_base_position"]` / `extra["world_base_orientation"]`.
+  `reset(seed)` restarts it. Off by default.
+- **MCP tool annotations**: every tool sets all four MCP hints (read-only,
+  destructive, idempotent, open-world) and has an `outputSchema`; its category
+  is in `_meta.category`.
+- **Depth in MuJoCo**: a camera declared `depth: true` also renders
+  `Observation.depth` with the same stamp as its colour image. The G1 sim configs
+  (`unitree_g1_mujoco*`, `unitree_g1_dex3_mujoco`) turn it on for the head camera.
+
+### Changed
+
+- **breaking** (application API): **MCP results have one shape**, the one the
+  hi* MCP servers share. `structuredContent` is `{ok, code, message, data,
+  frames}` on success and on failure; what a tool returned before is now
+  `data`. A failure has a `code`: `INVALID_INPUT`, `BUSY`, `LEASE_PREEMPTED`,
+  `SAFETY_REFUSED`, `FAULT`, `SKILL_REFUSED`, `BACKEND_UNAVAILABLE` or
+  `INTERNAL` (`hirobot.mcp.ERROR_CODES`). `frames` names the frame of a `data`
+  field (`base`, `world`, `odom`, `camera:<name>`). The text block starts with
+  `<tool>: ok` or `<tool> failed: <CODE>: <message>`, then `data` as JSON.
+  See docs/api.md "Results and error codes".
+- **breaking** (application API): a `send_actions` step the robot refused makes
+  the whole result an error (`isError`, the step's code), where it used to be a
+  success with `stopped: "refused"`. `data` still has `sent`, `of`, `stopped`,
+  `error` and the new observation. `data.execution_uncertain: true` marks a
+  failure that may have moved the robot.
+- The `_meta.frame` of an MCP depth image is `camera:<name>`.
+- **`safety.joint_limit` takes a real joint range**: besides one symmetric
+  number, it takes one number per joint, a `[lower, upper]` pair per joint, or
+  `"embodiment"` for each joint's own `Joint.position_limit`. The G1 MuJoCo configs
+  use `"embodiment"`. A target up to 0.05 rad (`RANGE_TOLERANCE`) past a joint's
+  own mechanical limit is clipped into the range instead of refused, so holding
+  a measured pose that rests slightly past a stop works. A tighter bound you
+  write yourself is enforced exactly. A lease envelope can tighten one side of
+  an asymmetric range.
+- **breaking** (application API): `joint_limit` no longer applies to `PD` joint
+  targets. A PD target is a pull, and a walking policy routinely aims past the
+  joint range to ask for torque. `max_joint_step` and `max_joint_error` still
+  apply to PD.
+- A scalar `joint_limit` refusal names the joint that is furthest over.
+
 ## [0.0.10] - 2026-11-28
 
 The `sim` extra installs again on every Python it supports.
@@ -519,6 +599,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.7...v0.0.8

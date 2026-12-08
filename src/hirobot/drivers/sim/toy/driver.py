@@ -126,6 +126,7 @@ class ToyRobot(Robot):
             vx, vy, wz = self._base_cmd
             obs.base_position = self._base_pos.copy()
             obs.base_orientation = np.array([0.0, 0.0, np.sin(half), np.cos(half)])
+            obs.base_frame = "odom"
             # Linear velocity in the odometry frame (as MuJoCo's free joint), the
             # angular one in the body frame (as an IMU); about z only, so equal.
             obs.base_linear_velocity = np.array([c * vx - s * vy, s * vx + c * vy, 0.0])
@@ -138,6 +139,8 @@ class ToyRobot(Robot):
             obs.base_angular_velocity = np.zeros(3)
             obs.base_linear_acceleration = np.array([0.0, 0.0, GRAVITY])
         obs.stamps["body"] = Stamp(self.now(), self._ticks + 1)
+        if self.mobile_base:  # the odometry is read with the body state
+            obs.stamps["odom"] = obs.stamps["body"]
         return obs
 
     def _send_action(self, action: Action) -> None:

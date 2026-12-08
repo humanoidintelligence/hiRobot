@@ -12,9 +12,10 @@ own body's first, then each child in order.
 
 **Observations** concatenate the joint vectors and prefix every keyed field
 (``ee_poses``, ``gripper``, ``images``, ``depth``, ``stamps``, ``extra``):
-``stamps["left/body"]`` is when part ``left``'s body state arrived. With
-exactly one floating-base part its base signals stay in the top-level fields;
-with more they go to ``extra["<part>/base_*"]``.
+``stamps["left/body"]`` is when part ``left``'s body state arrived (and
+``stamps["left/odom"]`` its odometry). With exactly one floating-base part its
+base signals (``base_frame`` included) stay in the top-level fields; with more
+they go to ``extra["<part>/base_*"]``.
 
 **Frames.** ``ee_poses`` and ``ee_targets`` are in the node's frame. A child
 placed with ``pose`` (fixed) is converted with it; a moving child (``origin``)

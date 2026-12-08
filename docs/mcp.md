@@ -4,7 +4,7 @@ English | [简体中文](./mcp.zh-CN.md)
 
 `hirobot mcp` serves a robot as an [MCP](https://modelcontextprotocol.io) server.
 An LLM agent (Claude Code, Claude Desktop, or any MCP client) can then read the
-robot's state and camera images and, if you allow it, send it short chunks of
+robot's state, camera images and depth and, if you allow it, send it short chunks of
 actions. Every command goes through the robot's `send_action`, its `SafetyGate`
 and a command lease, like any other caller.
 
@@ -137,6 +137,10 @@ mcp:
    The client lists six tools: `describe_robot`, `get_observation`,
    `get_robot_status`, `send_actions`, `hold`, `stop`.
 
+   Every result's `structuredContent` is `{ok, code, message, data, frames}`
+   (see [Results and error codes](./api.md#results-and-error-codes)); the
+   JSON below is its `data`.
+
 2. Ask the agent to describe the robot. It calls `describe_robot`, which
    returns the joints in the order joint lists use, the action modes and the
    limits (shortened):
@@ -183,7 +187,9 @@ mcp:
    ```
 
 5. Ask for a large move, e.g. the elbow to 0.5 rad in one step. The envelope
-   refuses it, the robot holds, and the agent reads why:
+   refuses it, the robot holds, and the agent reads why. The result is an
+   error, `send_actions failed: SAFETY_REFUSED: ...`, and its `data` says
+   what happened:
 
    ```json
    {"sent": 0, "of": 1, "stopped": "refused",
@@ -215,6 +221,10 @@ claude mcp add hirobot-g1 -- hirobot mcp unitree_g1_mujoco
 This starts observe-only. With `--tools observe act` the agent may also move
 its 29 joints, with the pelvis welded in place as on a gantry.
 `images: false` in a call skips the images, and `cameras: [...]` picks some.
+Each result also gives the head camera's pose at that moment (`camera_poses`).
+The head camera has depth too: `depth: true` adds a link to a `.npy` depth
+image, which the client reads with `resources/read` (see
+[Depth and camera poses](./api.md#depth-and-camera-poses)).
 
 ## Allowing motion on a real robot
 
@@ -307,25 +317,29 @@ pending until you approve it when `claude` starts in that directory.
 and an absolute config path or a built-in name. A wrong path ends the server
 at once with `hirobot mcp: config file not found: ...` on stderr.
 
-**A tool result has `isError` set.** The text says why. A call the agent got
-wrong (an unknown joint, a missing argument, too many actions) comes back
-this way, and so does a command refused before anything was sent (another
-lease holds the robot, the MCP lease was preempted).
-A step `send_actions` could not send is different: the result is not an
-error, it has `"stopped": "refused"` and `error` with the reason, and the
-robot holds. Common reasons:
+**A tool result has `isError` set.** The first text line is
+`<tool> failed: <CODE>: <message>`, and `structuredContent` has the same
+`code` and `message` (all codes: [Results and error codes](./api.md#results-and-error-codes)).
+A call the agent got wrong (an unknown joint, a missing argument, too many
+actions) comes back this way, and so does a command the robot refused. A
+`send_actions` step the robot refused ends the chunk; `data` still has
+`sent`, `stopped: "refused"` and the new observation, and the robot holds.
+Common reasons:
 
-| Text starts with | Cause |
+| Code and message start | Cause |
 |---|---|
-| `SafetyError: envelope of lease 'mcp':` | The `mcp: envelope:` limits refused the action |
-| `SafetyError:` (other) | The robot's `safety:` gate refused it |
-| `ValueError: 1 validation error for Action` | The action is malformed for its mode, e.g. a `joint_target` mapping that names only some joints in `position` mode |
-| `the MCP lease was preempted by '<name>'` | Another caller in the process took the robot with a higher priority; restart the server to hand it back |
-| `RobotBusyError: ... is held by '<name>'` | Another lease held the robot when the agent first commanded it; that caller must release it |
+| `SAFETY_REFUSED: SafetyError: envelope of lease 'mcp':` | The `mcp: envelope:` limits refused the action |
+| `SAFETY_REFUSED: SafetyError:` (other) | The robot's `safety:` gate refused it |
+| `INVALID_INPUT: ValueError: 1 validation error for Action` | The action is malformed for its mode, e.g. a `joint_target` mapping that names only some joints in `position` mode |
+| `LEASE_PREEMPTED: the MCP lease was preempted by '<name>'` | Another caller in the process took the robot with a higher priority; restart the server to hand it back |
+| `BUSY: RobotBusyError: ... is held by '<name>'` | Another lease held the robot when the agent first commanded it; that caller must release it |
+
+`data.execution_uncertain: true` means the call failed in a way that may have
+moved the robot (an unexpected driver error); read the state before going on.
 
 **Robot busy.** The MCP server takes its lease, named `mcp`, on the first
 command, not at start. If another caller holds a lease of equal or higher
-priority, the command is refused with `RobotBusyError`; it works once that
+priority, the command is refused with `BUSY`; it works once that
 lease is released.
 
 **Logs.** `hirobot mcp` logs to stderr, including each refusal. Under stdio,

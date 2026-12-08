@@ -120,6 +120,15 @@ The joint order follows the `JointIndex` enum in each model's low-level SDK
 example (see the comment at the top of each config). The policy's
 `joint_target` must use the same order.
 
+If the robot publishes `rt/odommodestate` (Unitree's odometer service), the driver
+also subscribes to it and forwards it as is, with no state estimation of its own:
+while the newest reading is no older than `odometry_max_age_s` (0.2 s),
+`get_observation` fills `base_position`, `base_linear_velocity`,
+`base_frame: "odom"` and `stamps["odom"]`. A stale reading, or a robot without the
+topic, fills none of them. The odometry drifts and `reset()` does not zero it;
+`base_orientation` still comes from the `LowState` IMU. `odometry: false` on the
+body turns the subscription off.
+
 ### Head camera (G1)
 
 The G1 config declares a `head` camera with `driver: {type: unitree_videohub}`.

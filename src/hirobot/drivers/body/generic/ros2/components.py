@@ -147,7 +147,10 @@ class ImuComponent(StateComponent):
 
 
 class OdometryComponent(StateComponent):
-    """``nav_msgs/msg/Odometry`` -> base position and linear velocity."""
+    """``nav_msgs/msg/Odometry`` -> base position and linear velocity, in ``"odom"``.
+
+    ``stamps["odom"]`` is this topic's own arrival time and message count.
+    """
 
     msg_type = "nav_msgs/msg/Odometry"
 
@@ -155,12 +158,14 @@ class OdometryComponent(StateComponent):
         super().__init__(config)
 
     def read(self, obs: Observation) -> None:
-        msg, _ = self.latest()
+        msg, stamp = self.latest()
         if msg is None:
             return
         p, v = msg.pose.pose.position, msg.twist.twist.linear
         obs.base_position = np.array([p.x, p.y, p.z], dtype=float)
         obs.base_linear_velocity = np.array([v.x, v.y, v.z], dtype=float)
+        obs.base_frame = "odom"
+        obs.stamps["odom"] = stamp
 
 
 # ------------------------------------------------------------------ command

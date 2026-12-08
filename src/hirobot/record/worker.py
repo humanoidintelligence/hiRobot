@@ -346,7 +346,8 @@ class Worker:
             emb = cfg["embodiment"]
             config = ep.meta.get("robot_config", cfg["robot_config"])
             hi_info = {"hi.robot_config": config, "hi.hirobot_version": __version__,
-                       "hi.control_hz": emb.control_hz, "hi.recorder_fps": cfg["options"].fps}
+                       "hi.control_hz": emb.control_hz, "hi.recorder_fps": cfg["options"].fps,
+                       "hi.base_frame": _base_frame(ep)}
             meta = dict(ep.meta, task=ep.task, episode=ep.number,
                         wall_start=ep.wall_start, wall_stop=ep.wall_stop,
                         t_start=ep.t_start, t_stop=ep.t_stop)
@@ -361,6 +362,15 @@ class Worker:
             return
         self._send(("saved", ep.number, str(path), [(f.name, f.detail) for f in flags],
                     aligned.length))
+
+
+def _base_frame(ep: RawEpisode) -> Optional[str]:
+    """The episode's first non-``None`` ``Observation.base_frame`` (``None`` if it has none)."""
+    for _, _, obs in sorted(ep.state, key=lambda s: s[0]):
+        frame = getattr(obs, "base_frame", None)
+        if frame is not None:
+            return frame
+    return None
 
 
 class _Unusable:

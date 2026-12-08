@@ -188,10 +188,35 @@ def test_layer_joint_commands_clear_the_gate_underneath(fake_layer):
                   joint_names=["joint_0"], joint_target=np.array([0.05]))
     robot.send_action(free)  # within 0.1 rad on both gates
     # A tighter gate underneath refuses the PD command the layer sends, even
-    # though the caller's action cleared the gate on top.
+    # though the caller's action cleared the gate on top. The limit has to be
+    # one that applies to PD: ``joint_limit`` is a joint-range check and does
+    # not (see test_safety.py), while ``max_joint_error`` compares the target
+    # with the measured position and does. The toy robot reports the target it
+    # accepted as its position, so the refused command has to ask for a pose
+    # away from the 0.05 rad the first one settled at.
+    robot._inner._set_safety(SafetyGate(num_dofs=4, max_joint_error=0.01))
+    farther = Action(mode=ControlMode.BASE_VELOCITY, base_velocity=np.zeros(3),
+                     joint_names=["joint_0"], joint_target=np.array([0.09]))
+    with pytest.raises(SafetyError, match="max_joint_error"):
+        robot.send_action(farther)
+
+
+def test_a_joint_range_limit_underneath_does_not_refuse_a_layers_pd_command(fake_layer):
+    """A WBC layer's PD targets are pulls, so the gate's range check leaves them alone.
+
+    This is what keeps a tight ``joint_limit`` from stopping a walking policy:
+    hiWBC measured SONIC sending ankle targets outside the real joint range in
+    72 of 700 ticks of a normal walk (2026-12-02).
+    """
+    layer = {"type": "fake_wbc", "driven": ["joint_1", "joint_2", "joint_3"]}
+    robot = make_robot(_cfg(layers=[layer], safety={"joint_limit": 0.1}))
+    robot.connect()
+    free = Action(mode=ControlMode.BASE_VELOCITY, base_velocity=np.zeros(3),
+                  joint_names=["joint_0"], joint_target=np.array([0.05]))
     robot._inner._set_safety(SafetyGate(num_dofs=4, joint_limit=0.01))
-    with pytest.raises(SafetyError, match="exceed"):
-        robot.send_action(free)
+    robot.send_action(free)  # the PD command underneath is not range-checked
+    assert robot.received[-1] is free  # the layer ran and sent its PD command down
+    assert np.isclose(robot._inner.get_observation().joint_pos[0], 0.05)
 
 
 def test_unknown_layer_and_bad_spec(fake_layer):

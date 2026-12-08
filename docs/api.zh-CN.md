@@ -100,6 +100,7 @@ finally:
 | `observation_features`、`flatten_observation`、`action_features`、`flatten_action`、`image_features` | 函数 | `hirobot.core.features` | 把 `Observation` / `Action` 拍平成带名字的向量（见[特征向量](#特征向量)） |
 | `pose_compose`, `pose_inverse`, `pose_from_matrix`, `pose_from_axis_angle`, ... | 函数 | `hirobot.geometry.transforms` | 7 维向量位姿 `[x, y, z, qx, qy, qz, qw]` 的位姿运算（不从 `hirobot` 重新导出） |
 | `Kinematics`, `BodyPoses` | 类 | `hirobot.geometry.kinematics` | MJCF 模型的正运动学（见 [Kinematics](#kinematics)；不从 `hirobot` 重新导出） |
+| `camera_pose_in_base` | 函数 | `hirobot.geometry.kinematics` | 某次观测时相机在机器人基座坐标系中的位姿（见 [Kinematics](#kinematics)） |
 | `__version__` | str | `hirobot` | 包版本 |
 
 相机、末端执行器和音频的接口与注册表在 `hirobot.devices.camera`、`hirobot.devices.end_effector` 和 `hirobot.devices.audio` 中；
@@ -191,7 +192,16 @@ entry-point 插件）。按顺序执行以下步骤：
 仿真相机和真机相机一样按自己的帧率出图：仿真时间到了下一帧的时刻才渲染新的一帧，间隔 `1 / fps`（用它的
 `Camera.fps`；没有时用 `sim.camera_fps`，默认 30）。两帧之间的观测带着同一个图像对象和同一个时间戳（`t`、`seq`），
 所以图像要当只读用。`camera_fps: null` 让没有 `fps` 的相机每次观测都渲染。`connect`、`reset` 或 `set_state`
-之后的第一次观测一定渲染。单独使用的 `mujoco` 本体也有同名的驱动选项 `camera_fps`。
+之后的第一次观测一定渲染。单独使用的 `mujoco` 本体也有同名的驱动选项 `camera_fps`。声明了 `depth: true` 的 MuJoCo
+相机每一帧还同时渲染 `Observation.depth`（时间戳相同；沿光轴的距离，单位米，没打到东西的像素为 0）；G1 的仿真配置
+（`unitree_g1_mujoco*`、`unitree_g1_dex3_mujoco`）为头部相机打开了它。
+
+仿真基座报告世界真值，`base_frame="world"`。`sim.odom: {drift: {pos_std, yaw_std, seed}}`（单独使用的 `mujoco`
+本体用驱动选项 `odom`）在 x、y 和 yaw 上叠加一个平面随机游走：基座位姿和线速度改在会漂的 `"odom"` 坐标系中报告，
+真值放进 `extra["world_base_position"]` / `extra["world_base_orientation"]`。每个控制周期给 x、y 加
+`pos_std * sqrt(dt)`（m）、给 yaw 加 `yaw_std * sqrt(dt)`（rad）的高斯步长；z、roll、pitch 不变。两者默认都是 0。
+`reset(seed)` 在增益爬升结束后让漂移从零重新开始，用 `seed` 播种（否则用配置的 `seed`；`null` 随机取一个），
+所以同一个 seed 得到同样的漂移。共享世界里每个本体各漂各的。
 
 要在上真机之前先在仿真中预演一个动作，也可以用 `read_only: true` 打开真机，用它的 `*_mujoco` 配置另建一个机器人，
 再用 `MujocoRobot.set_state` 让它从真机姿态起步（见 `examples/rehearse_in_sim.py`）。
@@ -304,7 +314,7 @@ entry-point 组添加驱动；它们与内置驱动一起加载。厂商 SDK 在
 | 名字 | 类 | 模块 | 目标 |
 |---|---|---|---|
 | `toy` | `ToyRobot` | `drivers/sim/toy/` | 玩具运动学积分器，无依赖。浮动基座的 toy 像 IMU 一样报告 `base_linear_acceleration`，静止时为 `[0, 0, 9.81]` |
-| `mujoco` | `MujocoRobot` | `drivers/sim/mujoco/` | MuJoCo 物理仿真，本身就是一台机器人；按相机的 `fps` 渲染带 `mount` 的相机（没有 `fps` 的相机用 `camera_fps`，默认 30；`None` 为每次观测都渲染）；为带 `frame` 的末端执行器提供 `ee_poses`；`set_state` 让它从测得的姿态起步。有浮动基座时，`base_linear_acceleration` 是 IMU 加速度计的读数，与真实 Unitree G1 一致：基座坐标系下的比力（加速度减去重力），单位 m/s²，直立静止时约为 `[0, 0, 9.81]`；固定基座读数为 `[0, 0, 9.81]` |
+| `mujoco` | `MujocoRobot` | `drivers/sim/mujoco/` | MuJoCo 物理仿真，本身就是一台机器人；按相机的 `fps` 渲染带 `mount` 的相机（没有 `fps` 的相机用 `camera_fps`，默认 30；`None` 为每次观测都渲染）；为带 `frame` 的末端执行器提供 `ee_poses`；`set_state` 让它从测得的姿态起步。有浮动基座时，基座位姿是世界真值（`base_frame="world"`），设了 `odom` 选项时是会漂的 `"odom"` 位姿（见 [`make_robot`](#make_robotconfig-overridesnone-simnone---robot)）；`base_linear_acceleration` 是 IMU 加速度计的读数，与真实 Unitree G1 一致：基座坐标系下的比力（加速度减去重力），单位 m/s²，直立静止时约为 `[0, 0, 9.81]`；固定基座读数为 `[0, 0, 9.81]` |
 | `unitree_sdk2` | `UnitreeRobot` | `drivers/body/unitree/sdk2/` | Unitree G1 / H1 / H1-2 / H2 |
 | `fourier_grx` | `FourierRobot` | `drivers/body/fourier/grx/` | Fourier GR1T1 / GR1T2 |
 | `agibot_gdk` | `AgibotG1Robot` | `drivers/body/agibot/gdk/` | AgiBot G1（精灵 G01）：手臂、腰、头和夹爪走 GDK 的 DDS topic；底盘走其控制盒 |
@@ -365,7 +375,7 @@ maintainers: []
 | `direct_joints` | class attribute | 调用方可以在非关节模式旁按名字指挥的关节。默认为空 |
 | `cartesian_targets` | property | 接受 `CARTESIAN` 位姿目标的末端执行器：`CARTESIAN` 在 `action_modes` 中时为全部末端执行器，否则为空。只跟踪其中一部分的机器人会覆盖它 |
 | `cameras`、`microphones`、`speakers` | attributes | 挂载的设备，按名字：相机驱动、麦克风和扬声器。裸驱动上为空；`make_robot` 建的 assembly 会填上，每一层 layer 往上传，所以最外层也有。见[扩展点](#扩展点相机末端执行器与音频) |
-| `camera_info(name)` | method -> `CameraInfo` | 相机 `name` 的内参和安装位姿（外参），用来把 `images[name]` 和 `depth[name]`（米，已配准到彩色图）换成 3D。内参取第一个有的来源：配置的 `intrinsics:`；相机驱动（`connect()` 之后；RealSense、Orbbec、ZED 从设备读）；否则由安装位置的 `fovy` 推出理想针孔。结果会缩放到相机声明的 `width` / `height`。`mount` 是光学坐标系在某个机器人连杆中的位姿；头部、腕部相机还要乘上该连杆的当前位姿，这一步由调用方做。子部件的相机名为 `<部件>/<名字>`。相机名不存在时抛 `KeyError` |
+| `camera_info(name)` | method -> `CameraInfo` | 相机 `name` 的内参和安装位姿（外参），用来把 `images[name]` 和 `depth[name]`（米，已配准到彩色图）换成 3D。内参取第一个有的来源：配置的 `intrinsics:`；相机驱动（`connect()` 之后；RealSense、Orbbec、ZED 从设备读）；否则由安装位置的 `fovy` 推出理想针孔。结果会缩放到相机声明的 `width` / `height`。`mount` 是光学坐标系在某个机器人连杆中的位姿；头部、腕部相机和该连杆当前位姿的复合由 `hirobot.camera_pose_in_base` 来做。子部件的相机名为 `<部件>/<名字>`。相机名不存在时抛 `KeyError` |
 | `accepts_parts` | class attribute | `send_action` 是否接受 `Action.parts`：带子部件的 assembly 为 `True`，其余为 `False` |
 | `now()` | optional | 机器人时钟（秒），`Observation.stamps` 的时间在它上面：默认 `time.monotonic()`，`toy` / `mujoco` 是仿真时间。包装层返回内层机器人的 |
 | `idle_step()` | concrete | 仿真里在最后一条指令下走一个控制周期（每个 layer 推进它的控制器）；真机上什么都不做。给没有新命令要发、但要仿真世界继续走的调用方（没有输入的界面、正在播放的 layer 技能）。它不发命令，所以不经 arbiter：别的租约（layer 技能）持有时也能调。只在一个线程里调，每个周期最多一次，发了命令的周期不调 |
@@ -469,7 +479,7 @@ maintainers: []
 | `CARTESIAN` (`"cartesian"`) | 末端执行器位姿目标（7 维向量） | `ee_targets` |
 | `CARTESIAN_DELTA` (`"cartesian_delta"`) | 每个 tick 的末端执行器增量 `[dx, dy, dz, dax, day, daz]`（轴角），与 robosuite OSC_POSE 的输入形式相同 | `ee_targets` |
 | `BASE_VELOCITY` (`"base_velocity"`) | 以本体坐标系下的 `[vx, vy, wz]` 行走（m/s, m/s, rad/s） | `base_velocity` |
-| `BASE_POSE` (`"base_pose"`) | 走到 `Observation.base_position` 所在坐标系中的 `[x, y, yaw]`，然后站定 | `base_target` |
+| `BASE_POSE` (`"base_pose"`) | 走到 `Observation.base_frame`（`base_position` 所在的坐标系）中的 `[x, y, yaw]`，然后站定 | `base_target` |
 | `MOTION_LATENT` (`"motion_latent"`) | 不透明的运动 token（例如 SONIC latent） | `latent` |
 | `MOTION_CLIP` (`"motion_clip"`) | 跟踪一段参考动作 | `motion`, `append` |
 
@@ -485,18 +495,23 @@ maintainers: []
 | `joint_pos` | `(N,)` | 所有驱动 |
 | `joint_vel` | `(N,)` | 所有驱动 |
 | `joint_torque` | `(N,)` | 测量或估计力矩的驱动 |
-| `base_orientation` | `(4,)` 四元数 | 浮动基座机器人 |
+| `base_orientation` | `(4,)` 四元数 | 浮动基座机器人；设了 `base_frame` 时在该坐标系中。只来自 IMU（没有 `base_frame`）时 yaw 会漂 |
 | `base_angular_velocity` | `(3,)` | 浮动基座机器人（IMU） |
 | `base_linear_acceleration` | `(3,)` | 浮动基座机器人（IMU） |
-| `base_position` | `(3,)` | 通常只有仿真器 |
-| `base_linear_velocity` | `(3,)` | 通常只有仿真器 |
+| `base_position` | `(3,)` | 知道基座在哪的驱动，在 `base_frame` 中：`mujoco`、`toy` 移动底盘、带 `Odometry` 话题的 `ros2` 驱动、`agibot_gdk` 底盘、`unitree_sdk2`（机器人发布 `rt/odommodestate` 时） |
+| `base_linear_velocity` | `(3,)` | 同上这些驱动，在 `base_frame` 中 |
+| `base_frame` | `str` or `None` | `base_position` 和 `base_orientation` 所在的坐标系，取 `hirobot.core.types.BASE_FRAMES` 之一：`"world"`（仿真真值，不漂）或 `"odom"`（连续的里程计，会随时间漂移，同 ROS REP 105）。驱动不报告位置时为 `None`。不进特征向量 |
 | `ee_poses` | `Dict[str, (7,)]` | 机械臂 / 任务空间驱动；机器人基座坐标系下的 `[x, y, z, qx, qy, qz, qw]`。驱动负责转换其 SDK 的形式（Franka 的 4x4 `O_T_EE`、UR 的轴角） |
 | `gripper` | `Dict[str, float]` | 带夹爪的机器人：每个末端执行器测得的开度，取值 [0, 1]，0 为闭合、1 为张开（与 `Action.gripper` 同一标度）。由本体驱动填，或由夹爪自己的末端执行器驱动（`opening` 接口）填 |
 | `images` | `Dict[str, HxWxC uint8]` | 相机，以 `Camera.name` 为键 |
 | `depth` | `Dict[str, HxW float32]` | 设置了 `depth: true` 的相机：与 `images[name]` 配准的深度（米，尺寸相同、像素一一对应），无读数处为 0 |
-| `stamps` | `Dict[str, Stamp]` | 每个驱动都设 `stamps["body"]`；手、单独话题的夹爪和相机按自己的名字加上（组里是 `left/body` 等）。`Stamp(t, seq)`：`t` 是这次读数到达的时间，在 `robot.now()` 上；`seq` 是这个源的第几次读数，从 1 开始。某一路有多旧：`robot.now() - obs.stamps[name].t`；同一帧再次读到时 `seq` 不变。`hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` 列出比 `max_age`（秒，或按源给）旧的源，默认是 3 个标称周期（`Camera.fps`、`control_hz`） |
+| `stamps` | `Dict[str, Stamp]` | 每个驱动都设 `stamps["body"]`；给了 `base_position` 的驱动还设 `stamps["odom"]`（里程计和本体状态一起读到时，如仿真，就等于 `stamps["body"]`）；手、单独话题的夹爪和相机按自己的名字加上（组里是 `left/body` 等）。`Stamp(t, seq)`：`t` 是这次读数到达的时间，在 `robot.now()` 上；`seq` 是这个源的第几次读数，从 1 开始。某一路有多旧：`robot.now() - obs.stamps[name].t`；同一帧再次读到时 `seq` 不变。`hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` 列出比 `max_age`（秒，或按源给）旧的源，默认是 3 个标称周期（`Camera.fps`、`control_hz`） |
 | `instruction` | `str` or `None` | 给 VLA 的任务指令 |
 | `extra` | `Dict[str, Any]` | 驱动特有的信号（触觉、原始状态……） |
+
+`reset()` 不把里程计清零：`"odom"` 位姿在它前后保持连续，需要发现跳变的调用方自己检测。
+`Action.base_target`（`BASE_POSE`）和 `base_position` 在同一个坐标系。assembly 里只有一个浮动基座部件时，
+`base_frame` 留在顶层字段；有多个时进 `extra["<part>/base_frame"]`，各部件的里程计时间戳是 `stamps["<part>/odom"]`。
 
 ### `Action`
 
@@ -509,7 +524,7 @@ maintainers: []
 | `ee_targets` | `Dict[str, (7,) or (6,)]` | `{}` | 位姿目标（`CARTESIAN`）或增量（`CARTESIAN_DELTA`） |
 | `gripper` | `Dict[str, float]` | `{}` | 每个末端执行器的夹爪开度目标，取值 [0, 1]，0 为闭合、1 为张开，任何模式下都可以发。驱动负责换算到其硬件的范围。有自己末端执行器驱动的夹爪拒绝 [0, 1] 以外的值（`ValueError`） |
 | `base_velocity` | `(3,)` or `None` | `None` | `[vx, vy, wz]`（`BASE_VELOCITY`，或与 `CARTESIAN` 一起） |
-| `base_target` | `(3,)` or `None` | `None` | `[x, y, yaw]`（`BASE_POSE`） |
+| `base_target` | `(3,)` or `None` | `None` | `[x, y, yaw]`（`BASE_POSE`），在 `Observation.base_frame` 中 |
 | `latent` | `(D,)` or `None` | `None` | 运动 token（`MOTION_LATENT`） |
 | `motion` | `MotionClip` or `None` | `None` | 参考运动（`MOTION_CLIP`） |
 | `append` | `bool` | `False` | `MOTION_CLIP`：排在正在播放的片段之后，而不是替换它（流式生成） |
@@ -567,7 +582,7 @@ observation 转给模型。机器人不报的字段保持为空。
 |---|---|---|
 | `mode` | `ControlMode` | 这条命令的模式 |
 | `done` | `bool` or `None` | `BASE_POSE` 到达目标、`MOTION_CLIP` 放完时为 `True`；没有终点的模式（`BASE_VELOCITY`）为 `None` |
-| `goal` | `[x, y, yaw]` or `None` | `BASE_POSE` 的目标，在 `Observation.base_position` 的坐标系里 |
+| `goal` | `[x, y, yaw]` or `None` | `BASE_POSE` 的目标，在 `Observation.base_frame`（`base_position` 的坐标系）里 |
 | `clip_time`, `clip_duration` | `float` or `None` | `MOTION_CLIP`：已播放的秒数和总长 |
 
 ### `ActionChunk`
@@ -774,7 +789,7 @@ gate.check(action, embodiment=None) -> SafetyVerdict   # 只看动作本身的�
 | 参数 | 作用 |
 |---|---|
 | `num_dofs` | `joint_target` 必须是这个长度（除非设置了 `joint_names`：此时每个名字一个值，且每个名字都必须是 `embodiment` 的关节）。`None` 跳过此检查 |
-| `joint_limit` | 对 `joint_target` 施加的对称边界 `[-joint_limit, joint_limit]`（rad）。`None` 跳过 |
+| `joint_limit` | `joint_target` 允许的关节位置（rad）：一个数（对称 `±v`）、每个关节一个数、每个关节一对 `[lower, upper]`，或 `"embodiment"` 表示用各关节自己的 `Joint.position_limit`。它是关节行程检查，所以不作用于 `PD`（见下）。`None` 跳过 |
 | `clamp` | `False`（默认）：越界的目标被拒绝。`True`：裁剪到边界内 |
 | `gripper_range` | 夹爪值的 `[low, high]`；值会被裁剪到此范围。`None` 跳过 |
 | `max_joint_step` | 位置目标相对机器人上一次接受的目标，每个关节、每条命令最大的变化（rad）。`None` 跳过 |
@@ -788,9 +803,20 @@ gate.check(action, embodiment=None) -> SafetyVerdict   # 只看动作本身的�
 始终检查：`joint_target` 是一维且有限的，夹爪值有限；`base_velocity`、`base_target`、`latent`、
 `ee_targets` 的每一项以及 `motion` 的每个数组都是有限的。
 
-不检查：每关节上下限（`Joint.position_limit`，只有末端执行器驱动按它裁剪）。关节限位不对称的机器人（AgiBot G1 的肘部、
-UR、Franka）上，每关节限位只靠机器人自己的控制器。`joint_limit` 在所有关节模式下都作用于 `joint_target`，包括 `VELOCITY`，
-那时它装的是速度（rad/s）。
+真实的关节行程通常不对称（Unitree G1 的膝关节是 `[-0.087, +2.880]` rad），一个对称的数表达不了：
+它要么一侧太松，要么另一侧太紧。`joint_limit: embodiment` 取各关节自己的 `Joint.position_limit`，
+这样闸门查的就是机器人真实的行程；没有 `position_limit` 的关节不查。目标只超出关节自身机械限位一点点时，
+会被裁进行程而不是被拒绝（`RANGE_TOLERANCE`，0.05 rad），因为关节确实能停在那里：仿真里的关节限位是软约束，
+硬件上的编码器和机械间隙也一样。否则，把实测位置回传当目标的循环（`Robot.hold()` 就是这么做的）会因为
+"让机器人待在它已经在的地方"而被拒。你自己写的更紧的边界属于策略，严格按写的执行。
+
+`joint_limit` 在除 `PD` 以外的所有关节模式下作用于 `joint_target`，包括 `VELOCITY`，那时它装的是速度（rad/s）。
+
+`PD` 不查的原因：它的 `joint_target` 不是"要到的位置"，而是一个拉力 —— 关节最终停在哪里由增益和负载决定。
+正常工作的行走策略会常态性地把目标指到关节行程之外，以此要力矩。实测（Unitree G1 + SONIC，MuJoCo）：
+一次正常行走的 700 拍里有 72 拍的踝关节目标在真实行程之外（最大 +1.114 rad，上限 +0.524），
+而实测关节位置从未出界；那个峰值约等于该踝关节力矩上限的 88%。按行程拒绝这些命令会让行走在约 0.8 s 后停住。
+要给 PD 命令设界，用 `max_joint_step` 和 `max_joint_error`：它们比的是机器人自己的状态，不是一个固定行程。
 
 ### 限步和偏差上限
 
@@ -1018,14 +1044,15 @@ rec.close()                              # 把队列里的存完
   meta/info.json, meta/stats.json, meta/tasks.parquet, meta/episodes/chunk-000/file-000.parquet
   data/chunk-000/file-000.parquet
   videos/observation.images.<cam>/chunk-000/file-000.mp4
-  meta/hi/info.json           # hi.action_mode, hi.robot_config, hi.hirobot_version, hi.control_hz, hi.recorder_fps
+  meta/hi/info.json           # hi.action_mode, hi.robot_config, hi.hirobot_version, hi.control_hz, hi.recorder_fps, hi.base_frame
   meta/hi/alignment.json      # 各流、图像偏差、裁掉的时间、命令、租约事件
   meta/hi/episode.json        # 任务、meta、起止时间
   meta/qc.jsonl               # 保存时的标红项，之后是人工结论
 ```
 
 `meta/info.json` 只有 LeRobot 自己的键。录制器的数据集级键在 `meta/hi/info.json` 里，是一个扁平的 JSON 对象，键保留 `hi.` 前缀
-（LeRobot 加载数据集时会丢掉 `info.json` 里不认识的键）。
+（LeRobot 加载数据集时会丢掉 `info.json` 里不认识的键）。`hi.base_frame` 是这个 episode 里第一个非 `None` 的
+`Observation.base_frame`（没有观测带它时为 `null`）。
 
 状态和动作列就是[特征向量](#特征向量)（`observation.state`、`action` 等）。录制器另加：
 
@@ -1094,6 +1121,27 @@ kin = Kinematics.from_mjcf("~/.cache/hirobot/assets/unitree_ros/robots/g1_descri
 poses = kin.forward(obs.joint_pos, base_pos=[0, 0, 0.79], base_quat=[0, 0, 0, 1],
                     joint_names=robot.embodiment.joint_names)
 pos, quat = poses["torso_link"]
+```
+
+### `camera_pose_in_base(source, camera, obs, *, mount=None, backend="numpy")`
+
+`hirobot.camera_pose_in_base` 返回 `(pos, quat)`：观测 `obs` 时相机 `camera` 的光学坐标系（OpenCV：z 向前、x 向右、
+y 向下）在机器人基座坐标系中的位姿，即变换 `base <- camera`，单位米，四元数 `[x, y, z, w]`。它在 `obs.joint_pos`
+处对本体的 MJCF（`Embodiment.model`）做正运动学，得到相机所装连杆的位姿，再乘上安装位置的 `pos` / `quat`。基座坐标系
+是关节所在模型树的根 body（人形的 pelvis、机械臂的 base link），也就是 `Observation.ee_poses` 的坐标系；不用
+`base_position` / `base_orientation`。关节按名字匹配（`name` 或 `name_joint`）；模型里没有的本体关节忽略。每个路径和
+后端只加载一次模型。
+
+`source` 是一台机器人（安装位置取自 `camera_info`）或一个 `Embodiment`（取自它的相机）。`mount=` 换用另一个安装位置
+（新的标定）；`backend` 同 `Kinematics.from_mjcf`。相机名不存在时抛 `KeyError`；以下情况抛 `ValueError`：相机没有安装
+位置，本体没有模型（没给，或有多个本体）或是 URDF 模型，`obs.joint_pos` 缺失或长度不对，安装连杆不在模型里（或在浮动
+基座模型上不在基座的树上），基座到该连杆之间有不是本体关节的关节，或浮动基座模型上的 `world` 安装。
+
+```python
+from hirobot import camera_pose_in_base
+
+obs = robot.get_observation()
+pos, quat = camera_pose_in_base(robot, "head", obs)   # base <- head camera
 ```
 
 ## 仿真资产
@@ -1189,6 +1237,7 @@ arbiter:
 sim:                       # 可选；make_robot(..., sim=True) 构建一个共享的 MuJoCo 世界
   realtime: true
   camera_fps: 30           # 没有 fps 的相机；null 为每次观测都渲染
+  odom: {drift: {pos_std: 0.01, yaw_std: 0.005, seed: 0}}   # 可选；会漂的 odom 基座位姿
 mcp:                       # 可选；`hirobot mcp` / serve_mcp 提供什么（见“MCP 服务器”）
   tools: [observe]
 ```
@@ -1342,7 +1391,7 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 | 类别 | 工具 | 作用 |
 |---|---|---|
 | `observe` | `describe_robot` | 名字、类型、`control_hz`、关节（名字和限位，顺序就是关节列表用的顺序）、末端执行器、相机（内参和安装位置）、`action_modes`、开着的工具、`max_steps` |
-| `observe` | `get_observation` | 状态 JSON（关节数组为 `{关节: 值}`、末端位姿、夹爪、基座、时间戳），加每个相机一张 JPEG。`images: false` 只要状态；`cameras: [...]` 选相机 |
+| `observe` | `get_observation` | 状态 JSON（关节数组为 `{关节: 值}`、末端位姿、夹爪、基座、时间戳），加每个相机一张 JPEG，以及每个相机在这一帧的位姿（`camera_poses`）。`images: false` 只要状态；`cameras: [...]` 选相机；`depth: true` 另以 resource 给出深度（见[深度和相机位姿](#深度和相机位姿)） |
 | `observe` | `get_robot_status` | `get_status()`（故障、电池、温度、安全门计数、命令进度），加 `skill_running` 和 MCP 租约状态 |
 | `act` | `send_actions` | 1 到 `max_steps` 个动作，按 `control_hz` 每拍一个（仿真也一样），最后 `hold`。有一步被拒就结束整个动作块。返回 `sent`、`of`、`stopped`（`done` / `refused` / `stop`）、`error` 和新的观测 |
 | `act` | `hold` | `hold()` |
@@ -1353,7 +1402,7 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 | `episode` | `reset` | `reset(seed)`，然后返回新的观测 |
 
 默认只开 `observe`；运动要在配置里或用 `--tools` 打开。没有 `estop` 工具（急停给人或看门狗用，不给模型调），也没有声明任务完成的工具
-（那是 agent 或 benchmark 的事）。深度图不发送。
+（那是 agent 或 benchmark 的事）。`send_actions` 和 `reset` 和 `get_observation` 一样接受 `images`、`cameras`、`depth`，返回同样的观测字段。
 
 `send_actions` 里的一个动作就是 JSON 形式的 `Action`：`mode`（`action_modes` 之一）和这个模式用的字段。`joint_target` /
 `kp` / `kd` 可以是按 `describe_robot` 顺序的列表，也可以是 `{关节名: 值}`；只写了部分关节的映射会设 `joint_names`（用于非关节
@@ -1362,7 +1411,63 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 第一条命令申请一个名为 `mcp` 的租约（见[命令仲裁](#命令仲裁)），配置设了 `envelope` 就带上。如果优先级更高的一方接管了机器人
 （`Priority.TAKEOVER`），下一条命令会报告被抢占并被拒绝，不会重新申请。
 
-调用方写错的、或被机器人拒绝的工具调用，返回一个设了 `isError` 的结果，原因写在文本里。结果同时在 `structuredContent` 里带 JSON。
+### 结果和错误码
+
+每个结果都按 hi 系列 MCP server 共用的约定写。`structuredContent` 是 `{ok, code, message, data, frames}`，成功和失败的键相同，
+每个工具的 `outputSchema` 也这样声明：
+
+| 键 | 含义 |
+|---|---|
+| `ok` | 成功为 `true`；`false` 时结果也设了 `isError` |
+| `code` | `"OK"`，或下表的错误码 |
+| `message` | 失败的原因（成功时为空） |
+| `data` | 工具返回的内容（字段见[工具](#工具)）；失败时放已知的情况，例如 `send_actions` 的 `sent` 和 `stopped` |
+| `frames` | `data` 里某个字段所在的坐标系，键是点分路径：`camera_poses`、`observation.ee_poses` 在 `base`；`observation.base_position` / `base_orientation` 在观测的 `base_frame`（`world` 或 `odom`） |
+
+第一个文本块给模型看：第一行是 `<tool>: ok` 或 `<tool> failed: <CODE>: <message>`，后面是 `data` 的 JSON。
+图像和深度链接各自是单独的内容块。
+
+| 错误码 | 何时 |
+|---|---|
+| `INVALID_INPUT` | 未知或没开的工具、未知或缺少的参数、类型错、动作格式错 |
+| `BUSY` | 第一次申请 MCP 租约时，另一个租约占着机器人 |
+| `LEASE_PREEMPTED` | 优先级更高的一方从 MCP 租约手里接管了机器人 |
+| `SAFETY_REFUSED` | `SafetyGate` 或 `mcp: envelope:` 拒绝了命令 |
+| `FAULT` | 机器人处于故障状态；`reset` 能清除 |
+| `SKILL_REFUSED` | 机器人拒绝了技能（未知名字、参数错） |
+| `BACKEND_UNAVAILABLE` | 机器人工具已关闭 |
+| `INTERNAL` | 其他情况（server 记录 traceback） |
+
+`FRAME_MISMATCH` 和 `TIMEOUT` 是共用的错误码，hiRobot 目前不会返回。客户端遇到不认识的错误码按 `INTERNAL` 处理。
+
+`send_actions` 有一步失败时，动作块就此结束，结果 `ok: false`、带这一步的错误码，`data` 里仍有 `sent`、`of`、
+`stopped: "refused"`、`error` 和新观测；机器人保持不动。会动机器人的工具，失败方式可能已经让机器人动了时（驱动意外报错、
+`hold` 失败），设 `data.execution_uncertain: true`，这时先读状态再继续。只有 `INTERNAL` 失败和 `hold` 失败算不确定：
+被拒绝的命令根本没发出去。
+
+工具的四个 MCP 注解都写了：观测工具和 `list_skills` 只读、幂等、不涉及外部世界；其他工具不是只读，涉及外部世界（它们作用于物理世界）；
+`hold`、`stop`、`stop_skill` 幂等。没有工具标为破坏性。每个工具的类别在它的 `_meta.category` 里。
+
+### 深度和相机位姿
+
+带图像或深度的观测结果（`get_observation`、`send_actions`、`reset`）里还有 `camera_poses`：`{相机: [x, y, z, qx, qy, qz, qw]}`，
+即相机光学系（OpenCV：x 右、y 下、z 前）在机器人 base 系下的位姿，单位米。它由
+[`camera_pose_in_base`](#camera_pose_in_basesource-camera-obs--mountnone-backendnumpy) 在和图像同一个观测上算出，
+所以即使相机所在的关节在动，位姿也和这几张图对得上。没有 mount 的相机、或者机器人没有 MJCF 模型时，这个相机没有条目；
+`describe_robot` 照样给出它的 mount。base 系是模型的根 body（人形机器人是骨盆），不是世界系。
+
+`depth: true` 时，每个被选中、有深度的相机（`describe_robot` 里 `"depth": true`）多一个 `resource_link` 内容块，`depth`
+里多一项 `{camera, uri, width, height}`。数组本身不在结果里：用 `resources/read` 读这个 URI，得到一个 `.npy` blob
+（`application/x-npy`，按 MCP 的 blob 约定 base64 编码）。它是 `float32`、`HxW`、沿光轴的米制深度，没读数处为 0，
+保持相机的原始分辨率，并对齐到它的彩色图像，所以 `describe_robot` 里的内参不用缩放就能用。链接的 `_meta`（resource 上也有）
+给出 `camera`、`dtype`、`shape`、`unit`、`frame`（`camera:<相机名>`，即相机光学系）和 `stamp`（`{t, seq}`，和观测的 `stamps[相机]` 相同），客户端据此把深度图
+和它所属的彩色图配对。
+
+返回的 JPEG 比相机分辨率小（`image_max_side`）。在 JPEG 上用内参时，先把内参缩放到它的尺寸：
+`CameraIntrinsics.scaled(width, height)`。
+
+服务器保留最近 `depth_keep` 张深度图（默认 8）；更早的 URI 就没了（`resources/read` 报 "no resource"）。`resources/list`
+列出还保留着的。
 
 ### `mcp:` 配置段
 
@@ -1374,6 +1479,7 @@ mcp:
   max_steps: 10                  # 每次 send_actions 最多几个动作，1-50（默认 5）
   image_max_side: 512            # 返回图像的最长边，像素（默认 512）
   image_quality: 80              # JPEG 质量 1-100（默认 80）
+  depth_keep: 8                  # 留给 resources/read 的深度图张数，1-256（默认 8）
   envelope: {max_joint_step: 0.05}   # mcp 租约的限制；键和 claim(envelope=...) 相同
 ```
 

@@ -10,6 +10,12 @@
 
 defaults: [robots/unitree_g1]
 
+assembly:
+  parts:
+    # The rendered head camera also gives depth (Observation.depth). The real
+    # D435i file leaves depth off: the G1's videohub serves colour only.
+    head: {overrides: {depth: true}}
+
 sim:
   fixed_base: [body]       # pelvis welded in place, like the robot hung on a gantry
   base_height: {body: 1.0}
@@ -17,4 +23,8 @@ sim:
   ramp_seconds: 2.0
   damping_kd: 8.0
 safety:
-  joint_limit: 3.0
+  # Each joint's own range, from its position_limit in body/unitree/g1.yaml
+  # (the same values as the MJCF's jnt_range). A joint range check, so it
+  # applies to POSITION targets and not to PD ones, which a walking controller
+  # routinely points outside the range to ask for torque.
+  joint_limit: embodiment

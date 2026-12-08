@@ -64,9 +64,23 @@ def test_expected_drivers_registered():
         assert name in available_bodies()
 
 
+def _make_robot(cfg):
+    """``make_robot``, skipping when an installed plugin's own dependency is missing.
+
+    A controller plugin (hiWBC) registers its configs here as soon as it is
+    installed, and its layers import their own packages (torch) at build time.
+    Those are not hiRobot's dependencies, so a missing one is not a failure of
+    this repo.
+    """
+    try:
+        return make_robot(cfg)
+    except ModuleNotFoundError as exc:  # pragma: no cover - depends on the env
+        pytest.skip(f"{cfg} needs a plugin dependency that is not installed: {exc.name}")
+
+
 @pytest.mark.parametrize("cfg", CONFIGS)
 def test_every_config_builds(cfg):
-    robot = make_robot(cfg)
+    robot = _make_robot(cfg)
     assert robot.embodiment.num_dofs > 0
     assert robot.embodiment.joint_names
 
@@ -84,7 +98,11 @@ def test_real_driver_constructs_and_fails_cleanly(name, kwargs):
 
 @pytest.mark.parametrize("cfg", SIM_CONFIGS)
 def test_sim_steps_pd_actions(cfg):
-    robot = make_robot(cfg)
+    robot = _make_robot(cfg)
+    if ControlMode.PD not in robot.action_modes:
+        # A controller plugin's config (hiWBC): taking no PD is the point of it,
+        # it commands its own joint torques. Its own tests cover its modes.
+        pytest.skip(f"{cfg} takes no PD actions: {[m.value for m in robot.action_modes]}")
     robot.connect()
     try:
         robot.reset()

@@ -164,8 +164,8 @@ class CameraMount(BaseModel):
     The same values describe the real camera (its extrinsics: the pose of its
     optical frame in a robot link, as calibrated) and place the rendered camera
     in a simulator, so both see from the same pose. A moving link (a head, a
-    wrist) gives the pose in that link; composing it with the link's current
-    pose is the caller's step.
+    wrist) gives the pose in that link; :func:`hirobot.camera_pose_in_base`
+    composes it with the link's current pose.
 
     Attributes:
         body: Name of the robot link (MJCF body) the camera is fixed to.

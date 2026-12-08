@@ -18,6 +18,8 @@ Observation keys:
   ``imu.az``, 10).
 - ``observation.base``: ``base_position``, ``base_linear_velocity``
   (``base.x`` ... ``base.vz``, 6).
+  ``base_frame`` (``"world"`` / ``"odom"``) is a label, not in the vectors;
+  a recorder keeps it in the episode's metadata.
 
 Action keys (by ``mode``):
 

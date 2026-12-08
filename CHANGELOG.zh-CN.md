@@ -4,6 +4,55 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.11] - 2026-12-08
+
+MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每个 MCP 结果格式统一，并带错误码。观测标明底座位姿所在的坐标系，Unitree G1 报告里程计。
+安全闸检查真实的（非对称）关节行程，不再对 PD 目标做行程检查。
+
+### 新增
+
+- **经 MCP 出深度**：`get_observation`、`send_actions`、`reset` 接受 `depth: true`。每个被选中、有深度的相机多一个
+  `resource_link`，指向一个 `.npy`（`application/x-npy`）：float32，沿光轴的米制深度，没读数处为 0，保持相机原始分辨率并对齐到
+  它的彩色图，所以 `describe_robot` 里的内参直接可用。客户端用 `resources/read` 读取；结果本身从不带数组。链接的 `_meta` 给出
+  `camera`、`dtype`、`shape`、`unit`、`frame` 和 `stamp`（`{t, seq}`），用来和彩色图配对。服务器保留最近 `depth_keep` 张
+  （`mcp:` 配置，默认 8）。
+- **经 MCP 出相机位姿**：带图像或深度的观测结果带 `camera_poses`，`{相机: [x, y, z, qx, qy, qz, qw]}`，即每个相机光学系在
+  机器人 base 系下的位姿，在和图像同一个观测上算出。
+- **`hirobot.camera_pose_in_base(source, camera, obs)`**：某次观测时相机在机器人 base 系下的位姿，用本体 MJCF 在
+  `obs.joint_pos` 上做正运动学，再叠加相机的 mount。返回 `(pos, quat)`，变换 base <- camera，四元数 `[x, y, z, w]`。
+  用于装在会动的 link 上的头部或腕部相机。
+- **`Observation.base_frame`**：`"world"`（仿真真值）或 `"odom"`（会漂移的里程计，同 ROS REP 105），即 `base_position` 和
+  `base_orientation` 所在的坐标系；`BASE_POSE` 目标也在这个系里。所有报告 `base_position` 的驱动同时设 `stamps["odom"]`。
+  录制器把每段录制的第一个值写进 `meta/hi/info.json` 的 `hi.base_frame`，MCP 观测里也带它。
+- **Unitree G1 里程计**：`unitree_sdk2` 驱动订阅 `rt/odommodestate`，最新读数不超过 0.2 s（`odometry_max_age_s`）时填
+  `base_position`、`base_linear_velocity`、`base_frame: "odom"` 和 `stamps["odom"]`，读数原样转发。默认打开，只读模式也打开；
+  `odometry: false` 关掉。
+- **仿真里程计漂移**：`sim: {odom: {drift: {pos_std, yaw_std, seed}}}`（单独的 `mujoco` 本体用 `odom` 选项）给底座位姿加一个平面随机游走，
+  以 `"odom"` 报告，真值放在 `extra["world_base_position"]` / `extra["world_base_orientation"]`。`reset(seed)` 重新开始。默认关。
+- **MCP 工具注解**：每个工具都写了四个 MCP 注解（只读、破坏性、幂等、涉及外部世界），也有 `outputSchema`；类别在
+  `_meta.category` 里。
+- **MuJoCo 深度**：声明 `depth: true` 的相机同时渲染 `Observation.depth`，和彩色图同一个时间戳。G1 仿真配置
+  （`unitree_g1_mujoco*`、`unitree_g1_dex3_mujoco`）给头部相机打开了它。
+
+### 变更
+
+- **不兼容**（应用 API）：**MCP 结果格式统一**，用 hi 系列 MCP server 共用的格式。`structuredContent` 成功和失败都是
+  `{ok, code, message, data, frames}`；工具原来返回的内容现在放在 `data` 里。失败带 `code`：`INVALID_INPUT`、`BUSY`、
+  `LEASE_PREEMPTED`、`SAFETY_REFUSED`、`FAULT`、`SKILL_REFUSED`、`BACKEND_UNAVAILABLE` 或 `INTERNAL`（`hirobot.mcp.ERROR_CODES`）。
+  `frames` 标出 `data` 里字段所在的坐标系（`base`、`world`、`odom`、`camera:<相机名>`）。文本块第一行是 `<tool>: ok` 或
+  `<tool> failed: <CODE>: <message>`，后面是 `data` 的 JSON。见 docs/api.zh-CN.md "结果和错误码"。
+- **不兼容**（应用 API）：`send_actions` 有一步被机器人拒绝时，整个结果是错误（`isError`，带这一步的错误码）；以前它是成功结果，
+  带 `stopped: "refused"`。`data` 里仍有 `sent`、`of`、`stopped`、`error` 和新观测。`data.execution_uncertain: true` 表示这次失败
+  可能已经让机器人动了。
+- MCP 深度图的 `_meta.frame` 改为 `camera:<相机名>`。
+- **`safety.joint_limit` 接受真实关节行程**：除了一个对称的数，还可以每个关节一个数、每个关节一对 `[lower, upper]`，或者
+  `"embodiment"`，用每个关节自己的 `Joint.position_limit`。G1 MuJoCo 配置用 `"embodiment"`。目标超出关节自身机械限位不到
+  0.05 rad（`RANGE_TOLERANCE`）时，被夹回行程内而不是拒绝，所以保持一个略微越过限位的实测姿态也行。你自己写的更紧的限制照原样执行。
+  租约的 envelope 可以只收紧非对称行程的一边。
+- **不兼容**（应用 API）：`joint_limit` 不再作用于 `PD` 关节目标。PD 目标是拉力，行走策略常态性地把目标指到行程之外来要力矩。
+  `max_joint_step` 和 `max_joint_error` 对 PD 照旧生效。
+- 标量 `joint_limit` 拒绝时报出超限最多的那个关节。
+
 ## [0.0.10] - 2026-11-28
 
 `sim` extra 在它支持的每个 Python 上都能装上了。
@@ -334,6 +383,7 @@
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.7...v0.0.8

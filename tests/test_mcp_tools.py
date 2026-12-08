@@ -7,9 +7,10 @@ import threading
 import numpy as np
 import pytest
 
-from hirobot import make_robot
+from hirobot import Observation, make_robot
 from hirobot.mcp import McpSettings
-from hirobot.mcp.convert import action_from_json, encode_image, jsonable
+from hirobot.core.stamps import Stamp
+from hirobot.mcp.convert import action_from_json, encode_image, jsonable, observation_dict
 from hirobot.mcp.tools import RobotTools, ToolError, tool_specs
 
 from tests.test_skills import _stack
@@ -174,6 +175,8 @@ def test_refused_step_stops_the_chunk():
                                         "images": False})
     assert r.data["sent"] == 1 and r.data["stopped"] == "refused"
     assert "max_joint_step" in r.data["error"]
+    assert (r.ok, r.code) == (False, "SAFETY_REFUSED") and "1 of 3 sent" in r.message
+    assert "execution_uncertain" not in r.data
 
 
 def test_envelope_narrows_the_lease():
@@ -224,8 +227,41 @@ def test_preempted_lease_is_reported():
     with tools:
         tools.call("hold")
         robot.claim("operator", priority=Priority.TAKEOVER)
-        with pytest.raises(ToolError, match="preempted by 'operator'"):
+        with pytest.raises(ToolError, match="preempted by 'operator'") as err:
             tools.call("send_actions", {"actions": [_pos(0.0)], "images": False})
+        assert err.value.code == "LEASE_PREEMPTED"
+
+
+def test_error_codes():
+    from hirobot import Priority
+
+    robot = _robot()
+    tools, _ = _tools(robot)
+    with tools:
+        with pytest.raises(ToolError) as err:
+            tools.call("send_actions", {"actions": [{"mode": "fly"}]})
+        assert err.value.code == "INVALID_INPUT"
+        robot.claim("operator", priority=Priority.TAKEOVER)
+        with pytest.raises(ToolError, match="RobotBusyError") as err:
+            tools.call("hold")
+        assert err.value.code == "BUSY"
+
+    def boom(*a, **k):
+        raise OSError("link down")
+    robot = _robot()
+    robot.hold = boom
+    tools, _ = _tools(robot)
+    with tools:
+        with pytest.raises(ToolError, match="link down") as err:
+            tools.call("hold")
+        assert err.value.code == "INTERNAL" and err.value.data == {"execution_uncertain": True}
+        robot.get_status = boom
+        with pytest.raises(ToolError) as err:
+            tools.call("get_robot_status")
+        assert err.value.code == "INTERNAL" and err.value.data == {}  # read-only: no such flag
+    with pytest.raises(ToolError) as err:
+        tools.call("describe_robot")
+    assert err.value.code == "BACKEND_UNAVAILABLE"
 
 
 def test_all_robot_calls_on_one_thread():
@@ -277,8 +313,9 @@ def test_skills_and_reset():
         assert tools.call("get_robot_status").data["skill_running"] is True
         tools.call("stop_skill")
         assert tools.call("get_robot_status").data["skill_running"] is False
-        with pytest.raises(ToolError, match="unknown skill"):
+        with pytest.raises(ToolError, match="unknown skill") as err:
             tools.call("run_skill", {"name": "fly"})
+        assert err.value.code == "SKILL_REFUSED"
         r = tools.call("reset", {"seed": 3, "images": False})
         assert r.data["reset"] is True and "observation" in r.data
 
@@ -301,6 +338,16 @@ def test_action_from_json_partial_joints_and_parts():
     assert p.parts["left"].joint_target.tolist() == [0.0]
 
 
+def test_observation_dict_keeps_the_base_frame():
+    obs = Observation(joint_pos=np.zeros(1), base_position=np.array([1.0, 2, 0]),
+                      base_orientation=np.array([0, 0, 0, 1.0]), base_frame="odom",
+                      stamps={"odom": Stamp(0.5, 3)})
+    out = observation_dict(obs, ["j0"])
+    assert out["base_position"] == [1.0, 2.0, 0.0] and out["base_frame"] == "odom"
+    assert out["stamps"]["odom"] == {"t": 0.5, "seq": 3}
+    assert "base_frame" not in observation_dict(Observation(joint_pos=np.zeros(1)), ["j0"])
+
+
 def test_jsonable_and_encode_image():
     pytest.importorskip("PIL")  # JPEG encoding: the mcp extra
     assert jsonable({"x": np.array([1.0, np.nan]), "n": np.int64(2)}) == {"x": [1.0, None], "n": 2}
@@ -310,3 +357,86 @@ def test_jsonable_and_encode_image():
     assert size == (20, 10)
     with pytest.raises(ValueError, match="uint8"):
         encode_image(np.zeros((4, 4, 3), np.float32), 512, 80)
+
+
+# ------------------------------------------------------------ depth, camera poses
+
+
+def _with_depth(robot, depth):
+    """``robot`` whose observations carry ``depth`` for camera ``scene``, stamped seq 7."""
+    real = robot.get_observation
+
+    def get_observation():
+        obs = real()
+        return obs.model_copy(update={"depth": {"scene": depth},
+                                      "stamps": {**obs.stamps, "scene": Stamp(1.5, 7)}})
+    robot.get_observation = get_observation
+    return robot
+
+
+def test_depth_is_a_resource_never_in_the_data(monkeypatch):
+    import io
+    import json
+
+    depth = np.arange(48 * 64, dtype=np.float32).reshape(48, 64) / 1000
+    tools, _ = _tools(_with_depth(_robot(), depth), depth_keep=2)
+    with tools:
+        r = tools.call("get_observation", {"images": False})
+        assert r.arrays == [] and "depth" not in r.data          # off by default
+        r = tools.call("get_observation", {"images": False, "depth": True})
+        (arr,) = r.arrays
+        assert r.data["depth"] == [{"camera": "scene", "uri": arr.uri, "width": 64, "height": 48}]
+        assert arr.uri.startswith("hirobot://cell/depth/scene/")
+        assert arr.meta["dtype"] == "float32" and arr.meta["shape"] == [48, 64]
+        assert arr.meta["unit"] == "m" and arr.meta["stamp"] == {"t": 1.5, "seq": 7}
+        assert len(json.dumps(r.data)) < 2000                    # no bytes in the JSON part
+        got = np.load(io.BytesIO(tools.read_array(arr.uri).npy), allow_pickle=False)
+        assert got.dtype == np.float32 and np.array_equal(got, depth)
+        # Only the last depth_keep stay readable.
+        later = [tools.call("get_observation", {"images": False, "depth": True}).arrays[0].uri
+                 for _ in range(2)]
+        assert [a.uri for a in tools.list_arrays()] == later
+        with pytest.raises(ToolError, match="no resource"):
+            tools.read_array(arr.uri)
+        r = tools.call("get_observation", {"images": False, "depth": True, "cameras": ["wrist"]})
+        assert r.arrays == [] and r.data["missing_depth"] == ["wrist"]
+
+
+def test_camera_poses_come_from_the_same_observation(monkeypatch):
+    import hirobot.geometry.kinematics as kin
+
+    seen = []
+
+    def fake_pose(source, camera, obs, **kw):
+        seen.append(obs)
+        return np.array([0.1, 0.2, 0.3]), np.array([0.0, 0.0, 0.0, 1.0])
+    monkeypatch.setattr(kin, "camera_pose_in_base", fake_pose)
+    robot = _robot()
+    real = robot.get_observation
+    returned = []
+
+    def get_observation():
+        returned.append(real())
+        return returned[-1]
+    robot.get_observation = get_observation
+    tools, _ = _tools(robot)
+    with tools:
+        r = tools.call("get_observation", {"images": False})
+        assert "camera_poses" not in r.data                       # no images, no depth: no poses
+        pytest.importorskip("PIL")
+        r = tools.call("get_observation")
+        assert r.data["camera_poses"] == {"scene": [0.1, 0.2, 0.3, 0.0, 0.0, 0.0, 1.0]}
+        assert seen[-1] is returned[-1]
+
+    def no_pose(source, camera, obs, **kw):
+        raise ValueError("camera 'scene' has no mount")
+    monkeypatch.setattr(kin, "camera_pose_in_base", no_pose)
+    tools, _ = _tools(robot)
+    with tools:
+        assert "camera_poses" not in tools.call("get_observation").data
+
+
+def test_depth_keep_setting():
+    assert McpSettings().depth_keep == 8
+    with pytest.raises(ValueError, match="depth_keep"):
+        McpSettings(depth_keep=0)

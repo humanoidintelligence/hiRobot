@@ -7,12 +7,14 @@ from tests.drivers.body.unitree.sdk2 import fake_sdk
 from tests.drivers.contract import check_robot
 
 
-@pytest.mark.parametrize("config,family,slots",
-                         [("unitree_g1", "hg", 35), ("unitree_h1", "go", 20)])
-def test_contract(monkeypatch, config, family, slots):
+@pytest.mark.parametrize("config,family,slots,odom",
+                         [("unitree_g1", "hg", 35, False), ("unitree_g1", "hg", 35, True),
+                          ("unitree_h1", "go", 20, False)])
+def test_contract(monkeypatch, config, family, slots, odom):
     emb = load_embodiment(config)
     bus = fake_sdk.install(monkeypatch, fake_sdk.low_state([0.1] * slots, slots=slots,
-                                                           quat_wxyz=(0.9239, 0.0, 0.0, 0.3827)))
+                                                           quat_wxyz=(0.9239, 0.0, 0.0, 0.3827)),
+                           odom=fake_sdk.odom_state() if odom else None)
     check_robot("unitree_sdk2",
                 lambda: get_body("unitree_sdk2")(emb, msg_family=family, ramp_seconds=0.0),
                 lambda: len(bus.commands()))

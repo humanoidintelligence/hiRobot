@@ -791,7 +791,10 @@
      "from": "end_effector/unitree/dex3_1_right"
     },
     "head": {
-     "from": "camera/intel/d435i"
+     "from": "camera/intel/d435i",
+     "overrides": {
+      "depth": true
+     }
     },
     "head_mic": {
      "from": "microphone/unitree/g1"
@@ -824,7 +827,7 @@
    "damping_kd": 8.0
   },
   "safety": {
-   "joint_limit": 3.0
+   "joint_limit": "embodiment"
   }
  },
  "robots/unitree_g1_mujoco": {
@@ -840,7 +843,10 @@
      }
     },
     "head": {
-     "from": "camera/intel/d435i"
+     "from": "camera/intel/d435i",
+     "overrides": {
+      "depth": true
+     }
     },
     "head_mic": {
      "from": "microphone/unitree/g1"
@@ -867,7 +873,7 @@
    "damping_kd": 8.0
   },
   "safety": {
-   "joint_limit": 3.0
+   "joint_limit": "embodiment"
   }
  },
  "robots/unitree_g1_mujoco_standing": {
@@ -883,7 +889,10 @@
      }
     },
     "head": {
-     "from": "camera/intel/d435i"
+     "from": "camera/intel/d435i",
+     "overrides": {
+      "depth": true
+     }
     },
     "head_mic": {
      "from": "microphone/unitree/g1"
@@ -908,7 +917,7 @@
    "damping_kd": 8.0
   },
   "safety": {
-   "joint_limit": 3.0
+   "joint_limit": "embodiment"
   }
  },
  "robots/unitree_h1": {

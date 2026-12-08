@@ -70,6 +70,15 @@ def test_mobile_base_with_no_joints():
     assert robot._ticks == 10
 
 
+def test_mobile_base_odometry_is_labelled_odom_and_stamped_with_the_body():
+    robot = ToyRobot(_base(), mobile_base=True)
+    robot.connect()
+    _drive(robot, [0.5, 0, 0], 3)
+    obs = robot.get_observation()
+    assert obs.base_frame == "odom"
+    assert obs.stamps["odom"] == obs.stamps["body"]  # read together with the body state
+
+
 def test_drive_forward_then_turn_matches_the_closed_form():
     robot = ToyRobot(_base(), mobile_base=True)
     robot.connect()
@@ -124,6 +133,7 @@ def test_without_the_flag_nothing_changes():
     robot.connect()
     obs = robot.get_observation()
     assert obs.base_position is None and np.allclose(obs.base_orientation, [0, 0, 0, 1])
+    assert obs.base_frame is None and "odom" not in obs.stamps
     with pytest.raises(ValueError, match="floating_base"):
         ToyRobot(_arm(), mobile_base=True)
 
@@ -191,6 +201,9 @@ def test_g1_ur5e_cell_humanoid_poses_follow_origin_and_odometry():
     # [2, 1] + [1, 0.5] + the hand (0.3 ahead, 0.2 left) turned to face +y
     assert np.allclose(obs.ee_poses["g1/left_hand"][:3], [2.8, 1.8, 0], atol=1e-9)
     assert np.allclose(obs.ee_poses["arm/tcp"], pose_compose(arm_pose, tcp))
+    # The one floating-base part's frame label stays top-level; its odom stamp is prefixed.
+    assert obs.base_frame == "odom" and "g1/base_frame" not in obs.extra
+    assert obs.stamps["g1/odom"] == obs.stamps["g1/body"] and "odom" not in obs.stamps
     # Joints of the humanoid still take joint modes beside its base.
     robot.send_action(Action(parts={"g1": Action(mode=ControlMode.POSITION,
                                                  joint_target=np.array([0.1, 0.2]))}))

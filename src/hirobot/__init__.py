@@ -57,6 +57,7 @@ from hirobot.core.features import (
     image_features,
     observation_features,
 )
+from hirobot.geometry.kinematics import camera_pose_in_base
 from hirobot.core.robot import Robot, RobotFaultError, RobotStoppedError
 from hirobot.core.robot_skills import RobotSkillError, RobotSkillResult, RobotSkillSpec
 from hirobot.control.safety import SafetyError, SafetyGate, SafetyVerdict
@@ -74,7 +75,7 @@ from hirobot.core.types import (
     RobotStatus,
 )
 
-__version__ = "0.0.10"
+__version__ = "0.0.11"
 
 __all__ = [
     "Observation",
@@ -141,6 +142,7 @@ __all__ = [
     "available_configs",
     "load_embodiment",
     "model_path",
+    "camera_pose_in_base",
     "make_robot",
     "__version__",
 ]

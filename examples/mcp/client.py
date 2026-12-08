@@ -23,11 +23,15 @@ from mcp.client.stdio import stdio_client
 
 
 async def call(session, name, args=None):
-    """Call one tool; raise if the server says the call failed."""
+    """Call one tool and return its data; raise if the server says the call failed.
+
+    Every result's structuredContent is {ok, code, message, data, frames}.
+    """
     result = await session.call_tool(name, args or {})
-    if result.is_error:
-        raise RuntimeError(f"{name}: {result.content[0].text}")
-    return result.structured_content
+    out = result.structured_content
+    if not out["ok"]:
+        raise RuntimeError(f"{name} failed: {out['code']}: {out['message']}")
+    return out["data"]
 
 
 async def run(config, command):
@@ -54,8 +58,7 @@ async def run(config, command):
                 "actions": [{"mode": "position", "joint_target": target}],
                 "images": False,
             })
-            print(f"sent {out['sent']} of {out['of']}, stopped: {out['stopped']}, "
-                  f"error: {out.get('error')}")
+            print(f"sent {out['sent']} of {out['of']}, stopped: {out['stopped']}")
             print("elbow after:", out["observation"]["joint_pos"]["elbow"])
 
             await call(session, "hold")

@@ -8,9 +8,9 @@ import time.
 from typing import Any
 
 from hirobot.mcp.config import CATEGORIES, MAX_STEPS_LIMIT, McpSettings, parse_mcp_config
-from hirobot.mcp.tools import RobotTools, ToolError, ToolResult, ToolSpec, tool_specs
+from hirobot.mcp.tools import ERROR_CODES, ArrayResource, RobotTools, ToolError, ToolResult, ToolSpec, tool_specs
 
-__all__ = ["CATEGORIES", "MAX_STEPS_LIMIT", "McpSettings", "RobotTools", "ToolError", "ToolResult",
+__all__ = ["ERROR_CODES", "ArrayResource", "CATEGORIES", "MAX_STEPS_LIMIT", "McpSettings", "RobotTools", "ToolError", "ToolResult",
            "ToolSpec", "build_server", "parse_mcp_config", "serve_mcp", "tool_specs"]
 
 

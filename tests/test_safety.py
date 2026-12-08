@@ -48,6 +48,40 @@ def test_non_finite_is_refused():
     assert not verdict.allowed
 
 
+def test_joint_limit_is_a_range_check_so_it_skips_pd_targets():
+    """A PD target outside the joint range is legal: it is a pull, not a pose.
+
+    hiWBC measured SONIC walking in MuJoCo (2026-12-02): 72 of 700 ticks sent
+    an ankle PD target outside the real joint range (peak +1.114 rad against a
+    +0.524 limit) while the measured positions never left it. Checking those
+    against the range would stop a healthy walk about 0.8 s in, so the range
+    check applies to POSITION and not to PD.
+    """
+    from hirobot import Action, ControlMode
+
+    gate = SafetyGate(num_dofs=3, joint_limit=1.0, clamp=False)
+
+    target = np.array([2.0, 0.0, 0.0])
+
+    pd = gate.check(Action(mode=ControlMode.PD, joint_target=target.copy()))
+    assert pd.allowed
+    assert np.allclose(pd.action.joint_target, target), "a PD target must not be rewritten"
+
+    position = gate.check(Action(mode=ControlMode.POSITION, joint_target=target.copy()))
+    assert not position.allowed
+    assert "exceed" in position.reason
+
+
+def test_pd_targets_are_not_clamped_into_the_joint_range_either():
+    """With ``clamp`` on, a PD target is still left alone: clipping it weakens the pull."""
+    from hirobot import Action, ControlMode
+
+    gate = SafetyGate(num_dofs=3, joint_limit=1.0, clamp=True)
+    verdict = gate.check(Action(mode=ControlMode.PD, joint_target=np.array([2.0, -2.0, 0.5])))
+    assert verdict.allowed
+    assert np.allclose(verdict.action.joint_target, [2.0, -2.0, 0.5])
+
+
 def test_gripper_is_clamped_into_range():
     gate = SafetyGate(num_dofs=None, gripper_range=(0.0, 1.0))
     verdict = gate.check(_Action(gripper={"left": np.asarray(1.5)}))

@@ -16,7 +16,16 @@ genuinely want out-of-range joint targets clipped into bounds.
 
 The checks run in a fixed order, as a chain. :meth:`SafetyGate.check` holds
 the ones that need only the action (shape, finite values, ``joint_limit``,
-``gripper_range``). :meth:`SafetyGate.check_state` holds the ones that need the
+``gripper_range``). ``joint_limit`` is a *joint range* check, so it applies to
+position targets and not to ``PD`` ones, which express a pull rather than a
+pose to reach (:meth:`SafetyGate._range_checked`). A real joint range is
+usually asymmetric (the G1's knee is ``[-0.087, +2.880]`` rad), so it takes a
+``[lower, upper]`` pair per joint, or ``"embodiment"`` to use each joint's own
+:attr:`~hirobot.core.embodiment.Joint.position_limit`; one number still means
+symmetric ``±v``. A target a hair past a joint's own mechanical limit is clipped
+into it rather than refused, since that is where the joint can actually rest
+(:data:`RANGE_TOLERANCE`); a tighter bound written as policy is enforced
+exactly. :meth:`SafetyGate.check_state` holds the ones that need the
 robot: ``max_joint_step`` (against the last target the robot accepted),
 ``max_joint_error`` (against the measured position), ``min_battery_soc`` and
 ``max_joint_temperature``. The optional simulation check runs last.
@@ -27,6 +36,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import logging
 import threading
 import time
 from dataclasses import dataclass
@@ -81,6 +91,31 @@ class SafetyVerdict:
 #: A joint limit: one number for every joint, or one per joint (``num_dofs`` long).
 Limit = Union[float, np.ndarray]
 
+#: What a joint range (``joint_limit``) normalises to: one number for every joint
+#: (symmetric ``±value``), or an ``(num_dofs, 2)`` array of ``[lower, upper]``.
+Range = Union[float, np.ndarray]
+
+#: ``joint_limit: embodiment`` takes each joint's range from the embodiment.
+FROM_EMBODIMENT = "embodiment"
+
+#: How far past a joint's own mechanical limit a position target may sit and
+#: still be clipped into the range instead of refused (radians).
+#:
+#: A joint can rest a little outside its own range: a simulator's joint limits
+#: are soft constraints, and over 200 steps of the G1 in MuJoCo gravity holds
+#: ``waist_pitch`` up to 9.0e-3 rad past its stop; real encoders and a joint's
+#: own slack do the same. A loop that echoes measured positions back as targets
+#: (the usual way to hold a pose, and what :meth:`Robot.hold` does) would then
+#: ask the robot to stay where it already is and be refused.
+#:
+#: Clipping is faithful for a small excursion: the target is a pose to reach,
+#: the joint is already at its stop, and it cannot travel further. 0.05 rad
+#: (2.9°) leaves room above the 9.0e-3 measured here while staying far below a
+#: real mistake, so a target meaningfully outside the range is still refused.
+#: It applies only to a joint's mechanical limit, never to a tighter bound
+#: someone wrote as policy (see :meth:`SafetyGate._range_tolerance`).
+RANGE_TOLERANCE = 0.05
+
 
 class SafetyGate:
     """Validate (and optionally clamp) actions before they reach the robot.
@@ -88,13 +123,26 @@ class SafetyGate:
     ``joint_limit``, ``max_joint_step`` and ``max_joint_error`` each take one
     number for every joint or a list with one value per joint (in
     ``embodiment.joint_names`` order; needs ``num_dofs``). A list keeps its
-    values as an array; a number stays a number.
+    values as an array; a number stays a number. ``joint_limit`` also takes a
+    ``[lower, upper]`` pair per joint, or ``"embodiment"`` for the joints' own
+    ranges.
 
     Args:
         num_dofs: Expected joint-target length; ``None`` skips the length check.
-        joint_limit: Symmetric per-joint position bound (radians), or ``None`` to
-            skip the bound check. Targets outside ``[-joint_limit, joint_limit]``
-            are clamped when ``clamp`` is set, otherwise the action is refused.
+        joint_limit: Allowed joint positions (radians), or ``None`` to skip the
+            check. Four forms: one number (symmetric ``±v`` for every joint),
+            one number per joint (symmetric, per joint), a ``[lower, upper]``
+            pair per joint (a real joint range is usually asymmetric), or
+            ``"embodiment"`` to take each joint's own
+            :attr:`~hirobot.core.embodiment.Joint.position_limit` (needs
+            ``embodiment``; a joint without one is not checked). Targets outside
+            the range are clamped when ``clamp`` is set, otherwise the action is
+            refused; either way a target within :data:`RANGE_TOLERANCE` of the
+            range is clipped into it rather than refused, since that is where
+            the joint already rests. A joint-range check, so it does not apply to
+            ``ControlMode.PD``, whose targets are pulls rather than poses to
+            reach (:meth:`_range_checked`); use ``max_joint_step`` /
+            ``max_joint_error`` to bound PD targets against the robot's state.
         clamp: Clamp out-of-range joint targets instead of refusing them. Off by
             default: an out-of-range command is refused (and ``send_action``
             raises) rather than silently rewritten.
@@ -120,12 +168,15 @@ class SafetyGate:
             each command in MuJoCo. It runs last, after every other check,
             from :meth:`~hirobot.core.robot.Robot.check_action` (it needs the robot's
             state), and only refuses.
+        embodiment: Source of the joint ranges for ``joint_limit:
+            "embodiment"``; not needed for the other forms.
+            :meth:`from_embodiment` passes it.
     """
 
     def __init__(
         self,
         num_dofs: Optional[int] = None,
-        joint_limit: Optional[Union[float, Sequence[float]]] = None,
+        joint_limit: Optional[Union[float, str, Sequence[Any]]] = None,
         clamp: bool = False,
         gripper_range: Optional[Union[Sequence[float], Mapping[str, Sequence[float]]]] = None,
         max_joint_step: Optional[Union[float, Sequence[float]]] = None,
@@ -133,6 +184,7 @@ class SafetyGate:
         min_battery_soc: Optional[float] = None,
         max_joint_temperature: Optional[float] = None,
         sim_check: Any = None,
+        embodiment: Any = None,
     ) -> None:
         self.sim_check = sim_check
         self.max_joint_step = _limit_value("safety.max_joint_step", max_joint_step, num_dofs)
@@ -149,7 +201,7 @@ class SafetyGate:
         self.allowed_modes: Optional[Tuple[Any, ...]] = None
         self.lease_name: Optional[str] = None
         self.num_dofs = num_dofs
-        self.joint_limit = _limit_value("safety.joint_limit", joint_limit, num_dofs)
+        self.joint_limit = _range_value("safety.joint_limit", joint_limit, num_dofs, embodiment)
         self.clamp = clamp
         self.gripper_range = _gripper_range(gripper_range)
 
@@ -176,6 +228,7 @@ class SafetyGate:
             battery = getattr(embodiment, "battery_soc_limit", None)
             if battery is not None:
                 kwargs["min_battery_soc"] = battery[1]
+        kwargs.setdefault("embodiment", embodiment)
         return cls(num_dofs=getattr(embodiment, "num_dofs", None), **kwargs)
 
     def check(self, action: Any, embodiment: Any = None) -> SafetyVerdict:
@@ -220,15 +273,15 @@ class SafetyGate:
                 )
             if not np.all(np.isfinite(jt)):
                 return SafetyVerdict(False, reason="joint_target contains non-finite values")
-            if self.joint_limit is not None:
-                limit = self._joint_limit_for(names, embodiment, jt.shape[0])
-                over = np.abs(jt) > limit
+            if self.joint_limit is not None and self._range_checked(action):
+                lower, upper = self._joint_limit_for(names, embodiment, jt.shape[0])
+                tol_lo, tol_hi = self._range_tolerance(lower, upper, names, embodiment)
+                over = (jt < lower - tol_lo) | (jt > upper + tol_hi)
                 if np.any(over):
                     if not self.clamp:
                         return SafetyVerdict(False, reason=self._exceed_reason(
-                            jt, limit, over, names, embodiment,
-                            isinstance(self.joint_limit, np.ndarray)))
-                    jt = np.clip(jt, -limit, limit)
+                            jt, lower, upper, over, names, embodiment))
+                jt = np.clip(jt, lower, upper)
             action.joint_target = jt
 
         for name, cmd in dict(getattr(action, "gripper", {}) or {}).items():
@@ -248,28 +301,92 @@ class SafetyGate:
             return rng
         return rng.get(name)
 
+    @staticmethod
+    def _range_checked(action: Any) -> bool:
+        """Whether ``joint_limit`` applies to this action's targets.
+
+        It applies to ``POSITION`` (and the modes that carry position targets
+        under ``joint_names``), where a target is a position the robot is meant
+        to reach, so one outside the joint's range cannot be honoured.
+
+        It does **not** apply to ``PD``. There a target is how hard and which
+        way to pull: the joint settles where the gains and the load put it, and
+        a reachable pose routinely needs a target outside the range. Measured
+        with hiWBC's SONIC walking (2026-12-02): 72 of 700 ticks had an ankle
+        target outside the real range, first one ~0.8 s in, while the measured
+        positions never left it. Refusing those would stop a healthy walk.
+        ``max_joint_step`` and ``max_joint_error`` still apply to PD, and both
+        compare against the robot's own state rather than a fixed range.
+        """
+        mode = getattr(getattr(action, "mode", None), "value", None)
+        return mode != _PD_MODE
+
     def _joint_limit_for(self, names: Optional[Sequence[str]], embodiment: Any,
-                         n: int) -> np.ndarray:
-        """``joint_limit`` for the ``n`` targets of an action (``joint_names`` order if set)."""
+                         n: int) -> Tuple[np.ndarray, np.ndarray]:
+        """``joint_limit`` as ``(lower, upper)`` for the ``n`` targets of an action.
+
+        In ``joint_names`` order when the action sets it, else the robot's.
+        """
         limit = self.joint_limit
         if not isinstance(limit, np.ndarray):
-            return np.full(n, float(limit))
-        if names is None:
-            return limit
-        known = list(embodiment.joint_names)
-        return limit[[known.index(name) for name in names]]
+            return np.full(n, -float(limit)), np.full(n, float(limit))
+        if limit.ndim == 1:                      # per joint, symmetric
+            bounds = np.column_stack((-limit, limit))
+        else:                                    # per joint, [lower, upper]
+            bounds = limit
+        if names is not None:
+            known = list(embodiment.joint_names)
+            bounds = bounds[[known.index(name) for name in names]]
+        return bounds[:, 0], bounds[:, 1]
 
-    @staticmethod
-    def _exceed_reason(jt: np.ndarray, limit: np.ndarray, over: np.ndarray,
-                       names: Optional[Sequence[str]], embodiment: Any, per_joint: bool) -> str:
-        if not per_joint:
-            return f"{int(over.sum())} joint target(s) exceed ±{limit[0]:.3f} rad"
-        excess = np.where(over, np.abs(jt) - limit, -np.inf)
+    def _range_tolerance(self, lower: np.ndarray, upper: np.ndarray,
+                         names: Optional[Sequence[str]],
+                         embodiment: Any) -> Tuple[np.ndarray, np.ndarray]:
+        """Per target and side, how far past a bound a value is clipped, not refused.
+
+        :data:`RANGE_TOLERANCE` for a bound that is the joint's own mechanical
+        limit, which the joint can rest just outside of; zero for a tighter
+        bound, which someone chose as policy and which is enforced as written.
+        Decided per joint and per side, by comparing against the embodiment's
+        ``position_limit``, so it holds however the bound reached this gate: a
+        config's ``joint_limit: embodiment``, the pairs that ``safety:``
+        expansion writes for it, or a lease envelope that tightened some joints
+        and left the rest at the robot's.
+        """
+        zero = np.zeros_like(lower)
+        joints = list(getattr(embodiment, "joints", None) or [])
+        if not joints:
+            return zero, zero
+        if names is not None:
+            known = list(embodiment.joint_names)
+            joints = [joints[known.index(name)] for name in names]
+        if len(joints) != lower.shape[0]:   # no joint count to line the bounds up with
+            return zero, zero
+        mech = np.array([getattr(j, "position_limit", None) or (np.nan, np.nan)
+                         for j in joints], dtype=float)
+        # NaN (a joint with no position_limit) compares False: no tolerance.
+        return (np.where(lower <= mech[:, 0] + _TOLERANCE, RANGE_TOLERANCE, 0.0),
+                np.where(upper >= mech[:, 1] - _TOLERANCE, RANGE_TOLERANCE, 0.0))
+
+    def _exceed_reason(self, jt: np.ndarray, lower: np.ndarray, upper: np.ndarray,
+                       over: np.ndarray, names: Optional[Sequence[str]],
+                       embodiment: Any) -> str:
+        """Which targets are out of range, and the one furthest out (to find it in a config)."""
+        excess = np.where(over, np.maximum(lower - jt, jt - upper), -np.inf)
         worst = int(np.argmax(excess))
         labels = list(names) if names is not None else list(
             getattr(embodiment, "joint_names", None) or range(len(jt)))
-        return (f"{int(over.sum())} joint target(s) exceed joint_limit; largest: "
-                f"{labels[worst]!r} at {jt[worst]:+.3f} rad, limit ±{limit[worst]:.3f} rad")
+        label = labels[worst] if worst < len(labels) else worst
+        limit = self.joint_limit
+        if not isinstance(limit, np.ndarray):
+            return (f"{int(over.sum())} joint target(s) exceed ±{upper[0]:.3f} rad; largest: "
+                    f"{label!r} at {jt[worst]:+.3f} rad")
+        if limit.ndim == 1:                      # per joint, symmetric
+            return (f"{int(over.sum())} joint target(s) exceed joint_limit; largest: "
+                    f"{label!r} at {jt[worst]:+.3f} rad, limit ±{upper[worst]:.3f} rad")
+        return (f"{int(over.sum())} joint target(s) out of joint_limit; largest: "
+                f"{label!r} at {jt[worst]:+.3f} rad, limit "
+                f"[{lower[worst]:+.3f}, {upper[worst]:+.3f}] rad")
 
     # ------------------------------------------------------ checks on the robot
 
@@ -458,7 +575,11 @@ def envelope_gate(base: Optional["SafetyGate"], envelope: Any, robot: Any,
     looser: list = []
     kept: dict = {}
     num_dofs = getattr(getattr(robot, "embodiment", None), "num_dofs", None)
-    for key in ("joint_limit", "max_joint_step", "max_joint_error"):
+    if env.get("joint_limit") is not None:
+        value = _envelope_range(env["joint_limit"], base, robot, num_dofs, joints, looser)
+        if value is not None:
+            kept["joint_limit"] = value
+    for key in ("max_joint_step", "max_joint_error"):
         if env.get(key) is None:
             continue
         current = getattr(base, key, None)
@@ -508,6 +629,73 @@ def envelope_gate(base: Optional["SafetyGate"], envelope: Any, robot: Any,
     return gate, report
 
 
+def _envelope_range(value: Any, base: Optional["SafetyGate"], robot: Any,
+                    num_dofs: Optional[int], joints: Optional[Sequence[int]],
+                    looser: list) -> Optional[np.ndarray]:
+    """The part of an envelope's ``joint_limit`` stricter than ``base``, as ``(num_dofs, 2)``.
+
+    Compared bound by bound, so an envelope may tighten one side of an
+    asymmetric range and leave the other. ``None`` when nothing is stricter.
+    """
+    embodiment = getattr(robot, "embodiment", None)
+    wanted = _as_bounds(_range_value("envelope.joint_limit", value, num_dofs, embodiment), num_dofs)
+    if wanted is None:
+        return None
+    current = _as_bounds(getattr(base, "joint_limit", None), num_dofs)
+    if current is None:
+        current = np.column_stack((np.full(num_dofs, -np.inf), np.full(num_dofs, np.inf)))
+    idx = np.arange(num_dofs) if joints is None else np.asarray(joints, dtype=int)
+    out = current.copy()
+    # Strictest of the two per bound; joints outside a part lease keep ``base``.
+    out[idx, 0] = np.maximum(wanted[idx, 0], current[idx, 0])
+    out[idx, 1] = np.minimum(wanted[idx, 1], current[idx, 1])
+    if np.array_equal(out, current):
+        where = " on the lease's joints" if joints is not None else ""
+        looser.append(f"joint_limit {_fmt_bounds(wanted[idx])}{where} "
+                      f"(robot: {_fmt_bounds(current[idx])})")
+        return None
+    return _collapse_bounds(out)
+
+
+def _collapse_bounds(bounds: np.ndarray) -> Range:
+    """``(n, 2)`` bounds in the simplest form that holds them.
+
+    A symmetric range keeps the form it was written in: one number when every
+    joint shares it, else one number per joint. Only a genuinely asymmetric
+    range stays a pair per joint, so a symmetric config reads back as it was
+    written (in a lease's envelope, an audit entry, or a refusal message).
+    """
+    if not np.allclose(bounds[:, 0], -bounds[:, 1]):
+        return bounds
+    upper = bounds[:, 1]
+    return float(upper[0]) if np.all(upper == upper[0]) else upper
+
+
+def _as_bounds(limit: Any, num_dofs: Optional[int]) -> Optional[np.ndarray]:
+    """A joint range in any accepted form as ``(num_dofs, 2)`` ``[lower, upper]``."""
+    if limit is None:
+        return None
+    if not isinstance(limit, np.ndarray):
+        return np.column_stack((np.full(num_dofs, -float(limit)), np.full(num_dofs, float(limit))))
+    if limit.ndim == 1:
+        return np.column_stack((-limit, limit))
+    return limit
+
+
+def _fmt_bounds(bounds: np.ndarray) -> str:
+    """Joint bounds for a message, in the simplest form that holds them.
+
+    A symmetric range reads as the number it was written as, so only a
+    genuinely asymmetric one spells out pairs.
+    """
+    collapsed = _collapse_bounds(bounds)
+    if not isinstance(collapsed, np.ndarray) or collapsed.ndim == 1:
+        return _fmt(collapsed)
+    if len(bounds) and np.all(bounds == bounds[0]):
+        return f"[{bounds[0, 0]:g}, {bounds[0, 1]:g}]"
+    return "[" + ", ".join(f"[{lo:g}, {hi:g}]" for lo, hi in bounds) + "]"
+
+
 def _report(key: str, value: Any) -> Any:
     """An envelope item as plain Python (lists, floats) for the lease and the audit."""
     if key == "allowed_modes":
@@ -517,6 +705,8 @@ def _report(key: str, value: Any) -> Any:
             return list(value)
         return {name: list(bounds) for name, bounds in value.items()}
     if isinstance(value, np.ndarray):
+        if value.ndim == 2:
+            return [[float(lo), float(hi)] for lo, hi in value]
         return [float(v) for v in value]
     return value
 
@@ -578,6 +768,62 @@ def _part_limit(key: str, value: Any, joints: Sequence[int], num_dofs: int) -> n
     return out
 
 
+def _range_value(key: str, value: Any, num_dofs: Optional[int],
+                 embodiment: Any = None) -> Optional[Range]:
+    """A joint range from config, as a number (symmetric) or ``(num_dofs, 2)`` bounds.
+
+    Four forms:
+
+    * ``3.0`` -> symmetric ``±3.0`` for every joint (stays a number).
+    * ``[a, b, ...]`` (``num_dofs`` long) -> symmetric ``±a``, ``±b``, ... per joint.
+    * ``[[lo, hi], ...]`` (``num_dofs`` pairs) -> the real range of each joint.
+    * ``"embodiment"`` -> each joint's ``Joint.position_limit``; a joint without
+      one gets no limit. Needs an embodiment that has the limits.
+    """
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if value != FROM_EMBODIMENT:
+            raise ValueError(f"{key}: the only name it takes is {FROM_EMBODIMENT!r}, got {value!r}")
+        return _embodiment_ranges(key, embodiment)
+    arr = np.asarray(value, dtype=float) if np.ndim(value) else None
+    if arr is not None and arr.ndim == 2:
+        if num_dofs is None:
+            raise ValueError(f"{key} as a list needs the joint count (num_dofs)")
+        if arr.shape != (num_dofs, 2):
+            raise ValueError(f"{key} has {arr.shape[0]} [lower, upper] pairs for "
+                             f"{num_dofs} joints")
+        if not np.all(np.isfinite(arr) | np.isinf(arr)):
+            raise ValueError(f"{key} has a non-numeric bound: {value!r}")
+        bad = [i for i in range(num_dofs) if arr[i, 0] > arr[i, 1]]
+        if bad:
+            raise ValueError(f"{key}: joint(s) {bad} have lower > upper")
+        return arr
+    return _limit_value(key, value, num_dofs)
+
+
+def _embodiment_ranges(key: str, embodiment: Any) -> np.ndarray:
+    """Each joint's ``position_limit`` as ``(num_dofs, 2)``; no limit where unknown."""
+    joints = list(getattr(embodiment, "joints", None) or [])
+    if not joints:
+        raise ValueError(f"{key}: {FROM_EMBODIMENT!r} needs an embodiment with joints")
+    out = np.empty((len(joints), 2))
+    missing = []
+    for i, joint in enumerate(joints):
+        limit = getattr(joint, "position_limit", None)
+        if limit is None:
+            out[i] = (-np.inf, np.inf)
+            missing.append(getattr(joint, "name", i))
+        else:
+            out[i] = limit
+    if missing:
+        logging.getLogger(__name__).warning(
+            "safety %s: %s has no position_limit for %d joint(s), they are not range-checked: %s",
+            key.rpartition(".")[2], FROM_EMBODIMENT, len(missing),
+            ", ".join(map(str, missing[:6])) + (" ..." if len(missing) > 6 else ""))
+    return out
+
+
 def _limit_value(key: str, value: Any, num_dofs: Optional[int]) -> Optional[Limit]:
     """A joint limit from config: a positive number, or one positive number per joint."""
     if value is None:
@@ -619,6 +865,11 @@ def _bounds(key: str, value: Any) -> Tuple[float, float]:
 STATUS_PERIOD_S = 1.0
 
 _POSITION_MODES = ("position", "pd")
+
+#: ``ControlMode.PD``. Its ``joint_target`` is a pull, not a pose to reach, so
+#: the fixed-range ``joint_limit`` check does not apply to it
+#: (:meth:`SafetyGate._range_checked`); the state-relative checks still do.
+_PD_MODE = "pd"
 
 #: Slack (rad) on the step and error limits: a step of exactly the limit,
 #: computed in floating point, passes.

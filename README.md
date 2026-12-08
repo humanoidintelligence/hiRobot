@@ -6,7 +6,9 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Supported robots](docs/supported_robots.md) · [Setup guides](docs/setup/README.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Web interface (hiApp)](https://github.com/humanoidintelligence/hiApp) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Supported robots](docs/supported_robots.md) · [Setup guides](docs/setup/README.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
+**Companions:** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiApp](https://github.com/humanoidintelligence/hiApp)
 
 <!-- hardware-gallery:start -->
 
@@ -23,7 +25,7 @@
 
 <!-- toc -->
 
-<details>
+<details open>
 <summary><b>Contents</b></summary>
 
 - [Introduction](#introduction)
@@ -31,10 +33,10 @@
 - [Robot at a glance](#robot-at-a-glance)
 - [Quick start](#quick-start)
   - [Simulation](#simulation)
-  - [Web interface (hiApp)](#web-interface-hiapp)
   - [Real robot: Unitree G1](#real-robot-unitree-g1)
   - [Several robots as one](#several-robots-as-one)
-  - [Control a robot from an AI agent (MCP)](#control-a-robot-from-an-ai-agent-mcp)
+  - [Web interface (hiApp)](#web-interface-hiapp)
+  - [AI agents (MCP)](#ai-agents-mcp)
 - [Architecture](#architecture)
 - [Repository structure](#repository-structure)
 - [Add a new robot](#add-a-new-robot)
@@ -73,19 +75,33 @@ SDK. hiRobot standardizes that glue:
   robot runs on its own for debugging without hardware, or starts from a real
   robot's measured pose to rehearse a motion before it is sent. Simulated
   benchmark environments plug in as drivers behind the same contract, so code
-  evaluated in simulation runs unchanged on the robot.
+  evaluated in simulation runs unchanged on the robot. The simulation models
+  (Unitree, Fourier, Franka, UR, ALOHA and more, with their licenses) are on
+  Hugging Face ([hirobot-assets](https://huggingface.co/datasets/humanoidintelligence/hirobot-assets)): `hirobot assets fetch unitree_g1`
+  downloads one in a single command, and the built-in `*_mujoco` configs load it
+  from the cache with no path to set
+  ([list](docs/supported_robots.md#sim-robots)).
+- **Agent friendly, with a built-in MCP server** — `hirobot mcp <config>`
+  serves any robot to an LLM agent (Claude Code, Claude Desktop, any MCP
+  client) with no glue code: the agent reads joints, end-effector poses, camera
+  images, depth and each camera's pose, and, once you allow it, sends short
+  chunks of actions or runs skills. It starts observe-only, and every command
+  takes the lowest-priority lease and crosses the same `SafetyGate`, so a
+  teleop takeover or the gate always wins ([docs/mcp.md](docs/mcp.md)).
+  The Python API is just as easy to call as tools: `Robot.action_modes` lists
+  the control modes a driver accepts, `get_status` reports battery,
+  temperatures and joint faults, `list_robot_skills()` lists what the robot
+  does by name (walk, gestures) with a JSON Schema for each skill's arguments,
+  and a refused action raises `SafetyError` instead of reaching the motors.
+  [docs/api.md](docs/api.md) documents every call with its arguments and
+  failure modes.
 - **VLA agnostic** — hiRobot's `Observation` / `ActionChunk` types are what a
-  VLA reads and produces, whichever model it is. Swapping one VLA for another
-  (GR00T, π0.5, StarVLA) changes the hiVLA server hiAgent points at, not the
-  robot code.
-- **Agent friendly** — the interface is easy for an agent to call as tools:
-  `Robot.action_modes` lists the control modes a driver accepts, `get_status`
-  reports battery, temperatures and joint faults, `list_robot_skills()` lists what
-  the robot does by name (walk, gestures), each with a description and a JSON
-  Schema for its arguments, and
-  `SafetyGate` checks every command, so a refused action raises `SafetyError`
-  instead of reaching the motors. [docs/api.md](docs/api.md) documents every
-  call with its arguments and failure modes.
+  VLA reads and produces, whichever model it is. A VLA can drive the robot on
+  its own, with a loop that sends each chunk to `send_action` (hiVLA's
+  `run_episode`), or an agent such as [hiAgent](https://github.com/humanoidintelligence/hiAgent) can call it as one
+  step of its own loop. Either way, swapping one model for another (GR00T,
+  π0.5, StarVLA) changes only the [hiVLA](https://github.com/humanoidintelligence/hiVLA) server that serves it,
+  not the robot code.
 - **Step-by-step deployment docs** — real-robot deployment involves many
   details a newcomer can't guess, so each supported robot gets a setup guide
   covering SDK install, network setup, power-on and safety, connection
@@ -98,17 +114,6 @@ SDK. hiRobot standardizes that glue:
   whole-body control plug in as `layers:` from their own packages. A new model
   on a supported SDK is configs only; a new SDK is one driver directory and its
   tests, with no change to the core.
-
-> [!NOTE]
-> **Companion projects.** [hiWBC](https://github.com/humanoidintelligence/hiWBC)
-> handles whole-body balance and locomotion beneath the robot interface,
-> [hiVLA](https://github.com/humanoidintelligence/hiVLA) (the motor cortex) serves
-> VLA models over the network,
-> [hiAgent](https://github.com/humanoidintelligence/hiAgent), the agentic operating
-> layer, drives the robot from above, and
-> [hiApp](https://github.com/humanoidintelligence/hiApp) is the web interface for
-> end users. The text below uses them as examples;
-> hiRobot works on its own and imports none of them.
 
 > [!WARNING]
 > **Status — early development.** APIs are unstable and subject to change.
@@ -131,7 +136,7 @@ Every one of them can also be driven from a browser with
 3D model, cameras, joint charts and sliders, skills, health and an e-stop, in simulation
 or on the real robot ([Web interface](#web-interface-hiapp)).
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-en-dark.png"><img src="assets/hiapp/overview-en-light.png" alt="hiApp Overview page on a simulated Unitree G1"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-en-dark.png"><img src="assets/hiapp/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
 
 ## Robot at a glance
 
@@ -212,21 +217,6 @@ G1 once the config changes.
 The UR5e, AgileX PiPER and WidowX 250 S arms have MuJoCo configs too
 (`ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco`); see
 [Sim robots](docs/supported_robots.md#sim-robots) for which models each robot has.
-
-### Web interface (hiApp)
-
-[hiApp](https://github.com/humanoidintelligence/hiApp) drives any hiRobot config from a
-browser, with no code: pick a robot, watch its 3D model, cameras and joint charts, move
-joints with sliders, run its skills, and stop it. Every command goes through the same
-lease and safety gate as your own code.
-
-```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
-pip install -e '.[camera]'
-hiapp --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
-```
-
-Its README covers the interface and access from the local network or the internet.
 
 ### Real robot: Unitree G1
 
@@ -311,34 +301,45 @@ Every piece of an action is checked before anything is sent, and a part that
 fails puts the whole robot on hold. Flat actions, placement, world frames and
 naming rules are in [docs/api.md](docs/api.md#robotassembly).
 
-### Control a robot from an AI agent (MCP)
+### Web interface (hiApp)
 
-`hirobot mcp` serves a robot as an [MCP](https://modelcontextprotocol.io) server,
-so an LLM agent such as Claude Code can read it and move it; every command
-still goes through `send_action`, the `SafetyGate` and a command lease. It
-needs Python 3.10+ and the `mcp` extra:
+[hiApp](https://github.com/humanoidintelligence/hiApp) drives any hiRobot config from a
+browser, with no code: pick a robot, watch its 3D model, cameras and joint charts, move
+joints with sliders, run its skills, and stop it. Every command goes through the same
+lease and safety gate as your own code.
+
+```bash
+git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+pip install -e '.[camera]'
+hiapp --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
+```
+
+Its README covers the interface and access from the local network or the internet.
+
+### AI agents (MCP)
+
+`hirobot mcp` serves a robot over [MCP](https://modelcontextprotocol.io) to an LLM agent
+such as Claude Code; its commands still pass the `SafetyGate` and a command lease.
+It needs Python 3.10+:
 
 ```bash
 pip install -e '.[mcp]'
-hirobot mcp ur_ur5e        # observe only; the client normally starts this
 claude mcp add hirobot -- hirobot mcp ur_ur5e --tools observe act
 ```
 
-Only the observe tools are on by default; motion needs `--tools observe act`.
-`python examples/mcp/client.py` tries the tools without an LLM. Other clients,
-HTTP, a walkthrough in simulation and safety on a real robot are in
-[docs/mcp.md](docs/mcp.md); the example files are in [`examples/mcp/`](examples/mcp/).
+Without `--tools observe act` the agent can only observe. Other clients, HTTP and use on
+a real robot are in [docs/mcp.md](docs/mcp.md).
 
 ## Architecture
 
-![hiRobot architecture. Inside hiRobot: make_robot reads a config into an Embodiment and builds a stack, outermost first: the Robot contract (Observation / Action), the command arbiter (leases, priorities, envelopes, audit), optional layers, the SafetyGate under the layers (limits, step, battery, temperature, simulation check), and the RobotAssembly tree (one node per robot, each joining a body, hands, cameras and audio; a node with child parts drives several robots as one, checks every part before sending, runs an optional collision check, holds all on error) down to the drivers; estop() goes to the driver first, then each layer (real robots, simulators, hands, cameras, audio) that talk to vendor SDKs and simulators. Utilities beside it: DofMap, Kinematics, transforms. Around it: hiAgent and hiVLA above, exchanging observations and action chunks over the network, with actions going down to the Robot and observations coming back up; hiWBC plugs in as a layer. All companions are optional.](assets/architecture.png)
+![hiRobot architecture. Top, outside hiRobot: MCP clients (hiAgent, Claude Code, Claude Desktop, any MCP client) in the middle call hiTool (perception and planning tools, read-only, never moves the robot) and hiVLA (VLA model serving) over MCP. The MCP clients reach the robot over stdio or HTTP through hirobot.mcp, hiRobot's own optional MCP server, which serves one robot's tools (observe by default; act, skill and episode are opt-in) and commands it through a lowest-priority "mcp" lease, so a takeover preempts it. hiVLA can also drive the robot itself: its run_episode makes in-process Robot calls, Observation in, ActionChunk out to send_action. Inside hiRobot: make_robot reads a config into an Embodiment and builds a stack, outermost first: the Robot contract (connect, reset, get_observation, send_action, hold, part(path), skills), the command arbiter (claim to lease, TAKEOVER > LAYER_SKILL > CALLER, part leases, envelopes, audit), optional layers (hiWBC or your own, registered with register_layer, over the whole tree or one part), the SafetyGate under the layers (one gate, per-joint limits merged down the tree, simulation check), and the RobotAssembly root node (splits actions, merges observations, frames) down to the drivers (body, sim, end_effector, camera, audio; one folder per device kind). On the left, the RobotAssembly tree panel shows an example: my_lab holding a g1 robot with its body, two hands and a head camera, an arms node holding two UR5e arms, a scene camera and a microphone, each entry with its device file and placement. Right: configs to Embodiment to make_robot, which builds the stack, and utilities beside it (DofMap, Kinematics, collision). Below the drivers: real robots over vendor SDKs, and simulators under the same Robot contract. All companions are optional.](assets/architecture.png)
 
 hiRobot owns the robot I/O. `make_robot` reads a config (a tree of device files
 turned into an `Embodiment`) and builds a stack of `Robot`s. From the bottom
 up: a driver talks to the vendor SDK or simulator; one `RobotAssembly` joins
 the body with its hands, cameras and audio; the hardware `SafetyGate` sits on
 that assembly; optional layers (plugins registered with `register_layer`, such
-as hiWBC) wrap it; and a command arbiter on the outermost robot decides who may
+as [hiWBC](https://github.com/humanoidintelligence/hiWBC) for whole-body balance and walking) wrap it; and a command arbiter on the outermost robot decides who may
 command the stack. A `RobotAssembly` can also have child parts, so several such
 robots are driven as one: the whole tree is a single `Robot` under one gate and
 arbiter, and each part keeps its own gate, layers and lease. Every command
@@ -358,13 +359,30 @@ velocity command that is not refreshed within `command_timeout_s` stops.
 `hirobot view` shows a real robot's pose in MuJoCo from outside the stack,
 opened read-only.
 
-The companions use the same `Robot` from outside. hiWBC registers a layer
+An LLM agent reaches a robot through `hirobot.mcp`, which is part of hiRobot
+rather than a companion: `hirobot mcp <config>` serves one robot over MCP, and
+the agent's tool calls become ordinary calls on the `Robot`. Only the `observe`
+tools are on by default; `act`, `skill` and `episode` are opt-in, one
+`send_actions` call carries at most `max_steps` actions (5 by default, 50 at
+most) and is followed by a hold. Commands take a lease named `mcp` at the
+lowest priority, so a teleop takeover preempts the agent, and they cross the
+lease's envelope and the `SafetyGate` like any other caller's. See
+[docs/mcp.md](docs/mcp.md).
+
+The companion projects use the same `Robot` from outside; hiRobot works on its
+own and imports none of them. [hiWBC](https://github.com/humanoidintelligence/hiWBC) (whole-body control) registers a layer
 (`layers: [{type: wbc, ...}]` in a config) that sits on the humanoid's body and
 turns base velocity, motion clips and motion latents into balanced joint
 targets every tick; the layer is itself a `Robot`, so callers above it do not
-change. hiAgent runs the control loop and calls the `Robot` in-process: it reads
-an `Observation`, sends it to a model served by hiVLA, and sends the returned
-action chunk to the robot one `Action` at a time.
+change. [hiVLA](https://github.com/humanoidintelligence/hiVLA) serves VLA models and can drive a robot itself: its
+`run_episode` reads an `Observation`, asks the model for an action chunk and
+sends it to the robot one `Action` at a time, in-process. [hiAgent](https://github.com/humanoidintelligence/hiAgent)
+reaches robots only as an MCP client of `hirobot.mcp`; it can also hand the robot
+to a VLA through hiVLA's MCP tools, whose chunks still go through hiRobot.
+[hiTool](https://github.com/humanoidintelligence/hiTool) serves perception and planning models (segmentation,
+detection, depth, grasp candidates) as MCP tools next to `hirobot.mcp`: an agent
+passes it the images, depth and `camera_poses` it got from the robot, and gets back
+3D targets to command. hiTool never moves the robot.
 
 Core concepts:
 
@@ -495,6 +513,7 @@ user configs stay the same.
 ## Contact
 
 - [Peng Li](https://artpli.github.io): pengli.ds [at] gmail.com
+- [Xipeng Qiu](https://xpqiu.github.io): xpqiu [at] fudan.edu.cn
 
 ## Citation
 

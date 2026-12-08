@@ -31,7 +31,8 @@ scale, 0 closed and 1 open; the driver converts both ways.
 
 The chassis has its own controller box (see :mod:`.chassis`). With
 ``chassis_host`` set, a thread polls its state at 10 Hz (``base_position`` /
-``base_orientation`` from the odometer, battery in :meth:`get_status`) and
+``base_orientation`` from the odometer in ``base_frame="odom"``, stamped
+``stamps["odom"]`` by the poll; battery in :meth:`get_status`) and
 resends the latest ``BASE_VELOCITY`` at 10 Hz, switching to zero speed when no
 new command came for ``command_timeout`` seconds.
 """
@@ -177,7 +178,9 @@ class AgibotG1Robot(Robot):
         self._chassis_thread: Optional[threading.Thread] = None
         self._chassis_stop = threading.Event()
         self._chassis_lock = threading.Lock()
-        self._chassis_state: Optional[Tuple[Dict[str, Any], float]] = None
+        #: Latest chassis state and the stamp of the poll that read it.
+        self._chassis_state: Optional[Tuple[Dict[str, Any], Stamp]] = None
+        self._chassis_stamps = StampCounter()
         self._base_cmd: Optional[Tuple[float, float, float]] = None  # (vx, wz, time)
         #: Last chassis error (state poll or velocity send), for diagnosis.
         self.chassis_error: Optional[BaseException] = None
@@ -346,6 +349,8 @@ class AgibotG1Robot(Robot):
                 obs.base_position = np.array([x, y, 0.0])
                 obs.base_orientation = np.array([0.0, 0.0, math.sin(theta / 2),
                                                  math.cos(theta / 2)])
+                obs.base_frame = "odom"
+                obs.stamps["odom"] = chassis[1]
         return obs
 
     def _gripper_open(self, side: str) -> Optional[float]:
@@ -503,7 +508,7 @@ class AgibotG1Robot(Robot):
 
     def _start_chassis(self) -> None:
         self._chassis = ChassisClient(self._chassis_host, self._chassis_id)
-        self._chassis_state = (self._chassis.get_state(), time.monotonic())
+        self._chassis_state = (self._chassis.get_state(), self._chassis_stamps.tick())
         self._chassis_stop.clear()
         self._chassis_thread = threading.Thread(target=self._chassis_loop,
                                                 name="agibot-chassis", daemon=True)
@@ -513,7 +518,7 @@ class AgibotG1Robot(Robot):
         moving = False
         while not self._chassis_stop.wait(0.1):
             try:
-                self._chassis_state = (self._chassis.get_state(), time.monotonic())
+                self._chassis_state = (self._chassis.get_state(), self._chassis_stamps.tick())
             except Exception as exc:  # noqa: BLE001 - keep polling; the error is reported
                 self.chassis_error = exc
             if self._read_only:

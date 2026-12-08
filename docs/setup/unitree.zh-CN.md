@@ -113,6 +113,11 @@ body:
 关节顺序遵循各型号底层 SDK 示例中的 `JointIndex` 枚举（见每个配置文件
 顶部的注释）。policy 的 `joint_target` 必须使用同样的顺序。
 
+如果机器人发布 `rt/odommodestate`（Unitree 的里程计服务），驱动也订阅它并原样转发，自己不做状态估计：最新读数不超过
+`odometry_max_age_s`（0.2 s）时，`get_observation` 填 `base_position`、`base_linear_velocity`、
+`base_frame: "odom"` 和 `stamps["odom"]`。读数过时，或机器人没有这个话题时，这些都不填。里程计会漂，`reset()` 不把它
+清零；`base_orientation` 仍来自 `LowState` 的 IMU。在 body 上设 `odometry: false` 关掉这个订阅。
+
 ### 头部相机（G1）
 
 G1 配置声明了一个 `head` 相机，`driver: {type: unitree_videohub}`。

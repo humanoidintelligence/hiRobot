@@ -155,7 +155,8 @@ def _parity(path, n_samples=50, seed=0):
     a = Kinematics.from_mjcf(path)
     b = Kinematics.from_mjcf(path, backend="mujoco")
     assert b.backend == "mujoco"
-    assert (a.body_names, a.parents, a.joint_names) == (b.body_names, b.parents, b.joint_names)
+    assert (a.body_names, a.parents, a.joint_names, a.joint_bodies) == \
+        (b.body_names, b.parents, b.joint_names, b.joint_bodies)
     rng = np.random.default_rng(seed)
     q = rng.uniform(-1.5, 1.5, (n_samples, len(a.joint_names)))
     bp = rng.normal(size=(n_samples, 3)) if a.floating_base else None

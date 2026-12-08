@@ -443,3 +443,42 @@ def test_shared_world_g1_reads_imu_acceleration(fixed_base):
     if fixed_base:
         np.testing.assert_allclose(acc, [0, 0, 9.81])
     robot.disconnect()
+
+
+@needs_model
+def test_shared_world_g1_head_camera_renders_depth_on_the_floor():
+    # unitree_g1_mujoco turns depth on for the head camera; the real unitree_g1 does not.
+    from hirobot import camera_pose_in_base
+    from hirobot.geometry.transforms import pose_compose, quat_to_matrix
+    from hirobot.loading.config import load_config
+
+    assert load_embodiment("unitree_g1").cameras[0].depth is False
+    assert all(load_embodiment(n).cameras[0].depth for n in
+               ("unitree_g1_mujoco", "unitree_g1_mujoco_standing", "unitree_g1_dex3_mujoco"))
+    cfg = load_config(CFG)
+    cfg["sim"] = {**cfg["sim"], "realtime": False, "viewer": False}
+    robot = make_robot(cfg)
+    robot.connect()
+    try:
+        obs = robot.get_observation()
+        if "head" not in obs.images:
+            pytest.skip("no OpenGL context for MuJoCo rendering on this machine")
+        info = robot.camera_info("head")
+        assert info.depth and info.intrinsics_source == "fovy"
+        depth, k = obs.depth["head"], info.intrinsics
+        assert depth.shape == (1080, 1920) == obs.images["head"].shape[:2]
+        assert depth.dtype == np.float32 and obs.stamps["head"] == obs.stamps["body"]
+        # Back-project the bottom rows (the floor in front of the feet, z = 0) with the
+        # fovy intrinsics and the camera pose from kinematics: they land on the floor.
+        # The pelvis is welded upright at sim.base_height (fixed base: no base_position).
+        pos, quat = camera_pose_in_base(robot, "head", obs)
+        pelvis = [0, 0, cfg["sim"]["base_height"]["body"], 0, 0, 0, 1]
+        cam = pose_compose(pelvis, np.concatenate([pos, quat]))
+        z = depth[1000:].astype(float)
+        v, u = np.mgrid[1000:1080, 0:1920]
+        pts = np.stack([(u - k.cx) / k.fx * z, (v - k.cy) / k.fy * z, z], -1)
+        height = (pts @ quat_to_matrix(cam[3:]).T + cam[:3])[..., 2][z > 0]
+        assert height.size > 0.5 * z.size
+        assert np.abs(np.percentile(height, [10, 50, 75])).max() < 0.01
+    finally:
+        robot.disconnect()

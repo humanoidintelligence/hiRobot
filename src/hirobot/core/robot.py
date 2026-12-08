@@ -679,8 +679,8 @@ class Robot(Stoppable, ABC):
         Each is rescaled to the image size the embodiment declares when it was
         given for another size. ``mount`` is the pose of the camera's optical
         frame (OpenCV: z forward, x right, y down) in a robot link; for a head
-        or wrist camera, composing it with that link's current pose is the
-        caller's step.
+        or wrist camera, :func:`hirobot.camera_pose_in_base` composes it with
+        that link's current pose.
 
         Raises:
             KeyError: No camera of that name.

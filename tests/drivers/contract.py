@@ -17,6 +17,8 @@ The checks:
   disconnect against the fake; disconnect twice is safe.
 * **shapes**: readings have one value per joint, the quaternion is
   ``[x, y, z, w]`` and unit length.
+* **base frame**: an observation with ``base_position`` labels its frame
+  (``base_frame`` is ``"world"`` or ``"odom"``) and stamps it (``stamps["odom"]``).
 * **modes**: every mode in ``action_modes`` is accepted; the WBC modes
   (``BASE_VELOCITY``, ``MOTION_LATENT``) are not claimed by joint drivers.
 * **safety**: ``send_action`` runs the gate: a wrong-sized target is refused
@@ -40,6 +42,7 @@ from hirobot.devices.end_effector import EndEffectorDriver, JointsState, Opening
 from hirobot.loading.registry import get_body
 from hirobot.loading.sdk import load_manifest
 from hirobot.core.stamps import Stamp
+from hirobot.core.types import BASE_FRAMES
 
 WBC_MODES = (ControlMode.BASE_VELOCITY, ControlMode.MOTION_LATENT)
 
@@ -136,6 +139,7 @@ def check_robot_behaviour(robot: Robot, sent: Callable[[], int],
             assert pose.shape == (7,), f"{label}: ee_poses[{ee!r}] must be [x, y, z, qx, qy, qz, qw]"
             assert np.isclose(np.linalg.norm(pose[3:]), 1.0, atol=1e-3), f"{label}: ee_poses[{ee!r}]"
         check_stamps(robot, obs, label)
+        check_base_frame(obs, label)
         status = robot.get_status()
         assert status.timestamp is not None
 
@@ -187,6 +191,17 @@ def check_stamps(robot: Robot, obs, label: str = "robot") -> None:
         assert isinstance(stamp, Stamp), f"{label}: stamps[{name!r}] must be a Stamp"
         assert stamp.seq >= 1, f"{label}: stamps[{name!r}].seq starts at 1"
         assert stamp.t <= now + 1e-6, f"{label}: stamps[{name!r}] is after robot.now()"
+
+
+def check_base_frame(obs, label: str = "robot") -> None:
+    """With ``base_position``: ``base_frame`` is ``"world"`` / ``"odom"`` and ``stamps["odom"]`` is set."""
+    if obs.base_position is None:
+        return
+    assert obs.base_frame in BASE_FRAMES, (
+        f"{label}: base_frame must be one of {BASE_FRAMES} when base_position is set, "
+        f"got {obs.base_frame!r}")
+    odom = [k for k in obs.stamps if k == "odom" or k.endswith("/odom")]
+    assert odom, f"{label}: a driver that sets base_position must set stamps['odom']"
 
 
 # ------------------------------------------------------------------ hands

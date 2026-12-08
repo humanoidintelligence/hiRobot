@@ -7,6 +7,12 @@
 
 defaults: [robots/unitree_g1_dex3]
 
+assembly:
+  parts:
+    # The rendered head camera also gives depth (Observation.depth). The real
+    # D435i file leaves depth off: the G1's videohub serves colour only.
+    head: {overrides: {depth: true}}
+
 sim:
   fixed_base: [body]       # pelvis welded in place, like the robot hung on a gantry
   base_height: {body: 1.0}
@@ -14,4 +20,5 @@ sim:
   ramp_seconds: 2.0
   damping_kd: 8.0
 safety:
-  joint_limit: 3.0
+  # Each joint's own range, from its position_limit (see unitree_g1_mujoco.yaml).
+  joint_limit: embodiment

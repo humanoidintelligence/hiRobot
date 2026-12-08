@@ -118,6 +118,8 @@ class FakeWbc(Robot):
         obs = self.inner.get_observation()
         if self.odom_position is not None:
             obs.base_position = np.asarray(self.odom_position, dtype=float)
+            obs.base_frame = "odom"
+            obs.stamps["odom"] = obs.stamps["body"]
         h = self.odom_yaw / 2
         obs.base_orientation = np.array([0.0, 0.0, np.sin(h), np.cos(h)])
         # Left hand 0.3 m in front of the pelvis, in the body frame.
@@ -349,12 +351,27 @@ def test_single_floating_part_keeps_top_level_base_and_takes_base_commands():
     assert robot.embodiment.floating_base and robot.embodiment.kind.value == "humanoid"
     obs = robot.get_observation()
     assert obs.base_position is not None and "g1/base_position" not in obs.extra
+    assert obs.base_frame == "odom" and "g1/base_frame" not in obs.extra
+    assert "g1/odom" in obs.stamps
     robot.send_action(Action(mode=ControlMode.BASE_VELOCITY, base_velocity=np.array([0.2, 0, 0]),
                              joint_names=["g1/finger"], joint_target=np.array([0.3])))
     sent = wbc.received[-1]
     assert np.allclose(sent.base_velocity, [0.2, 0, 0])
     assert sent.joint_names == ["finger"] and np.allclose(sent.joint_target, [0.3])
     assert arm.idle_steps == 1
+
+
+def test_several_floating_parts_put_their_base_frame_in_extra():
+    def base():
+        return ToyRobot(Embodiment(name="base", floating_base=True, control_hz=30, joints=[]),
+                        mobile_base=True)
+
+    robot = RobotAssembly(None, parts={"a": base(), "b": base()})
+    robot.connect()
+    obs = robot.get_observation()
+    assert obs.base_frame is None and obs.base_position is None
+    assert obs.extra["a/base_frame"] == "odom" and obs.extra["b/base_frame"] == "odom"
+    assert set(obs.stamps) >= {"a/odom", "b/odom"}
 
 
 def test_status_is_merged():

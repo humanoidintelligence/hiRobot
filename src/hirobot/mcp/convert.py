@@ -56,7 +56,7 @@ def observation_dict(obs: Any, joint_names: Sequence[str]) -> Dict[str, Any]:
             out[key] = ({n: v for n, v in zip(joint_names, vals)} if len(vals) == len(joint_names)
                         else vals)
     for key in ("base_orientation", "base_angular_velocity", "base_linear_acceleration",
-                "base_position", "base_linear_velocity", "instruction"):
+                "base_position", "base_linear_velocity", "base_frame", "instruction"):
         val = getattr(obs, key)
         if val is not None:
             out[key] = val

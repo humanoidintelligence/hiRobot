@@ -44,6 +44,21 @@ def test_time_going_back_renders():
 
 def test_no_renderer_gives_none():
     assert FrameClock(30.0).frame(0.0, lambda: None) is None
+    assert FrameClock(30.0).rgbd(0.0, lambda: None) is None
+
+
+def test_rgbd_keeps_depth_with_its_frame():
+    clock = FrameClock(10.0)
+
+    def render():
+        return np.zeros((2, 2, 3), np.uint8), np.ones((2, 2), np.float32)
+
+    a, b, c = (clock.rgbd(t, render) for t in (0.0, 0.05, 0.1))
+    assert a[1] is b[1] and a[2] == b[2] == (0.0, 1)
+    assert c[1] is not a[1] and c[2] == (0.1, 2)
+    assert clock.frame(0.12, render)[0] is c[0]     # colour alone: the same frame
+    plain = FrameClock(None)
+    assert plain.rgbd(0.0, lambda: np.zeros((2, 2, 3), np.uint8))[1] is None
 
 
 def test_camera_fps_option_and_sim_section():

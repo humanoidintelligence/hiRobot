@@ -63,7 +63,9 @@ Core pieces:
   `ControlMode` selects joint vs Cartesian, or (for a robot that moves itself
   under a whole-body controller) `BASE_VELOCITY` / `BASE_POSE` / `MOTION_LATENT` /
   `MOTION_CLIP` (a `MotionClip`). Non-joint modes may carry targets for the joints
-  the controller leaves free via `Action.joint_names`.
+  the controller leaves free via `Action.joint_names`. `Observation.base_frame`
+  (`"world"` sim truth / `"odom"` drifting odometry, `None` without a position) labels
+  `base_position` / `base_orientation`, with `stamps["odom"]`; `base_target` uses it too.
 - **`Robot` (`robot.py`)** — driver contract: `connect` / `reset` / `get_observation` /
   `send_action` / `set_gains` / `disconnect`. The end-effector (hand / gripper),
   camera and audio contracts and registries are in `end_effector.py`, `camera.py`,
@@ -188,6 +190,8 @@ Core pieces:
   (`sim_world.py`).
 - **`Kinematics` (`kinematics.py`)** — forward kinematics of an MJCF: numpy by default,
   `backend="mujoco"` (`mj_kinematics`) only when asked; the tests check the two agree.
+  `camera_pose_in_base(robot, camera, obs)` uses it to give a mounted camera's pose in
+  the base frame at an observation.
 - **What a control loop needs from a driver** (the loop itself is in hiAgent):
   `reset(seed=None)` (ramps gains / homes / reseeds the scene), `get_observation`,
   `send_action`, `hold()` (keep still after a stop; a driver with its own balance loop

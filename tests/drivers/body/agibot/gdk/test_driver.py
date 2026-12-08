@@ -33,6 +33,7 @@ def test_observation_maps_every_joint_and_gripper(monkeypatch):
     assert obs.gripper == {"left_gripper": 0.0, "right_gripper": 1.0}
     assert set(obs.ee_poses) == {"left_gripper", "right_gripper"}
     assert obs.base_position is None  # no chassis_host
+    assert obs.base_frame is None and "odom" not in obs.stamps
     robot.disconnect()
 
 
@@ -177,6 +178,9 @@ def test_chassis_pose_and_battery(monkeypatch):
     obs = robot.get_observation()
     assert obs.base_position == pytest.approx([1.0, -0.5, 0.0])
     assert obs.base_orientation == pytest.approx([0, 0, np.sin(np.pi / 4), np.cos(np.pi / 4)])
+    # The chassis odometer is its own source, stamped by the 10 Hz poll.
+    assert obs.base_frame == "odom"
+    assert obs.stamps["odom"].seq >= 1 and obs.stamps["odom"].t <= robot.now()
     assert robot.get_status().battery.soc == 100
     robot.disconnect()
     assert chassis.closed and chassis.moves == []  # never told to move, never sent anything

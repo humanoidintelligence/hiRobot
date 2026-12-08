@@ -27,9 +27,9 @@ if TYPE_CHECKING:
 
 SEP = "/"
 
-#: Observation fields of a floating base.
+#: Observation fields of a floating base (``base_frame`` labels the pose's frame).
 BASE_FIELDS = ("base_orientation", "base_angular_velocity", "base_linear_acceleration",
-               "base_position", "base_linear_velocity")
+               "base_position", "base_linear_velocity", "base_frame")
 #: Action fields that only a part with a floating base can take.
 BASE_COMMANDS = ("base_velocity", "base_target", "latent", "motion")
 
@@ -350,15 +350,15 @@ def check_parts(gate: Any, action: "Action", embodiment: Embodiment) -> Any:
             jt = np.asarray(sub.joint_target, dtype=float)
             if jt.ndim != 1:
                 return SafetyVerdict(False, reason=f"parts[{path!r}].joint_target must be 1-D")
-            if gate.joint_limit is not None:
-                limit = gate._joint_limit_for(names, embodiment, len(names))
-                over = np.abs(jt) > limit
+            if gate.joint_limit is not None and gate._range_checked(sub):
+                lower, upper = gate._joint_limit_for(names, embodiment, len(names))
+                tol_lo, tol_hi = gate._range_tolerance(lower, upper, names, embodiment)
+                over = (jt < lower - tol_lo) | (jt > upper + tol_hi)
                 if np.any(over):
                     if not gate.clamp:
                         return SafetyVerdict(False, reason=gate._exceed_reason(
-                            jt, limit, over, names, embodiment,
-                            isinstance(gate.joint_limit, np.ndarray)))
-                    sub.joint_target = np.clip(jt, -limit, limit)
+                            jt, lower, upper, over, names, embodiment))
+                sub.joint_target = np.clip(jt, lower, upper)
         pre = leaf_prefix(embodiment, path)
         for name, cmd in dict(sub.gripper).items():
             bounds = gate.gripper_bounds(pre + name)

@@ -23,6 +23,9 @@ Example::
     poses = kin.forward(q, base_pos=[0, 0, 0.8], base_quat=[0, 0, 0, 1],
                         joint_names=embodiment.joint_names)
     hand_pos, hand_quat = poses["left_wrist_yaw_link"]
+
+:func:`camera_pose_in_base` uses it to place a camera on a moving link (a head, a
+wrist) in the robot's base frame at the instant of an ``Observation``.
 """
 
 from __future__ import annotations
@@ -31,8 +34,13 @@ import os
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from hirobot.core.embodiment import CameraMount
+    from hirobot.core.types import Observation
 
 _ORIENTATION_ATTRS = ("euler", "axisangle", "xyaxes", "zaxis")
 
@@ -131,6 +139,7 @@ class Kinematics:
         body_names: Bodies in the model's order (the world body excluded).
         parents: Parent index per body (-1 for top-level bodies).
         joint_names: Hinge joints in the model's order, as named in the MJCF.
+        joint_bodies: Per joint, the index of the body it moves.
         floating_base: True when a top-level body has a free joint; ``forward``
             then places it at ``base_pos`` / ``base_quat``.
     """
@@ -144,6 +153,8 @@ class Kinematics:
         self.body_names: tuple[str, ...] = tuple(b.name for b in bodies)
         self.parents: tuple[int, ...] = tuple(b.parent for b in bodies)
         self.joint_names: tuple[str, ...] = tuple(j.name for b in bodies for j in b.joints)
+        self.joint_bodies: tuple[int, ...] = tuple(i for i, b in enumerate(bodies)
+                                                   for _ in b.joints)
         self.floating_base = free_body is not None
 
     @classmethod
@@ -325,6 +336,7 @@ class _MujocoKinematics(Kinematics):
         joints = [i for i in range(m.njnt) if int(m.jnt_type[i]) in one_dof]
         self.joint_names = tuple(mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_JOINT, i)
                                  for i in joints)
+        self.joint_bodies = tuple(int(m.jnt_bodyid[i]) - 1 for i in joints)
         self._qadr = [int(m.jnt_qposadr[i]) for i in joints]
 
     def forward(self, joint_pos, base_pos=None, base_quat=None,
@@ -365,3 +377,132 @@ class _MujocoKinematics(Kinematics):
         nb = m.nbody - 1
         return BodyPoses(self.body_names, pos.reshape(batch + (nb, 3)),
                          quat.reshape(batch + (nb, 4)))
+
+
+# ----- camera pose at an observation ---------------------------------------------------
+_CACHE: dict[tuple[str, str], Kinematics] = {}
+
+
+def _cached(path: str, backend: str) -> Kinematics:
+    """``Kinematics.from_mjcf(path, backend)``, loaded once per path and backend."""
+    key = (path, backend)
+    if key not in _CACHE:
+        _CACHE[key] = Kinematics.from_mjcf(path, backend=backend)
+    return _CACHE[key]
+
+
+def _chain(kin: Kinematics, body: int) -> list[int]:
+    """``body`` and its ancestors, up to the top-level body."""
+    out = []
+    while body != -1:
+        out.append(body)
+        body = kin.parents[body]
+    return out
+
+
+def camera_pose_in_base(source: Any, camera: str, obs: Observation, *,
+                        mount: CameraMount | None = None,
+                        backend: str = "numpy") -> tuple[np.ndarray, np.ndarray]:
+    """The pose of camera ``camera``'s optical frame in the robot's base frame at ``obs``.
+
+    Forward kinematics of the body's MJCF (``Embodiment.model``) at
+    ``obs.joint_pos`` places the link the camera is mounted on; the mount's
+    ``pos`` / ``quat`` then give the optical frame (OpenCV: z forward, x right,
+    y down). The base frame is the root body of the model tree the joints are on
+    (a humanoid's pelvis, an arm's base link), the frame of
+    ``Observation.ee_poses``; the base's own pose (``base_position`` /
+    ``base_orientation``) is not used. Joints are matched by name (``name`` or
+    ``name_joint`` in the model); embodiment joints the model lacks are ignored.
+    The model is loaded once per path and backend.
+
+    Args:
+        source: A robot (anything with ``embodiment`` and ``camera_info(name)``;
+            the mount comes from ``camera_info``) or an
+            :class:`~hirobot.core.embodiment.Embodiment` (the mount comes from its
+            camera).
+        camera: The camera's name (its key in ``Observation.images``).
+        obs: The observation; ``joint_pos`` in the embodiment's joint order.
+        mount: A mount to use instead of the camera's own (a new calibration).
+        backend: ``"numpy"`` (default) or ``"mujoco"``, as in :meth:`Kinematics.from_mjcf`.
+
+    Returns:
+        ``(pos, quat)``: position (m) and orientation ``[x, y, z, w]`` of the
+        camera in the base frame, the transform ``base <- camera``.
+
+    Raises:
+        KeyError: No camera of that name.
+        ValueError: The camera has no mount; the embodiment has no model (none
+            given, or several bodies) or a URDF one; ``obs.joint_pos`` is missing
+            or not one value per joint; the mount link is not in the model or not
+            on the base's tree; a joint between the base and that link is not an
+            embodiment joint; or a ``world`` mount on a floating-base model.
+    """
+    from hirobot.geometry.transforms import pose_compose, pose_inverse
+
+    if hasattr(source, "camera_info"):
+        emb = source.embodiment
+        if mount is None:
+            mount = source.camera_info(camera).mount
+    else:
+        emb = source
+        cam = next((c for c in emb.cameras if c.name == camera), None)
+        if cam is None:
+            raise KeyError(f"no camera {camera!r}; cameras: {[c.name for c in emb.cameras]}")
+        if mount is None:
+            mount = cam.mount
+    if mount is None:
+        raise ValueError(f"camera {camera!r} has no mount: its pose on the robot is not known")
+    model = emb.model
+    if model is None:
+        raise ValueError("the embodiment has no model (no model: in its body file, or several "
+                         "bodies); camera_pose_in_base needs the MJCF of one body")
+    if model.kind != "mjcf":
+        raise ValueError(f"camera_pose_in_base needs an MJCF model; {model.path} is "
+                         f"{model.kind}")
+    if obs.joint_pos is None:
+        raise ValueError("obs.joint_pos is None")
+    names = list(emb.joint_names)
+    q = np.asarray(obs.joint_pos, dtype=float)
+    if q.shape != (len(names),):
+        raise ValueError(f"obs.joint_pos has shape {q.shape}; the embodiment has "
+                         f"{len(names)} joints")
+    kin = _cached(model.path, backend)
+
+    # Columns of the joints the model has (a hand's joints may not be in it).
+    in_model = {_strip(j) for j in kin.joint_names}
+    cols = [i for i, n in enumerate(names) if _strip(n) in in_model]
+    given = {_strip(names[i]) for i in cols}
+    if not given:
+        raise ValueError(f"no joint of the embodiment is in {model.path}")
+    # Base: the root body of the tree the joints are on (the first model joint given).
+    first = next(k for k, j in enumerate(kin.joint_names) if _strip(j) in given)
+    root = _chain(kin, kin.joint_bodies[first])[-1]
+    base = {"base_pos": [0.0, 0.0, 0.0], "base_quat": [0.0, 0.0, 0.0, 1.0]} \
+        if kin.floating_base else {}
+    poses = kin.forward(q[cols], joint_names=[names[i] for i in cols], **base)
+    to_base = pose_inverse(np.concatenate(poses[kin.body_names[root]]))
+
+    if mount.body == "world":
+        if kin.floating_base:
+            raise ValueError(f"camera {camera!r} is fixed in the world; its pose in the base "
+                             "frame of a floating-base robot depends on where the robot is")
+        link_pose = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+    else:
+        if mount.body not in kin.body_names:
+            raise ValueError(f"camera {camera!r}: mount.body {mount.body!r} is not a body of "
+                             f"{model.path}")
+        link = kin.body_names.index(mount.body)
+        chain = _chain(kin, link)
+        if chain[-1] != root and kin.floating_base:
+            raise ValueError(f"camera {camera!r}: mount.body {mount.body!r} is not on the tree "
+                             f"of the base body {kin.body_names[root]!r}, and the model has a "
+                             "floating base")
+        missing = sorted(kin.joint_names[k] for k, b in enumerate(kin.joint_bodies)
+                         if b in chain and _strip(kin.joint_names[k]) not in given)
+        if missing:
+            raise ValueError(f"camera {camera!r}: joints {missing} move mount.body "
+                             f"{mount.body!r} but are not joints of the embodiment")
+        link_pose = np.concatenate(poses[mount.body])
+    offset = np.array([*mount.pos, *mount.quat], dtype=float)
+    out = pose_compose(to_base, pose_compose(link_pose, offset))
+    return out[:3], out[3:7]

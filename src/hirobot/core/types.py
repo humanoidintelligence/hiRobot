@@ -57,8 +57,8 @@ class ControlMode(str, Enum):
     MOTION_LATENT = "motion_latent"
     # MOTION_CLIP: a reference motion to track, a MotionClip in motion.
     MOTION_CLIP = "motion_clip"
-    # BASE_POSE: walk to [x, y, yaw] in base_target, in the frame of
-    # Observation.base_position; the robot stands still once it arrives.
+    # BASE_POSE: walk to [x, y, yaw] in base_target, in Observation.base_frame
+    # (the frame of base_position); the robot stands still once it arrives.
     BASE_POSE = "base_pose"
 
 
@@ -70,6 +70,10 @@ JOINT_MODES = (ControlMode.POSITION, ControlMode.VELOCITY, ControlMode.TORQUE, C
 #: Kinds of :class:`MotionClip`: ``joint`` is the robot's own joint space (by
 #: joint name), ``smpl`` a human motion as SMPL joint positions.
 MOTION_SPACES = ("joint", "smpl")
+
+#: Values of :attr:`Observation.base_frame`: ``world`` is simulator ground truth
+#: (does not drift), ``odom`` continuous odometry that drifts (ROS REP 105).
+BASE_FRAMES = ("world", "odom")
 
 
 def _frames(value: Any, name: str, tail: tuple) -> np.ndarray:
@@ -173,9 +177,17 @@ class Observation(BaseModel):
         joint_torque: Measured/estimated joint torques (Nm), if available.
         base_orientation: Floating-base orientation quaternion ``[x, y, z, w]``
             (scalar last). Drivers whose SDK reports ``[w, x, y, z]`` reorder it.
+            In ``base_frame`` when that is set; from an IMU alone (no
+            ``base_frame``) its yaw drifts.
         base_angular_velocity: Base angular velocity (rad/s), typically from IMU.
         base_linear_acceleration: Base linear acceleration (m/s^2) from IMU.
-        base_position: Base position in world [x, y, z], if known (usually sim).
+        base_position: Base position ``[x, y, z]`` (m) in ``base_frame``, if known.
+        base_frame: The frame ``base_position`` and ``base_orientation`` are in:
+            ``"world"`` (simulator ground truth, does not drift) or ``"odom"``
+            (continuous odometry that drifts over time, as in ROS REP 105).
+            ``None`` when the driver reports no position. A driver that sets
+            ``base_position`` also sets ``stamps["odom"]``. ``reset()`` does
+            not zero odometry; callers detect jumps themselves.
         base_linear_velocity: Base linear velocity (m/s), if known.
         ee_poses: End-effector name -> 7-vector [x, y, z, qx, qy, qz, qw].
         gripper: End-effector name -> measured gripper opening in [0, 1],
@@ -187,6 +199,8 @@ class Observation(BaseModel):
         stamps: Source name -> :class:`~hirobot.core.stamps.Stamp` (arrival time on
             the robot's clock, :meth:`~hirobot.core.robot.Robot.now`, and reading
             number) of the reading this snapshot holds. Sources are ``body``,
+            ``odom`` (the reading ``base_position`` comes from; the same as
+            ``body`` when read together with the body state),
             each end-effector with its own driver (a hand), and each camera; a
             robot group prefixes them (``left/body``). A source the snapshot has
             no reading from is absent. See :mod:`hirobot.core.stamps`.
@@ -207,6 +221,7 @@ class Observation(BaseModel):
     base_linear_acceleration: Optional[np.ndarray] = None
     base_position: Optional[np.ndarray] = None
     base_linear_velocity: Optional[np.ndarray] = None
+    base_frame: Optional[str] = None
 
     # Task space (arms / dexterous end-effectors).
     ee_poses: Dict[str, np.ndarray] = Field(default_factory=dict)
@@ -266,8 +281,8 @@ class Action(BaseModel):
             and direction.
         base_velocity: ``[vx, vy, wz]`` body-frame base velocity (``BASE_VELOCITY``,
             or alongside ``CARTESIAN``).
-        base_target: ``[x, y, yaw]`` to walk to (``BASE_POSE``), in the frame of
-            ``Observation.base_position``.
+        base_target: ``[x, y, yaw]`` to walk to (``BASE_POSE``), in
+            ``Observation.base_frame`` (the frame of ``base_position``).
         latent: Opaque motion token (``MOTION_LATENT``).
         motion: Reference motion to track (``MOTION_CLIP``).
         append: With ``MOTION_CLIP``, queue ``motion`` after the clip already
@@ -477,8 +492,8 @@ class CommandProgress(BaseModel):
         done: ``True`` once a ``BASE_POSE`` goal is reached or a ``MOTION_CLIP``
             has played to its end; ``None`` for a mode with no end
             (``BASE_VELOCITY``).
-        goal: ``BASE_POSE`` target ``[x, y, yaw]``, in the frame of
-            :attr:`Observation.base_position`.
+        goal: ``BASE_POSE`` target ``[x, y, yaw]``, in
+            :attr:`Observation.base_frame`.
         clip_time: Seconds of the ``MOTION_CLIP`` played so far.
         clip_duration: Length of the ``MOTION_CLIP`` (seconds); ``None`` if
             unknown.

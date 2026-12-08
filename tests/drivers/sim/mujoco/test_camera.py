@@ -209,3 +209,88 @@ def test_reset_and_set_state_render_a_new_frame(tmp_path):
 def test_bad_camera_fps_is_refused(tmp_path):
     with pytest.raises(ValueError, match="camera_fps must be a positive number or null"):
         _robot(tmp_path, [], camera_fps=0)
+
+
+# ---------------------------------------------------------------- depth
+
+
+def test_depth_is_z_along_the_optical_axis_in_metres(tmp_path):
+    # The walls' front face is the plane x = 2.9 m, square to the view axis: z is 2.9
+    # on every wall pixel, also near the image corners where the range is ~3.5 m.
+    robot = _robot(tmp_path, [{"name": "head", "width": 160, "height": 120, "depth": True,
+                               "mount": {"body": "head", "quat": FORWARD, "fovy": 60}}])
+    obs = _connect(robot)
+    depth = obs.depth["head"]
+    assert depth.shape == (120, 160) and depth.dtype == np.float32
+    for v, u in ((40, 80), (80, 80), (30, 0), (90, 159), (25, 5)):
+        assert depth[v, u] == pytest.approx(2.9, abs=0.01), (v, u)
+    # Rows 57-58 look through the 0.2 m gap between the walls, just above the
+    # floor's horizon: nothing is hit, no reading, 0.
+    assert (depth[57:59, 70:90] == 0).all()
+    assert obs.stamps["head"] == obs.stamps["body"]
+    # The renderer is back in colour mode for the next frame.
+    from hirobot import Action
+
+    robot.send_action(Action(joint_target=np.zeros(1)))
+    assert robot.get_observation().images["head"].shape == (120, 160, 3)
+    robot.disconnect()
+
+
+def test_fovy_intrinsics_back_project_depth_onto_the_floor(tmp_path):
+    from hirobot.geometry.transforms import matrix_to_quat, quat_to_matrix
+
+    # Looking along the link's +x pitched 60 deg down, 1 m above the floor (z = 0):
+    # optical x = -y, z = (cos 60, 0, -sin 60), y = z cross x. Every ray hits the floor.
+    s, c = np.sin(np.radians(60)), np.cos(np.radians(60))
+    quat = list(matrix_to_quat(np.array([[0, -s, c], [-1, 0, 0], [0, -c, -s]], float)))
+    robot = _robot(tmp_path, [{"name": "down", "width": 80, "height": 60, "depth": True,
+                               "mount": {"body": "head", "quat": quat, "fovy": 60}}])
+    obs = _connect(robot)
+    info = robot.camera_info("down")
+    assert info.depth and info.intrinsics_source == "fovy"
+    k, z = info.intrinsics, obs.depth["down"].astype(float)
+    assert (z > 0).all()
+    v, u = np.mgrid[0:60, 0:80]
+    pts = np.stack([(u - k.cx) / k.fx * z, (v - k.cy) / k.fy * z, z], -1)
+    world = pts @ quat_to_matrix(quat).T + [0.0, 0.0, 1.0]   # head link at z = 1, yaw 0
+    np.testing.assert_allclose(world[..., 2], 0.0, atol=0.01)
+    robot.disconnect()
+
+
+def test_only_depth_cameras_fill_depth(tmp_path):
+    robot = _robot(tmp_path, [
+        {"name": "rgbd", "width": 32, "height": 24, "depth": True,
+         "mount": {"body": "head", "quat": FORWARD}},
+        {"name": "rgb", "width": 32, "height": 24, "mount": {"body": "head", "quat": FORWARD}}])
+    obs = _connect(robot)
+    assert set(obs.images) == {"rgbd", "rgb"} and set(obs.depth) == {"rgbd"}
+    assert robot.camera_info("rgb").depth is False
+    robot.disconnect()
+
+
+def test_depth_repeats_with_its_frame_between_ticks(tmp_path):
+    robot = _robot(tmp_path, [{"name": "head", "width": 32, "height": 24, "fps": 10,
+                               "depth": True, "mount": {"body": "head", "quat": FORWARD}}])
+    obs = [_connect(robot)] + _hold(robot, 9)    # 50 Hz, 0.18 s: frames at 0 and 0.1 s
+    assert [o.stamps["head"].seq for o in obs] == [1] * 5 + [2] * 5
+    for prev, cur in zip(obs, obs[1:]):
+        same = cur.stamps["head"].seq == prev.stamps["head"].seq
+        assert (cur.depth["head"] is prev.depth["head"]) == same
+        assert (cur.images["head"] is prev.images["head"]) == same
+    robot.disconnect()
+
+
+def test_no_gl_context_runs_without_depth(tmp_path, monkeypatch):
+    from hirobot.drivers.sim.mujoco import driver
+
+    def no_context(*args, **kwargs):
+        raise mujoco.FatalError("an OpenGL platform library has not been loaded")
+
+    monkeypatch.setattr(mujoco, "Renderer", no_context)
+    monkeypatch.setattr(driver, "_GL_ERROR", None)
+    robot = _robot(tmp_path, [{"name": "head", "width": 64, "height": 48, "depth": True,
+                               "mount": {"body": "head", "quat": FORWARD}}])
+    robot.connect()
+    obs = robot.get_observation()
+    assert obs.images == {} and obs.depth == {} and "head" not in obs.stamps
+    robot.disconnect()
