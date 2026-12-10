@@ -91,7 +91,7 @@ hiRobot/
 │   ├── inspire_hand_demo.py      # 缓慢张开 Inspire 手，然后复位（不动本体）
 │   └── camera_image_server.py    # 通过 ZeroMQ 以 JPEG 发布摄像头画面（image_server 格式）
 ├── docs/
-│   ├── getting_started.md   # README 之后：真机 G1、多台机器人、hiApp、MCP
+│   ├── getting_started.md   # README 之后：真机 G1、多台机器人、MCP
 │   ├── architecture.md      # 本页
 │   ├── add_a_robot.md       # 新机器人或 SDK 的配置、驱动、测试
 │   ├── mcp.md               # MCP 服务器

@@ -3,7 +3,7 @@
 **English** | [简体中文](./getting_started.zh-CN.md)
 
 What comes after the README's [Quick start](../README.md#quick-start): a first motion on a real
-Unitree G1, several robots as one, the browser interface and AI agents.
+Unitree G1, several robots as one, and AI agents.
 
 ## Real robot: Unitree G1
 
@@ -87,22 +87,6 @@ For hardware, each arm gets its driver and address as overrides of its body
 Every piece of an action is checked before anything is sent, and a part that
 fails puts the whole robot on hold. Flat actions, placement, world frames and
 naming rules are in [docs/api.md](api.md#robotassembly).
-
-## Web interface (hiApp)
-
-[hiApp](https://github.com/humanoidintelligence/hiApp) shows any hiRobot config in a
-browser: pick a robot and watch its 3D model, cameras, joint charts and health. It is a
-view for watching and debugging, not the main way to control a robot; control code uses
-the Python API or MCP. Its sliders, skills and stop button go through the same lease and
-safety gate as your own code.
-
-```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
-pip install -e '.[camera]'
-hiapp --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
-```
-
-Its README covers the interface and access from the local network or the internet.
 
 ## AI agents (MCP)
 

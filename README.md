@@ -131,7 +131,7 @@ hiRobot/
 │   ├── inspire_hand_demo.py      # open the Inspire hands slowly, then return (body untouched)
 │   └── camera_image_server.py    # serve a camera as JPEG over ZeroMQ (image_server format)
 ├── docs/
-│   ├── getting_started.md   # beyond the README: real G1, several robots, hiApp, MCP
+│   ├── getting_started.md   # beyond the README: real G1, several robots, MCP
 │   ├── architecture.md      # the stack, core concepts and this tree
 │   ├── add_a_robot.md       # configs, drivers, tests for a new robot or SDK
 │   ├── mcp.md               # the MCP server
@@ -214,8 +214,16 @@ The UR5e, AgileX PiPER and WidowX 250 S arms have MuJoCo configs too
 
 **Watch it in a browser.** [hiApp](https://github.com/humanoidintelligence/hiApp), the web UI of the hi stack,
 shows any hiRobot config, in simulation or on the real robot: 3D model, cameras, joint charts
-and health ([how to start it](docs/getting_started.md#web-interface-hiapp)). It is for watching
-and debugging; control code uses the Python API or MCP.
+and health. It is for watching and debugging; control code uses the Python API or MCP. Its
+sliders, skills and stop button go through the same lease and safety gate as your own code.
+
+```bash
+git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+pip install -e '.[camera]'
+hiapp --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
+```
+
+hiApp's README covers the interface and access from the local network or the internet.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-en-dark.png"><img src="assets/hiapp/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
 
@@ -223,6 +231,7 @@ and debugging; control code uses the Python API or MCP.
 
 | To | Read |
 |---|---|
+| See the interface: `Robot`, `Observation`, `Action` and every call | [API reference](docs/api.md#robot-at-a-glance) |
 | Run a real robot | [Getting started](docs/getting_started.md#real-robot-unitree-g1), [Setup guides](docs/setup/README.md) |
 | Drive several robots as one | [Getting started](docs/getting_started.md#several-robots-as-one) |
 | Give a robot to an AI agent | [Getting started](docs/getting_started.md#ai-agents-mcp), [MCP](docs/mcp.md) |

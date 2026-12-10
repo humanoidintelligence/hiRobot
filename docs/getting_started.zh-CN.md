@@ -2,7 +2,7 @@
 
 [English](./getting_started.md) | **简体中文**
 
-README [快速开始](../README.zh-CN.md#快速开始)之后的内容：真实 Unitree G1 上的第一个动作、多台机器人作为一台、浏览器界面和 AI agent。
+README [快速开始](../README.zh-CN.md#快速开始)之后的内容：真实 Unitree G1 上的第一个动作、多台机器人作为一台和 AI agent。
 
 ## 真机：Unitree G1
 
@@ -75,19 +75,6 @@ robot.disconnect()
 （[`examples/franka_ur5e_dual_real.yaml`](../examples/franka_ur5e_dual_real.yaml)）。
 动作的每个部分都先经安全门检查，全部通过后才发送；任何一个部件失败，整台机器人都会进入保持。
 扁平动作、部件摆放、世界坐标系和命名规则见 [docs/api.zh-CN.md](api.zh-CN.md#robotassembly)。
-
-## 网页界面（hiApp）
-
-[hiApp](https://github.com/humanoidintelligence/hiApp) 在浏览器里显示任何 hiRobot 配置：选机器人，看它的 3D 模型、相机、关节曲线和健康状态。
-它用来查看和调试，不是控制机器人的主要方式；控制代码走 Python 接口或 MCP。它的滑条、技能和停止按钮和你自己的代码一样经过命令租约和安全门。
-
-```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
-pip install -e '.[camera]'
-hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
-```
-
-界面操作，以及从内网、外网访问的方法，见它的 README。
 
 ## AI agent（MCP）
 

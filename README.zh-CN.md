@@ -118,7 +118,7 @@ hiRobot/
 │   ├── inspire_hand_demo.py      # 缓慢张开 Inspire 手，然后复位（不动本体）
 │   └── camera_image_server.py    # 通过 ZeroMQ 以 JPEG 发布摄像头画面（image_server 格式）
 ├── docs/
-│   ├── getting_started.md   # README 之后：真机 G1、多台机器人、hiApp、MCP
+│   ├── getting_started.md   # README 之后：真机 G1、多台机器人、MCP
 │   ├── architecture.md      # 整个栈、核心概念和这棵目录树
 │   ├── add_a_robot.md       # 新机器人或 SDK 的配置、驱动、测试
 │   ├── mcp.md               # MCP 服务器
@@ -194,7 +194,15 @@ UR5e、AgileX PiPER 和 WidowX 250 S 机械臂也有 MuJoCo 配置（`ur_ur5e_mu
 `trossen_wx250s_mujoco`）；每款机器人有哪些模型，见[仿真机器人](docs/supported_robots.zh-CN.md#仿真机器人)。
 
 **在浏览器里查看。** hi 栈的网页界面 [hiApp](https://github.com/humanoidintelligence/hiApp) 能显示任何 hiRobot 配置，仿真和真机都行：
-3D 模型、相机、关节曲线和健康状态（[怎么启动](docs/getting_started.zh-CN.md#网页界面hiapp)）。它用来查看和调试；控制代码走 Python 接口或 MCP。
+3D 模型、相机、关节曲线和健康状态。它用来查看和调试；控制代码走 Python 接口或 MCP。它的滑条、技能和停止按钮和你自己的代码一样经过命令租约和安全门。
+
+```bash
+git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+pip install -e '.[camera]'
+hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
+```
+
+界面操作，以及从内网、外网访问的方法，见 hiApp 的 README。
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-zh-dark.png"><img src="assets/hiapp/overview-zh-light.png" alt="hiApp 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
 
@@ -202,6 +210,7 @@ UR5e、AgileX PiPER 和 WidowX 250 S 机械臂也有 MuJoCo 配置（`ur_ur5e_mu
 
 | 想要 | 看 |
 |---|---|
+| 看统一接口是什么：`Robot`、`Observation`、`Action` 和每个调用 | [API 参考](docs/api.zh-CN.md#robot-一览) |
 | 运行真机 | [入门](docs/getting_started.zh-CN.md#真机unitree-g1)、[设置指南](docs/setup/README.zh-CN.md) |
 | 把几台机器人当作一台来驱动 | [入门](docs/getting_started.zh-CN.md#多台机器人作为一个) |
 | 把机器人交给 AI agent | [入门](docs/getting_started.zh-CN.md#ai-agentmcp)、[MCP](docs/mcp.zh-CN.md) |

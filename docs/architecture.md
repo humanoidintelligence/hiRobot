@@ -110,7 +110,7 @@ hiRobot/
 │   ├── inspire_hand_demo.py      # open the Inspire hands slowly, then return (body untouched)
 │   └── camera_image_server.py    # serve a camera as JPEG over ZeroMQ (image_server format)
 ├── docs/
-│   ├── getting_started.md   # beyond the README: real G1, several robots, hiApp, MCP
+│   ├── getting_started.md   # beyond the README: real G1, several robots, MCP
 │   ├── architecture.md      # this page
 │   ├── add_a_robot.md       # configs, drivers, tests for a new robot or SDK
 │   ├── mcp.md               # the MCP server
