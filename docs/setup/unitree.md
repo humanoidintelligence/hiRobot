@@ -812,7 +812,7 @@ Once a single-joint move works, the same driver runs any control loop that
 uses the `Robot` interface. Keep the robot hung for the first runs, and
 rehearse new motions in MuJoCo from the real pose first
 ([section 5](#rehearse-from-the-real-robots-pose)). The basic loop is in the
-[Quick start](../../README.md#simulation); on the real robot, pace it at
+[Quick start](../../README.md#quick-start); on the real robot, pace it at
 `robot.embodiment.control_hz`.
 
 What the driver does: `connect()` initializes DDS, creates the publisher and

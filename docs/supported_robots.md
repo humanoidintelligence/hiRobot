@@ -19,9 +19,9 @@ on them.
 
 Each robot has an embodiment config and a vendor driver. The shipped configs
 default to the `toy` driver; set `body.driver` once the robot is set up per its
-setup guide. ✅ marks drivers that have run on the real robot. A date ("By Nov 12",
-"By Nov 20") marks the rest: a driver covered by tests but not yet run on
-hardware, or a robot with no driver yet, planned to be done by that date (2026).
+setup guide. ✅ marks drivers that have run on the real robot. "Planned" marks
+the rest: a driver covered by tests but not yet run on hardware, or a robot
+with no driver yet.
 
 ### Photos
 
@@ -30,10 +30,10 @@ Click a photo for its setup guide.
 <!-- hardware-wall:start -->
 <table>
 <tr><td colspan="5"><b>Humanoids</b></td></tr>
-<tr><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_g1.png" width="150" alt="Unitree G1"></a><br><b>Unitree G1</b><br><sub>29 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_h1.png" width="150" alt="Unitree H1"></a><br><b>Unitree H1</b><br><sub>19 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_h1_2.png" width="150" alt="Unitree H1-2"></a><br><b>Unitree H1-2</b><br><sub>27 DoF</sub><br><sub>By Nov 20</sub></td><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_h2.png" width="150" alt="Unitree H2"></a><br><b>Unitree H2</b><br><sub>31 DoF</sub><br><sub>By Nov 20</sub></td><td align="center" valign="top"><a href="setup/fourier.md"><img src="../assets/hardware/fourier_gr1.png" width="150" alt="Fourier GR1"></a><br><b>Fourier GR1</b><br><sub>32 DoF</sub><br><sub>By Nov 12</sub></td></tr>
-<tr><td align="center" valign="top"><img src="../assets/hardware/fourier_gr2.png" width="150" alt="Fourier GR2"><br><b>Fourier GR2</b><br><sub>29 DoF</sub><br><sub>By Nov 20</sub></td><td align="center" valign="top"><a href="setup/agibot_x1.md"><img src="../assets/hardware/agibot_x1.png" width="150" alt="AgiBot X1"></a><br><b>AgiBot X1</b><br><sub>29 DoF</sub><br><sub>By Nov 20</sub></td></tr>
+<tr><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_g1.png" width="150" alt="Unitree G1"></a><br><b>Unitree G1</b><br><sub>29 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_h1.png" width="150" alt="Unitree H1"></a><br><b>Unitree H1</b><br><sub>19 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_h1_2.png" width="150" alt="Unitree H1-2"></a><br><b>Unitree H1-2</b><br><sub>27 DoF</sub><br><sub>Planned</sub></td><td align="center" valign="top"><a href="setup/unitree.md"><img src="../assets/hardware/unitree_h2.png" width="150" alt="Unitree H2"></a><br><b>Unitree H2</b><br><sub>31 DoF</sub><br><sub>Planned</sub></td><td align="center" valign="top"><a href="setup/fourier.md"><img src="../assets/hardware/fourier_gr1.png" width="150" alt="Fourier GR1"></a><br><b>Fourier GR1</b><br><sub>32 DoF</sub><br><sub>Planned</sub></td></tr>
+<tr><td align="center" valign="top"><img src="../assets/hardware/fourier_gr2.png" width="150" alt="Fourier GR2"><br><b>Fourier GR2</b><br><sub>29 DoF</sub><br><sub>Planned</sub></td><td align="center" valign="top"><a href="setup/agibot_x1.md"><img src="../assets/hardware/agibot_x1.png" width="150" alt="AgiBot X1"></a><br><b>AgiBot X1</b><br><sub>29 DoF</sub><br><sub>Planned</sub></td></tr>
 <tr><td colspan="5"><b>Dual arms on a wheeled base</b></td></tr>
-<tr><td align="center" valign="top"><a href="setup/agibot_g1.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 DoF</sub><br><sub>By Nov 20</sub></td><td align="center" valign="top"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"><br><b>AgileX ALOHA</b><br><sub>12 DoF</sub><br><sub>By Nov 12</sub></td></tr>
+<tr><td align="center" valign="top"><a href="setup/agibot_g1.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 DoF</sub><br><sub>Planned</sub></td><td align="center" valign="top"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"><br><b>AgileX ALOHA</b><br><sub>12 DoF</sub><br><sub>Planned</sub></td></tr>
 <tr><td colspan="5"><b>Arms</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/franka.md"><img src="../assets/hardware/franka_fr3.png" width="150" alt="Franka FR3"></a><br><b>Franka FR3</b><br><sub>7 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/ur.md"><img src="../assets/hardware/ur_ur5e.png" width="150" alt="UR5e"></a><br><b>UR5e</b><br><sub>6 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/agilex_piper.md"><img src="../assets/hardware/agilex_piper.png" width="150" alt="AgileX PiPER"></a><br><b>AgileX PiPER</b><br><sub>6 DoF</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/trossen_wx250s.md"><img src="../assets/hardware/widowx_250s.png" width="150" alt="WidowX 250S"></a><br><b>WidowX 250S</b><br><sub>6 DoF</sub><br><sub>✅</sub></td></tr>
 <tr><td colspan="5"><b>Hands and grippers</b></td></tr>
@@ -51,14 +51,14 @@ Click a photo for its setup guide.
 | --- | --- | --- | --- | --- | --- | :---: |
 | Unitree G1 | 29 | `unitree_g1` | `unitree_sdk2` | unitree_sdk2py | [unitree.md](setup/unitree.md) | ✅ |
 | Unitree H1 | 19 | `unitree_h1` | `unitree_sdk2` | unitree_sdk2py | [unitree.md](setup/unitree.md) | ✅ |
-| Unitree H1-2 | 27 | `unitree_h1_2` | `unitree_sdk2` | unitree_sdk2py | [unitree.md](setup/unitree.md) | By Nov 20 |
-| Unitree H2 | 31 | `unitree_h2` | `unitree_sdk2` | unitree_sdk2py | [unitree.md](setup/unitree.md) | By Nov 20 |
-| Fourier GR1 | 32 | `fourier_gr1t2` | `fourier_grx` | fourier-grx-client | [fourier.md](setup/fourier.md) | By Nov 12 |
-| Fourier GR2 | 29 | — | — | fourier_aurora_client | — | By Nov 20 |
+| Unitree H1-2 | 27 | `unitree_h1_2` | `unitree_sdk2` | unitree_sdk2py | [unitree.md](setup/unitree.md) | Planned |
+| Unitree H2 | 31 | `unitree_h2` | `unitree_sdk2` | unitree_sdk2py | [unitree.md](setup/unitree.md) | Planned |
+| Fourier GR1 | 32 | `fourier_gr1t2` | `fourier_grx` | fourier-grx-client | [fourier.md](setup/fourier.md) | Planned |
+| Fourier GR2 | 29 | — | — | fourier_aurora_client | — | Planned |
 | AgiBot G1 | 18 | `agibot_g1` | `agibot_gdk` | GDK topics (cosine_bus) | [agibot_g1.md](setup/agibot_g1.md) | ✅ |
-| AgiBot G2 | 22 | — | — | agibot_gdk (GDK 2.1) | — | By Nov 20 |
-| AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 to AimRT | [agibot_x1.md](setup/agibot_x1.md) | By Nov 20 |
-| AgileX ALOHA | 12 | — | — | pyAgxArm | — | By Nov 12 |
+| AgiBot G2 | 22 | — | — | agibot_gdk (GDK 2.1) | — | Planned |
+| AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 to AimRT | [agibot_x1.md](setup/agibot_x1.md) | Planned |
+| AgileX ALOHA | 12 | — | — | pyAgxArm | — | Planned |
 | AgileX PiPER | 6 | `agilex_piper` | `agilex_piper_sdk` | piper_sdk | [agilex_piper.md](setup/agilex_piper.md) | ✅ |
 | Franka FR3 | 7 | `franka_fr3_droid` | `franka_droid` | zerorpc to a DROID robot server | [franka.md](setup/franka.md) | ✅ |
 | Universal Robots UR5e | 6 | `ur_ur5e`, `ur5e_dual` | `ur_rtde` | ur_rtde | [ur.md](setup/ur.md) | ✅ |

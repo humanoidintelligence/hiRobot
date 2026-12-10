@@ -1801,8 +1801,8 @@ calls them, and a layer's `inner` does not expose them.
 
 Subclass `Robot`, implement `embodiment`, `connect`, `reset`,
 `get_observation` and `_send_action`, and register it. The layout, manifest and
-contract tests a new driver needs are in the README's
-[Add a new robot](../README.md#add-a-new-robot). The first constructor
+contract tests a new driver needs are in
+[Add a new robot](add_a_robot.md). The first constructor
 argument must be the `Embodiment`; the remaining keyword arguments are what users
 put under `body:`. Set `simulated = True` on simulators. To offer robot
 skills, override `has_onboard_skills`, `list_onboard_skills`, `_run_onboard_skill` and

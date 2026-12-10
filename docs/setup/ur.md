@@ -101,7 +101,7 @@ loop is unchanged.
 ## 5. Minimal loop
 
 Check the connection with the basic loop from the
-[Quick start](../../README.md#simulation), run on your local config (built-in
+[Quick start](../../README.md#quick-start), run on your local config (built-in
 config plus the driver and address above): read an observation, send the
 current joint positions back as a POSITION target, and hold.
 

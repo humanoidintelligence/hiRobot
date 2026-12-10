@@ -1517,8 +1517,8 @@ envelope=None)` 不连接也不断开机器人；返回时释放租约。`hirobo
 ### 编写驱动
 
 继承 `Robot`，实现 `embodiment`、`connect`、`reset`、`get_observation` 和 `_send_action`，然后注册它。
-新驱动需要的目录结构、清单和契约测试见 README 的
-[Add a new robot](../README.zh-CN.md#添加新机器人)。构造函数的第一个参数必须是 `Embodiment`；
+新驱动需要的目录结构、清单和契约测试见
+[添加新机器人](add_a_robot.zh-CN.md)。构造函数的第一个参数必须是 `Embodiment`；
 其余关键字参数就是用户写在 `body:` 下的内容。仿真器要设置 `simulated = True`。要提供机载 skill，
 覆盖 `has_onboard_skills`、`list_onboard_skills`、`_run_onboard_skill` 和 `stop_onboard_skill`。机器人有安全状态的驱动覆盖
 `_estop()`（或提供 `damp()`）。会跑一阵的循环（ramp、等首帧）先取 `token = self._stop_token()`，每一步在

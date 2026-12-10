@@ -1,4 +1,4 @@
-"""The Python blocks in README.md and README.zh-CN.md run as written."""
+"""The Python blocks in README.md, docs/getting_started.md and their Chinese twins run as written."""
 
 import os
 import re
@@ -11,7 +11,8 @@ import hirobot.loading.config
 from tests.conftest import mjcf_of
 
 ROOT = Path(__file__).resolve().parent.parent
-READMES = ["README.md", "README.zh-CN.md"]
+PAIRS = [("README.md", "README.zh-CN.md"), ("docs/getting_started.md", "docs/getting_started.zh-CN.md")]
+ENGLISH = [en for en, _ in PAIRS]
 
 
 def _blocks(name):
@@ -28,15 +29,19 @@ def _mujoco_model(config):
     return mjcf_of(config)
 
 
-def test_both_readmes_run_the_same_code():
-    en, zh = (_blocks(n) for n in READMES)
-    assert len(en) == len(zh) >= 2
+@pytest.mark.parametrize("pair", PAIRS, ids=[en for en, _ in PAIRS])
+def test_both_languages_run_the_same_code(pair):
+    en, zh = (_blocks(n) for n in pair)
+    assert len(en) == len(zh) >= 1
     assert [_code(b) for b in en] == [_code(b) for b in zh]
 
 
-@pytest.mark.parametrize("index", range(len(_blocks("README.md"))))
-def test_readme_block_runs(index, monkeypatch):
-    block = _blocks("README.md")[index]
+BLOCKS = [(name, i) for name in ENGLISH for i in range(len(_blocks(name)))]
+
+
+@pytest.mark.parametrize("name,index", BLOCKS, ids=[f"{n}:{i + 1}" for n, i in BLOCKS])
+def test_readme_block_runs(name, index, monkeypatch):
+    block = _blocks(name)[index]
     configs = re.findall(r'make_robot\("([^"]+)"\)', block)
     if any("mujoco" in c for c in configs):
         pytest.importorskip("mujoco")
@@ -55,7 +60,7 @@ def test_readme_block_runs(index, monkeypatch):
 
     monkeypatch.setattr(hirobot, "make_robot", fast_make_robot)
     namespace = {}
-    exec(compile(block, f"README.md block {index + 1}", "exec"), namespace)
+    exec(compile(block, f"{name} block {index + 1}", "exec"), namespace)
     if "elbow" in namespace:  # the G1 example: the elbow got to 1 rad
         obs = namespace["robot"].get_observation()
         assert obs.joint_pos[namespace["elbow"]] == pytest.approx(1.0, abs=0.1)

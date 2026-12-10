@@ -46,7 +46,7 @@ safety, connection parameters, the minimal hiRobot loop, and common pitfalls.
    as-is. `hirobot info --config my_robot.yaml --resolved` shows the merged result.
 4. **Run the minimal loop.** Open the robot with your config, read an
    observation and send the current joint positions back as a POSITION target
-   (the loop is in the [Quick start](../../README.md#simulation)). Each guide
+   (the loop is in the [Quick start](../../README.md#quick-start)). Each guide
    shows it for its robot.
 
 > ⚠️ **Safety:** on first power-on a humanoid must be hung or supported. Start

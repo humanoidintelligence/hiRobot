@@ -779,7 +779,7 @@ python scripts/unitree_setup.py restore --config my_g1.yaml --iface eth0
 单关节运动跑通之后，同一个驱动就能运行任何使用
 `Robot` 接口的控制循环。前几次运行时让机器人保持吊起，并且
 先在 MuJoCo 中从真机姿态起步预演新动作（[第 5 节](#从真机姿态起步预演)）。基本循环见
-[快速开始](../../README.zh-CN.md#仿真)；在真机上，按
+[快速开始](../../README.zh-CN.md#快速开始)；在真机上，按
 `robot.embodiment.control_hz` 控制循环节奏。
 
 驱动做了什么：`connect()` 初始化 DDS，创建发布者和

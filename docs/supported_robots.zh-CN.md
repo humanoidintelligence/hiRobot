@@ -16,8 +16,8 @@
 ## 真机
 
 每台机器人都有一份 embodiment 配置和一个厂商驱动。随附的配置默认使用 `toy` 驱动；按设置指南
-把机器人配置好之后，再设置 `body.driver`。✅ 表示驱动已在真机上运行过。其余的标日期（“11 月 12 日前”、
-“11 月 20 日前”）：驱动已有测试覆盖但尚未在硬件上运行，或机器人还没有驱动，计划在该日期（2026 年）前完成。
+把机器人配置好之后，再设置 `body.driver`。✅ 表示驱动已在真机上运行过。其余的标“计划中”：
+驱动已有测试覆盖但尚未在硬件上运行，或机器人还没有驱动。
 
 ### 图片
 
@@ -26,10 +26,10 @@
 <!-- hardware-wall:start -->
 <table>
 <tr><td colspan="5"><b>人形机器人</b></td></tr>
-<tr><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_g1.png" width="150" alt="Unitree G1"></a><br><b>Unitree G1</b><br><sub>29 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_h1.png" width="150" alt="Unitree H1"></a><br><b>Unitree H1</b><br><sub>19 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_h1_2.png" width="150" alt="Unitree H1-2"></a><br><b>Unitree H1-2</b><br><sub>27 自由度</sub><br><sub>11 月 20 日前</sub></td><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_h2.png" width="150" alt="Unitree H2"></a><br><b>Unitree H2</b><br><sub>31 自由度</sub><br><sub>11 月 20 日前</sub></td><td align="center" valign="top"><a href="setup/fourier.zh-CN.md"><img src="../assets/hardware/fourier_gr1.png" width="150" alt="Fourier GR1"></a><br><b>Fourier GR1</b><br><sub>32 自由度</sub><br><sub>11 月 12 日前</sub></td></tr>
-<tr><td align="center" valign="top"><img src="../assets/hardware/fourier_gr2.png" width="150" alt="Fourier GR2"><br><b>Fourier GR2</b><br><sub>29 自由度</sub><br><sub>11 月 20 日前</sub></td><td align="center" valign="top"><a href="setup/agibot_x1.zh-CN.md"><img src="../assets/hardware/agibot_x1.png" width="150" alt="AgiBot X1"></a><br><b>AgiBot X1</b><br><sub>29 自由度</sub><br><sub>11 月 20 日前</sub></td></tr>
+<tr><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_g1.png" width="150" alt="Unitree G1"></a><br><b>Unitree G1</b><br><sub>29 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_h1.png" width="150" alt="Unitree H1"></a><br><b>Unitree H1</b><br><sub>19 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_h1_2.png" width="150" alt="Unitree H1-2"></a><br><b>Unitree H1-2</b><br><sub>27 自由度</sub><br><sub>计划中</sub></td><td align="center" valign="top"><a href="setup/unitree.zh-CN.md"><img src="../assets/hardware/unitree_h2.png" width="150" alt="Unitree H2"></a><br><b>Unitree H2</b><br><sub>31 自由度</sub><br><sub>计划中</sub></td><td align="center" valign="top"><a href="setup/fourier.zh-CN.md"><img src="../assets/hardware/fourier_gr1.png" width="150" alt="Fourier GR1"></a><br><b>Fourier GR1</b><br><sub>32 自由度</sub><br><sub>计划中</sub></td></tr>
+<tr><td align="center" valign="top"><img src="../assets/hardware/fourier_gr2.png" width="150" alt="Fourier GR2"><br><b>Fourier GR2</b><br><sub>29 自由度</sub><br><sub>计划中</sub></td><td align="center" valign="top"><a href="setup/agibot_x1.zh-CN.md"><img src="../assets/hardware/agibot_x1.png" width="150" alt="AgiBot X1"></a><br><b>AgiBot X1</b><br><sub>29 自由度</sub><br><sub>计划中</sub></td></tr>
 <tr><td colspan="5"><b>轮式双臂</b></td></tr>
-<tr><td align="center" valign="top"><a href="setup/agibot_g1.zh-CN.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 自由度</sub><br><sub>11 月 20 日前</sub></td><td align="center" valign="top"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"><br><b>AgileX ALOHA</b><br><sub>12 自由度</sub><br><sub>11 月 12 日前</sub></td></tr>
+<tr><td align="center" valign="top"><a href="setup/agibot_g1.zh-CN.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 自由度</sub><br><sub>计划中</sub></td><td align="center" valign="top"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"><br><b>AgileX ALOHA</b><br><sub>12 自由度</sub><br><sub>计划中</sub></td></tr>
 <tr><td colspan="5"><b>机械臂</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/franka.zh-CN.md"><img src="../assets/hardware/franka_fr3.png" width="150" alt="Franka FR3"></a><br><b>Franka FR3</b><br><sub>7 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/ur.zh-CN.md"><img src="../assets/hardware/ur_ur5e.png" width="150" alt="UR5e"></a><br><b>UR5e</b><br><sub>6 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/agilex_piper.zh-CN.md"><img src="../assets/hardware/agilex_piper.png" width="150" alt="AgileX PiPER"></a><br><b>AgileX PiPER</b><br><sub>6 自由度</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/trossen_wx250s.zh-CN.md"><img src="../assets/hardware/widowx_250s.png" width="150" alt="WidowX 250S"></a><br><b>WidowX 250S</b><br><sub>6 自由度</sub><br><sub>✅</sub></td></tr>
 <tr><td colspan="5"><b>灵巧手与夹爪</b></td></tr>
@@ -47,14 +47,14 @@
 | --- | --- | --- | --- | --- | --- | :---: |
 | Unitree G1 | 29 | `unitree_g1` | `unitree_sdk2` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md) | ✅ |
 | Unitree H1 | 19 | `unitree_h1` | `unitree_sdk2` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md) | ✅ |
-| Unitree H1-2 | 27 | `unitree_h1_2` | `unitree_sdk2` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md) | 11 月 20 日前 |
-| Unitree H2 | 31 | `unitree_h2` | `unitree_sdk2` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md) | 11 月 20 日前 |
-| Fourier GR1 | 32 | `fourier_gr1t2` | `fourier_grx` | fourier-grx-client | [fourier.zh-CN.md](setup/fourier.zh-CN.md) | 11 月 12 日前 |
-| Fourier GR2 | 29 | — | — | fourier_aurora_client | — | 11 月 20 日前 |
+| Unitree H1-2 | 27 | `unitree_h1_2` | `unitree_sdk2` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md) | 计划中 |
+| Unitree H2 | 31 | `unitree_h2` | `unitree_sdk2` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md) | 计划中 |
+| Fourier GR1 | 32 | `fourier_gr1t2` | `fourier_grx` | fourier-grx-client | [fourier.zh-CN.md](setup/fourier.zh-CN.md) | 计划中 |
+| Fourier GR2 | 29 | — | — | fourier_aurora_client | — | 计划中 |
 | AgiBot G1 | 18 | `agibot_g1` | `agibot_gdk` | GDK topics (cosine_bus) | [agibot_g1.zh-CN.md](setup/agibot_g1.zh-CN.md) | ✅ |
-| AgiBot G2 | 22 | — | — | agibot_gdk (GDK 2.1) | — | 11 月 20 日前 |
-| AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 连到 AimRT | [agibot_x1.zh-CN.md](setup/agibot_x1.zh-CN.md) | 11 月 20 日前 |
-| AgileX ALOHA | 12 | — | — | pyAgxArm | — | 11 月 12 日前 |
+| AgiBot G2 | 22 | — | — | agibot_gdk (GDK 2.1) | — | 计划中 |
+| AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 连到 AimRT | [agibot_x1.zh-CN.md](setup/agibot_x1.zh-CN.md) | 计划中 |
+| AgileX ALOHA | 12 | — | — | pyAgxArm | — | 计划中 |
 | AgileX PiPER | 6 | `agilex_piper` | `agilex_piper_sdk` | piper_sdk | [agilex_piper.zh-CN.md](setup/agilex_piper.zh-CN.md) | ✅ |
 | Franka FR3 | 7 | `franka_fr3_droid` | `franka_droid` | zerorpc 连 DROID 机器人服务 | [franka.zh-CN.md](setup/franka.zh-CN.md) | ✅ |
 | Universal Robots UR5e | 6 | `ur_ur5e`, `ur5e_dual` | `ur_rtde` | ur_rtde | [ur.zh-CN.md](setup/ur.zh-CN.md) | ✅ |

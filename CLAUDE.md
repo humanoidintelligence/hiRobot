@@ -234,5 +234,5 @@ hiVLA/hiAgent/hiWBC repos — match them. pytest is pinned to `tests/`. A `toy` 
 so the suite runs with no GPU or hardware. `tests/drivers/` mirrors `src/hirobot/drivers/`:
 each SDK directory has a `fake_sdk.py` and a `test_contract.py` that runs the shared checks
 in `tests/drivers/contract.py`; `tests/drivers/test_coverage.py` fails when a registered
-driver has none. The rules for adding a model / SDK version / SDK are in the README's
-"Add a new robot".
+driver has none. The rules for adding a model / SDK version / SDK are in
+`docs/add_a_robot.md`.

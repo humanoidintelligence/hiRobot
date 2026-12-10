@@ -24,12 +24,12 @@ built-in config from it. Tests that need an extra skip without it
 
 | Change | Add | Don't touch |
 |---|---|---|
-| New model on a supported SDK (e.g. another Unitree humanoid) | `src/hirobot/configs/body/<vendor>/<model>.yaml`, a `robots/<name>.yaml` that composes it with `defaults:`, a row in the README's support table | Driver code |
+| New model on a supported SDK (e.g. another Unitree humanoid) | `src/hirobot/configs/body/<vendor>/<model>.yaml`, a `robots/<name>.yaml` that composes it with `defaults:`, a row in the support table of `docs/supported_robots.md` | Driver code |
 | Supported SDK, new version, ran on hardware | One `verified` entry in the driver's `manifest.yaml` (model, SDK version, date), a row in the setup guide's version table | `driver.py`, unless behavior changed |
 | New SDK or protocol | A new directory `src/hirobot/drivers/<part>/<vendor>/<sdk>/` with `driver.py` and `manifest.yaml`; `tests/drivers/<part>/<vendor>/<sdk>/{fake_sdk,test_contract}.py`; CODEOWNERS lines; a setup guide or section | Existing drivers |
 | Core (`types.py`, `robot.py`, `safety.py`, `config.py`, ...) | Open an issue first. Every driver depends on these | |
 
-The README's [Add a new robot](README.md#add-a-new-robot) has the full rules and
+[docs/add_a_robot.md](docs/add_a_robot.md) has the full rules and
 naming. In short:
 
 - Code is named after the SDK, not the product: `drivers/body/unitree/sdk2/`
@@ -97,8 +97,8 @@ uses `defaults:` to build on the built-in one.
 - One topic per pull request. Keep refactors separate from behavior changes.
 - CI passes. Beyond the rules CI enforces, add no new `ruff check` findings in
   the files you touched.
-- Update the docs your change makes wrong: README tables, `docs/api.md`, the
-  setup guide.
+- Update the docs your change makes wrong: the README, `docs/supported_robots.md`,
+  `docs/api.md`, the setup guide.
 - Commit messages: a short summary line, then what changed and why.
 - `.github/CODEOWNERS` assigns reviewers by path. When you add a driver or take
   one over, add your GitHub handle there and under `maintainers:` in its
