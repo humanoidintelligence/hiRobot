@@ -1,4 +1,4 @@
-# hiRobot: A Unified Interface Layer for Controlling Diverse Robots
+# 👋 hiRobot: A Unified Interface Layer for Controlling Diverse Robots
 
 <div align="center">
 

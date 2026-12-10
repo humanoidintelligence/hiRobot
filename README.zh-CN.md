@@ -1,10 +1,10 @@
-# hiRobot: A Unified Interface Layer for Controlling Diverse Robots
+# 👋 hiRobot：控制多种机器人的统一接口层
 
 <div align="center">
 
-**Author:** [The Humanoid Intelligence Team](https://humanoidintelligence.github.io)
+**作者：**[人形智能小组](https://humanoidintelligence.github.io)
 
-[OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
+[OpenMOSS](https://openmoss.ai) / [上海创智学院](https://www.sii.edu.cn/) / [复旦大学](https://www.fudan.edu.cn/)
 
 [English](./README.md) | **简体中文** · **文档：** [支持的机器人](docs/supported_robots.zh-CN.md) · [入门](docs/getting_started.zh-CN.md) · [设置指南](docs/setup/README.zh-CN.md) · [架构](docs/architecture.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
 
