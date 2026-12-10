@@ -1,5 +1,7 @@
 """``ros2`` passes the body contract against a fake ROS 2, and maps topics by its config."""
 
+import threading
+
 import numpy as np
 import pytest
 
@@ -255,6 +257,8 @@ def test_context_started_by_the_application_is_left_running(monkeypatch):
     robot.connect()
     robot.disconnect()
     assert ros.ok and ros.inits == 0
+    # The spin thread still stops: it must not outlive the last driver.
+    assert "hirobot-ros2" not in [t.name for t in threading.enumerate()]
 
 
 def test_make_robot_from_a_config(monkeypatch):

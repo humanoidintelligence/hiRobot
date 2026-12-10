@@ -26,6 +26,7 @@ _users = 0
 _owns_context = False
 _executor: Any = None
 _thread: Optional[threading.Thread] = None
+_stop: Optional[threading.Event] = None  # ends the spin thread even if rclpy keeps running
 _nodes: list = []  # nodes added to the executor
 
 
@@ -65,7 +66,7 @@ def load_msg(type_name: str, who: str = "ros2") -> Any:
 
 def acquire(who: str) -> Any:
     """Join the shared ROS 2 context; returns ``rclpy``. Pair with :func:`release`."""
-    global _users, _owns_context, _executor, _thread
+    global _users, _owns_context, _executor, _thread, _stop
     rclpy = import_rclpy(who)
     with _lock:
         if _users == 0:
@@ -77,19 +78,20 @@ def acquire(who: str) -> Any:
             from rclpy.executors import SingleThreadedExecutor
 
             _executor = SingleThreadedExecutor()
-            _thread = threading.Thread(target=_spin, args=(rclpy, _executor),
+            _stop = threading.Event()
+            _thread = threading.Thread(target=_spin, args=(rclpy, _executor, _stop),
                                        name="hirobot-ros2", daemon=True)
             _thread.start()
         _users += 1
     return rclpy
 
 
-def _spin(rclpy: Any, executor: Any) -> None:
-    while rclpy.ok():
+def _spin(rclpy: Any, executor: Any, stop: threading.Event) -> None:
+    while not stop.is_set() and rclpy.ok():
         try:
             executor.spin_once(timeout_sec=0.05)
         except Exception:  # pragma: no cover - shutdown races
-            if not rclpy.ok():
+            if stop.is_set() or not rclpy.ok():
                 break
             raise
 
@@ -105,7 +107,7 @@ def add_node(node: Any) -> None:
 
 def release(node: Any = None) -> None:
     """Leave the shared context: remove and destroy ``node``; the last one out shuts it down."""
-    global _users, _owns_context, _executor, _thread
+    global _users, _owns_context, _executor, _thread, _stop
     with _lock:
         if _users == 0:
             return
@@ -118,11 +120,12 @@ def release(node: Any = None) -> None:
             node.destroy_node()
         if _users:
             return
-        executor, thread, owns = _executor, _thread, _owns_context
-        _executor = _thread = None
+        executor, thread, owns, stop = _executor, _thread, _owns_context, _stop
+        _executor = _thread = _stop = None
         _owns_context = False
     import rclpy
 
+    stop.set()
     if owns and rclpy.ok():
         rclpy.shutdown()
     executor.shutdown()

@@ -515,7 +515,13 @@ def test_a_recorder_frees_its_threads_ring_and_itself(robot, tmp_path, closed):
     import weakref
 
     gc.collect()
-    threads, fds = threading.active_count(), _memfds()
+    # Threads present before the test may still be ending (another test's); only the ones
+    # started here have to be gone.
+    before, fds = {t.ident for t in threading.enumerate()}, _memfds()
+
+    def new_threads():
+        return [t.name for t in threading.enumerate() if t.ident not in before]
+
     refs = []
     for i in range(3):
         rec = Recorder(robot, tmp_path, fps=FPS, frozen_s=10.0, ring_mb=8)
@@ -528,10 +534,9 @@ def test_a_recorder_frees_its_threads_ring_and_itself(robot, tmp_path, closed):
             assert rec._ring.closed
         refs.append(weakref.ref(rec))
         del rec, events
-    _settle(lambda: threading.active_count() == threads and _memfds() == fds
-            and all(r() is None for r in refs))
+    _settle(lambda: not new_threads() and _memfds() == fds and all(r() is None for r in refs))
     assert [r() for r in refs] == [None] * 3  # nothing keeps a dropped recorder alive
-    assert threading.active_count() == threads, [t.name for t in threading.enumerate()]
+    assert not new_threads()
     assert _memfds() == fds
     robot.get_observation()  # the robot has no stale listener left
     assert not robot._arbiter._observation_listeners

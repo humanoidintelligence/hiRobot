@@ -4,6 +4,24 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.12] - 2026-12-10
+
+ROS 2 驱动断开后不再留下 spin 线程；README 缩短，细节移到 `docs/` 下的三篇新文档。
+
+### 变更
+
+- README 保留简介、架构、支持的机器人、快速开始和"下一步"表，其余移到新文档：
+  [docs/getting_started.zh-CN.md](docs/getting_started.zh-CN.md)（真机 Unitree G1 第一个动作、多台机器人作为一台、经 MCP 交给 AI agent）、
+  [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md)（整个栈、核心概念和仓库目录树）、
+  [docs/add_a_robot.zh-CN.md](docs/add_a_robot.zh-CN.md)（添加机器人、手、摄像头或 SDK）。"Robot 一览"表只留在
+  [docs/api.zh-CN.md](docs/api.zh-CN.md#robot-一览) 里。每篇都有英文版。
+- [docs/supported_robots.zh-CN.md](docs/supported_robots.zh-CN.md) 里还没上过真机的机器人由目标日期改标"计划中"。
+
+### 修复
+
+- 最后一个 ROS 2 驱动断开时，共用的 ROS 2 spin 线程（`hirobot-ros2`）会停下。以前如果 `rclpy.init()` 是应用自己调的，
+  hiRobot 不关 rclpy（这是对的），但这个线程会一直转到进程退出。
+
 ## [0.0.11] - 2026-12-08
 
 MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每个 MCP 结果格式统一，并带错误码。观测标明底座位姿所在的坐标系，Unitree G1 报告里程计。
@@ -383,6 +401,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.8...v0.0.9

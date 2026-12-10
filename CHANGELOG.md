@@ -5,6 +5,30 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.12] - 2026-12-10
+
+The ROS 2 driver no longer leaves its spin thread running after it disconnects,
+and the README is shorter, with the details in three new pages under `docs/`.
+
+### Changed
+
+- The README keeps the introduction, architecture, supported robots, quick start
+  and a table of next steps. The rest moved to new pages:
+  [docs/getting_started.md](docs/getting_started.md) (first motion on a real
+  Unitree G1, several robots as one, AI agents over MCP),
+  [docs/architecture.md](docs/architecture.md) (the stack, core concepts and the
+  repository tree) and [docs/add_a_robot.md](docs/add_a_robot.md) (adding a robot,
+  hand, camera or SDK). The "Robot at a glance" table is only in
+  [docs/api.md](docs/api.md#robot-at-a-glance). Each page has a Simplified Chinese version.
+- [docs/supported_robots.md](docs/supported_robots.md) marks the robots not yet run
+  on hardware as "Planned" instead of a target date.
+
+### Fixed
+
+- The shared ROS 2 spin thread (`hirobot-ros2`) stops when the last ROS 2 driver
+  disconnects. When the application had called `rclpy.init()` itself, hiRobot
+  rightly left the context running, but the thread kept spinning until the process exited.
+
 ## [0.0.11] - 2026-12-08
 
 An MCP agent gets depth images and the pose of each camera at the moment of
@@ -599,6 +623,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10
 [0.0.9]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.8...v0.0.9
