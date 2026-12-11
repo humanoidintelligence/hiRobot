@@ -162,7 +162,9 @@ class Kinematics:
         """Load ``path`` (``~`` expanded). ``backend``: ``"numpy"`` (default) or ``"mujoco"``."""
         path = os.path.expanduser(str(path))
         if not os.path.isfile(path):
-            raise FileNotFoundError(f"MJCF model not found: {path}")
+            from hirobot.assets import fetch_hint
+
+            raise FileNotFoundError(f"MJCF model not found: {path}. {fetch_hint(path)}")
         if backend == "mujoco":
             return _MujocoKinematics(path)
         if backend != "numpy":

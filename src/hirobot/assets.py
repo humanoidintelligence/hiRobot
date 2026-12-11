@@ -25,7 +25,7 @@ REPO_ID = "humanoidintelligence/hirobot-assets"
 REPO_ENV = "HIROBOT_ASSETS_REPO"
 # A tag, not a branch, so a later upload never changes what a given hiRobot version
 # downloads. Every copy of the dataset carries the same tags on the same files.
-REVISION = "v2"
+REVISION = "v3"
 
 _DIR = "~/.cache/hirobot/assets"
 
@@ -84,6 +84,7 @@ ASSETS: Dict[str, List[str]] = {
     "camera_realsense": _vendor("cameras/realsense", "realsense2_description",
                                 "RealSense Copyright"),
     "camera_orbbec": _vendor("cameras/orbbec", "orbbec_description", "NOTICE"),
+    "pollen_microduck": _vendor("pollen", "microduck_rl", "LICENSE-MODELS.md"),
 }
 
 # name -> one line on what it is (for `hirobot assets list`).
@@ -100,6 +101,7 @@ DESCRIPTIONS: Dict[str, str] = {
     "camera_zed": "Stereolabs ZED cameras (zed-ros2-description, meshes + xacro)",
     "camera_realsense": "Intel RealSense cameras (realsense2_description, meshes + xacro)",
     "camera_orbbec": "Orbbec cameras (meshes + xacro)",
+    "pollen_microduck": "Pollen Robotics microduck (microduck_rl, MJCF; meshes CC BY-NC-SA 4.0)",
 }
 
 
@@ -178,6 +180,12 @@ def asset_of(path: Union[str, Path]) -> Optional[str]:
 
 def fetch_hint(path: Union[str, Path]) -> str:
     """What to tell someone whose model file ``path`` is missing."""
+    text = os.fspath(path)
+    if text.startswith("pkg://"):
+        # Still the pkg:// path: the package was not found (tree.package_path).
+        package = text[len("pkg://"):].partition("/")[0]
+        return (f"It comes from the Python package {package!r}, which is not installed; "
+                f"install it (pip install {package}).")
     name = asset_of(path)
     if name is None:
         return "See `hirobot assets list` for the models hiRobot can download."

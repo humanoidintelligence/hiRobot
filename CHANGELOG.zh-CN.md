@@ -4,6 +4,27 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.13] - 2026-12-11
+
+新增两台 Pollen Robotics 的小型机器人：Reachy Mini 头部和 microduck 双足，都支持真机和 MuJoCo。两台都还没在真机上跑过。
+
+### 新增
+
+- **Pollen Reachy Mini**：`pollen_reachy_mini`（真机，经 Pollen 的 SDK）和 `pollen_reachy_mini_mujoco`（仿真），本体模型
+  `body/pollen/reachy_mini`（9 个电机关节）。驱动 `pollen_reachy_mini_sdk` 需要新的可选依赖 `reachy_mini`
+  （`reachy-mini>=1.16,<1.17`，Python 3.11+）。天线角度的正负号以模型为准，驱动在和 SDK 之间收发时转换。
+- **Pollen microduck**：`pollen_microduck`（真机，经 Dynamixel）和 `pollen_microduck_mujoco`（仿真，timestep 0.005 s），
+  本体模型 `body/pollen/microduck`（15 个关节）。驱动 `pollen_dynamixel` 一次同步读取全部舵机和 IMU；第一条命令先设增益和目标，
+  再上力矩。鸭子要有行走策略才能站住，比如 hiWBC 的 `microduck_loco`。连接前先停掉机器人自己的 `robotd`。
+- `hirobot assets fetch pollen_microduck` 下载 microduck 的 MJCF（microduck_rl）。网格是 CC BY-NC-SA 4.0 许可，只能非商业使用。
+- 模型路径可以写成 `pkg://<包名>/<路径>`，指向已安装 Python 包里的文件，查找时不导入这个包。Reachy Mini 的 MJCF
+  就是这样从已安装的 `reachy_mini` 包里读取的。
+- [docs/supported_robots.zh-CN.md](docs/supported_robots.zh-CN.md) 和 README 的硬件墙把两台机器人列在"小型机器人"下。
+
+### 变更
+
+- `hirobot.assets.REVISION` 改为 `v3`。资源数据集的 `v3` 和 `v2` 文件相同，只多了 `pollen/`。
+
 ## [0.0.12] - 2026-12-10
 
 ROS 2 驱动断开后不再留下 spin 线程；README 缩短，细节移到 `docs/` 下的三篇新文档。
@@ -401,6 +422,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10

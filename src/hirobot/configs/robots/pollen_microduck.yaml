@@ -1,0 +1,11 @@
+# Pollen Robotics microduck: 15-joint bipedal duck on Dynamixel XL330 servos
+# (pollen_dynamixel).
+#
+# Runs on the toy body by default; on hardware drop the toy override to use the
+# body file's driver, after stopping the robot's own daemon (sudo systemctl stop
+# robotd): it holds the servo bus while it runs.
+
+assembly:
+  name: pollen-microduck
+  parts:
+    body: {from: body/pollen/microduck, overrides: {driver: {type: toy}}}

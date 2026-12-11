@@ -362,9 +362,10 @@ class ModelRef(BaseModel):
     Attributes:
         kind: ``"mjcf"`` or ``"urdf"``: the format of ``path``. A body file whose
             ``model:`` has both gives the MJCF.
-        path: Absolute path of the file, ``~`` expanded. Whether the file exists
-            is not checked; meshes are found the way the format finds them (MJCF
-            ``meshdir``, URDF ``package://`` through ``package_roots``).
+        path: Absolute path of the file, ``~`` expanded; a ``pkg://<package>/...``
+            path stays as written while that package is not installed. Whether the
+            file exists is not checked; meshes are found the way the format finds
+            them (MJCF ``meshdir``, URDF ``package://`` through ``package_roots``).
         package_roots: URDF only: package name -> absolute directory, to resolve
             ``package://<name>/...`` mesh paths. Empty for MJCF.
     """
@@ -378,6 +379,8 @@ class ModelRef(BaseModel):
     @field_validator("path")
     @classmethod
     def _absolute(cls, value: str) -> str:
+        if value.startswith("pkg://"):
+            return value  # its package is not installed (hirobot.loading.tree.package_path)
         path = os.path.expanduser(value)
         if not os.path.isabs(path):
             raise ValueError(f"model path {value!r} must be absolute")
@@ -387,7 +390,8 @@ class ModelRef(BaseModel):
     @classmethod
     def _absolute_roots(cls, value: Dict[str, str]) -> Dict[str, str]:
         out = {str(k): os.path.expanduser(str(v)) for k, v in value.items()}
-        relative = sorted(k for k, v in out.items() if not os.path.isabs(v))
+        relative = sorted(k for k, v in out.items()
+                          if not os.path.isabs(v) and not v.startswith("pkg://"))
         if relative:
             raise ValueError(f"package_roots {relative} must be absolute paths")
         return out

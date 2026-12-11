@@ -11,9 +11,11 @@ from hirobot.drivers.body.agilex.piper_sdk import PiperRobot
 from hirobot.drivers.body.fourier.grx import FourierRobot
 from hirobot.drivers.body.franka.droid import FrankaDroidRobot
 from hirobot.drivers.body.generic.ros2 import Ros2Robot
+from hirobot.drivers.body.pollen.dynamixel import MicroduckRobot
+from hirobot.drivers.body.pollen.reachy_mini_sdk import ReachyMiniRobot
 from hirobot.drivers.body.trossen.dynamixel import WidowXRobot
 from hirobot.drivers.body.unitree.sdk2 import UnitreeRobot
 from hirobot.drivers.body.ur.rtde import URRobot
 
 __all__ = ["UnitreeRobot", "FourierRobot", "URRobot", "FrankaDroidRobot", "AgibotG1Robot", "PiperRobot", "WidowXRobot",
-           "Ros2Robot"]
+           "MicroduckRobot", "Ros2Robot", "ReachyMiniRobot"]

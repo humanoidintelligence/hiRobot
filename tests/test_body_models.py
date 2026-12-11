@@ -1,7 +1,8 @@
-"""Every built-in body's ``model:`` points into the asset dataset and matches the body.
+"""Every built-in body's ``model:`` points into the asset dataset, or into an installed
+Python package (``pkg://``), and matches the body.
 
 The first test needs no download. The second loads each model that is downloaded
-(``hirobot assets fetch --all``) and checks that every joint and every frame / mount
+(``hirobot assets fetch --all``, or the package installed) and checks that every joint and every frame / mount
 link of the body config is in it; missing models are skipped.
 """
 
@@ -12,12 +13,16 @@ import yaml
 
 import hirobot
 from hirobot import assets, available_configs
+from hirobot.loading.tree import PKG_SCHEME, package_path
 
 CONFIGS = Path(hirobot.__file__).parent / "configs"
 BODIES = available_configs("body")
 # Bodies with no model: no MJCF or URDF whose license allows redistribution
 # (see the dataset README's "Not included").
 NO_MODEL = {"body/agibot/g1", "body/agibot/x1"}
+# Bodies whose model ships in the vendor's Python package, not in the dataset (its
+# license is unclear), read with a pkg:// path.
+FROM_PACKAGE = {"body/pollen/reachy_mini"}
 
 
 def _device(name):
@@ -27,7 +32,11 @@ def _device(name):
 def _model_file(name):
     model = _device(name).get("model") or {}
     path = model.get("mjcf") or model.get("urdf")
-    return None if path is None else Path(path).expanduser()
+    if path is None:
+        return None
+    if path.startswith(PKG_SCHEME):
+        return package_path(path)  # still pkg://... while the package is not installed
+    return Path(path).expanduser()
 
 
 def test_every_body_but_agibot_has_a_model_from_the_dataset():
@@ -37,6 +46,11 @@ def test_every_body_but_agibot_has_a_model_from_the_dataset():
             assert path is None, name
             continue
         assert path is not None, f"{name} has no model:"
+        raw = (_device(name)["model"].get("mjcf") or _device(name)["model"].get("urdf"))
+        if name in FROM_PACKAGE:
+            assert raw.startswith(PKG_SCHEME), name
+            continue
+        assert not raw.startswith(PKG_SCHEME), f"{name}: pkg:// model, add it to FROM_PACKAGE"
         assert assets.asset_of(path) is not None, f"{name}: {path} is in no hirobot asset"
 
 
@@ -44,6 +58,10 @@ def test_every_body_but_agibot_has_a_model_from_the_dataset():
 def test_model_has_the_body_joints_and_links(name):
     mujoco = pytest.importorskip("mujoco")
     path = _model_file(name)
+    if isinstance(path, str):
+        if path.startswith(PKG_SCHEME):
+            pytest.skip(f"{path}: {assets.fetch_hint(path)}")
+        path = Path(path)
     if not path.is_file():
         pytest.skip(f"{path} not downloaded; {assets.fetch_hint(path)}")
     m = mujoco.MjModel.from_xml_path(str(path))

@@ -42,6 +42,8 @@ Click a photo for its setup guide.
 <tr><td colspan="5"><b>Cameras</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/unitree.md#head-camera-g1"><img src="../assets/hardware/realsense_d435i.png" width="150" alt="RealSense D435i"></a><br><b>RealSense D435i</b><br><sub>Head, Unitree G1 / H1</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/agibot_g1.md#3-configuration"><img src="../assets/hardware/realsense_d457.png" width="150" alt="RealSense D457"></a><br><b>RealSense D457</b><br><sub>Head, AgiBot G1</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/agibot_g1.md#3-configuration"><img src="../assets/hardware/realsense_d405.png" width="150" alt="RealSense D405"></a><br><b>RealSense D405</b><br><sub>Wrist, AgiBot G1</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/ur.md#l515"><img src="../assets/hardware/realsense_l515.png" width="150" alt="RealSense L515"></a><br><b>RealSense L515</b><br><sub>Lidar depth, any robot</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/franka.md"><img src="../assets/hardware/stereolabs_zed.png" width="150" alt="ZED 2i / ZED Mini"></a><br><b>ZED 2i / ZED Mini</b><br><sub>Stereo depth, any robot</sub><br><sub>✅</sub></td></tr>
 <tr><td align="center" valign="top"><a href="setup/agilex_piper.md#6-orbbec-camera"><img src="../assets/hardware/orbbec_dabai_dc1.png" width="150" alt="Orbbec Dabai DC1"></a><br><b>Orbbec Dabai DC1</b><br><sub>Depth, any robot</sub><br><sub>✅</sub></td></tr>
+<tr><td colspan="5"><b>Small robots</b></td></tr>
+<tr><td align="center" valign="top"><img src="../assets/hardware/pollen_microduck.png" width="150" alt="Pollen microduck"><br><b>Pollen microduck</b><br><sub>15 DoF biped</sub><br><sub>Planned</sub></td><td align="center" valign="top"><img src="../assets/hardware/pollen_reachy_mini.png" width="150" alt="Pollen Reachy Mini"><br><b>Pollen Reachy Mini</b><br><sub>9 DoF head</sub><br><sub>Planned</sub></td></tr>
 </table>
 <!-- hardware-wall:end -->
 
@@ -60,6 +62,8 @@ Click a photo for its setup guide.
 | AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 to AimRT | [agibot_x1.md](setup/agibot_x1.md) | Planned |
 | AgileX ALOHA | 12 | — | — | pyAgxArm | — | Planned |
 | AgileX PiPER | 6 | `agilex_piper` | `agilex_piper_sdk` | piper_sdk | [agilex_piper.md](setup/agilex_piper.md) | ✅ |
+| Pollen microduck | 15 | `pollen_microduck` | `pollen_dynamixel` | dynamixel_sdk (stop the robot's `robotd` first) | — | Planned |
+| Pollen Reachy Mini | 9 | `pollen_reachy_mini` | `pollen_reachy_mini_sdk` | reachy_mini (daemon) | — | Planned |
 | Franka FR3 | 7 | `franka_fr3_droid` | `franka_droid` | zerorpc to a DROID robot server | [franka.md](setup/franka.md) | ✅ |
 | Universal Robots UR5e | 6 | `ur_ur5e`, `ur5e_dual` | `ur_rtde` | ur_rtde | [ur.md](setup/ur.md) | ✅ |
 | Trossen WidowX 250S | 6 | `trossen_wx250s` | `trossen_dynamixel` | dynamixel_sdk | [trossen_wx250s.md](setup/trossen_wx250s.md) | ✅ |
@@ -124,7 +128,7 @@ config. It is used in two ways:
 
 | Use | How | Real robot |
 | --- | --- | --- |
-| On its own | A `*_mujoco` config (`unitree_g1_mujoco`, `unitree_g1_mujoco_standing`, `unitree_g1_dex3_mujoco`, `ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco`), or your config plus a `sim/mujoco/...` overlay | None |
+| On its own | A `*_mujoco` config (`unitree_g1_mujoco`, `unitree_g1_mujoco_standing`, `unitree_g1_dex3_mujoco`, `ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco`, `pollen_microduck_mujoco`, `pollen_reachy_mini_mujoco`), or your config plus a `sim/mujoco/...` overlay | None |
 | Rehearsal | [`examples/rehearse_in_sim.py`](../examples/rehearse_in_sim.py): read the real robot's pose once, start a `*_mujoco` robot from it with `set_state`, and run the motion there before it is sent | Read-only |
 
 The models are not shipped with hiRobot. `hirobot assets fetch NAME` (`pip install
@@ -140,6 +144,7 @@ is downloaded:
 | [Wiki-GRx-Models](https://github.com/FFTAI/Wiki-GRx-Models) | `fourier_gr1`, `fourier_gr2` | Fourier GR1T1, GR1T2, GR2 (GPL-3.0) |
 | Inspire | `inspire_rh56dfx` | RH56DFX hands (URDF) |
 | Camera vendors | `camera_zed`, `camera_realsense`, `camera_orbbec` | Camera meshes |
+| [microduck_rl](https://github.com/pollen-robotics/microduck_rl) | `pollen_microduck` | Pollen microduck (MJCF Apache-2.0; meshes CC BY-NC-SA 4.0, non-commercial) |
 
 Every built-in body except the AgiBot ones names its model in its device file
 (`model:`), so `hirobot.model_path` finds it after the download:
@@ -153,6 +158,8 @@ Every built-in body except the AgiBot ones names its model in its device file
 | Franka FR3 | MuJoCo Menagerie `franka_fr3`, a copy with the joints renamed to `joint1`...`joint7` (`fr3_hirobot.xml`) | None yet |
 | Unitree H1 with Inspire hands | unitree_ros `h1_with_hand.xml`, the waist renamed at load (`model: joint_names`); the hands' `joint_map` drives the 12 finger joints of each | None yet |
 | Fourier GR1T1, GR1T2 | Fourier's URDF (no MJCF exists) | None: the shared simulation (`sim:`) compiles the URDF with position motors; `safety.sim_check` needs an MJCF |
+| Pollen microduck | microduck_rl `scene.xml` (robot with its floor) | `pollen_microduck_mujoco`; it needs a walking policy to stand, e.g. hiWBC's `microduck_loco` |
+| Pollen Reachy Mini | Pollen's `reachy_mini.xml`, read from the installed `reachy_mini` package (`pkg://`), not in the asset dataset | `pollen_reachy_mini_mujoco` (`pip install reachy-mini`) |
 | AgiBot G1, X1 | None: no model whose license allows redistribution | None |
 
 The other humanoids have no `*_mujoco` config because no source gives gains that hold them up.

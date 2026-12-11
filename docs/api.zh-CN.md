@@ -322,6 +322,8 @@ entry-point 组添加驱动；它们与内置驱动一起加载。厂商 SDK 在
 | `franka_droid` | `FrankaDroidRobot` | `drivers/body/franka/droid/` | 走 DROID 机器人服务（zerorpc）的 Franka FR3 和夹爪 |
 | `ur_rtde` | `URRobot` | `drivers/body/ur/rtde/` | Universal Robots UR5e |
 | `agilex_piper_sdk` | `PiperRobot` | `drivers/body/agilex/piper_sdk/` | AgileX PiPER 及其夹爪，走 SocketCAN（`piper_sdk`） |
+| `pollen_dynamixel` | `MicroduckRobot` | `drivers/body/pollen/dynamixel/` | Pollen Robotics microduck，15 个 XL330 舵机和 IMU 板在同一条 Dynamixel 总线上（`dynamixel_sdk`）。先停掉机器人上的 `robotd`。未在硬件上运行过 |
+| `pollen_reachy_mini_sdk` | `ReachyMiniRobot` | `drivers/body/pollen/reachy_mini_sdk/` | Pollen Robotics Reachy Mini，9 个电机关节，经它的 daemon（`reachy_mini`，Python 3.11+）。未在硬件上运行过 |
 
 每个硬件驱动的构造参数见其[设置指南](setup/README.zh-CN.md)。
 
@@ -1203,6 +1205,10 @@ driver: {type: ur_rtde}     # 注册的驱动名 + 它的构造参数
 `package_roots` 里的）按设备文件所在目录展开。仿真、`mujoco` 驱动和 `mink_ik` 需要 `mjcf`，只有 `urdf`
 的本体在那里会被拒绝。`kp`、`kd`、`armature`、`home` 设置 `mujoco` 本体的增益、armature 和初始姿态。
 `joint_names`（模型关节 -> 新名字）在模型编译前给 MJCF 关节改名，引用它们的执行器一起改。
+
+| 路径写法 | 示例 | 解析为 |
+| --- | --- | --- |
+| `pkg://<package>/<path>` | `pkg://reachy_mini/descriptions/reachy_mini/mjcf/reachy_mini.xml` | 已安装的 Python 包 `<package>` 里的这个文件（`mjcf`、`urdf`、`package_roots` 都可用）。用 `importlib.util.find_spec` 找包，不 import 它。包没装时路径保持原样，配置照常加载，打开模型时抛 `FileNotFoundError` 并提示 `pip install`。指向包外的路径（`..`、`//`）报错 |
 
 相机文件带 `width` / `height` / `fps` / `depth` / `fovy` / `intrinsics`（`{fx, fy, cx, cy}`，可选 `width`、`height`、`model`、`coeffs`）；末端执行器文件带 `interface`（`joints` 或
 `opening`）、`joints`、`tcp`；麦克风或扬声器只带 `driver`。

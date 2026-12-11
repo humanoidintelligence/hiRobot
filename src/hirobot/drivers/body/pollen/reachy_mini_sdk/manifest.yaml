@@ -1,0 +1,10 @@
+# Drivers registered here: pollen_reachy_mini_sdk
+sdk:
+  - distribution: reachy-mini
+    module: reachy_mini
+    minimum: "1.16.0"
+    install: pip install 'hirobot[reachy_mini]'  (Python 3.11+)
+# Not run on hardware yet. The driver calls the SDK's private
+# ReachyMini._set_joint_positions; driver.SDK_BELOW is the first version it refuses.
+verified: []
+maintainers: []

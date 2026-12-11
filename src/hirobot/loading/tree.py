@@ -632,11 +632,61 @@ def _model(value: Any, base: Path, where: str) -> Dict[str, Any]:
     return out
 
 
+#: Prefix of a model path inside an installed Python package: ``pkg://<package>/<path>``.
+PKG_SCHEME = "pkg://"
+
+
 def _path_from(path: str, base: Path) -> str:
-    """A relative file path taken from ``base``; ``~`` and absolute paths unchanged."""
+    """A relative file path taken from ``base``; ``~``, absolute and ``pkg://`` paths
+    are not (a ``pkg://`` path is resolved by :func:`package_path`)."""
+    if path.startswith(PKG_SCHEME):
+        return package_path(path)
     if path.startswith(("/", "~")):
         return path
     return str(base / path)
+
+
+def split_package_path(path: str) -> Tuple[str, str]:
+    """``pkg://<package>/<path>`` as ``(package, path)``.
+
+    Raises:
+        ValueError: ``path`` is not of that form (``package`` a top-level module
+            name, ``path`` relative and inside the package).
+    """
+    rest = path[len(PKG_SCHEME):] if path.startswith(PKG_SCHEME) else ""
+    package, _, rel = rest.partition("/")
+    parts = rel.split("/")
+    if not package.isidentifier() or not rel or rel.startswith("/") or ".." in parts:
+        raise ValueError(f"model path {path!r} must be pkg://<package>/<path inside it>, "
+                         "the package a top-level module name "
+                         "(pkg://reachy_mini/descriptions/reachy_mini/mjcf/scene.xml)")
+    return package, rel
+
+
+def package_path(path: str) -> str:
+    """The file a ``pkg://<package>/<path>`` model path names, in the installed package.
+
+    The package is found with :func:`importlib.util.find_spec`, which does not import
+    it. When it is not installed the path comes back as written: loading a config
+    never fails for it, and opening the model then fails with an install hint
+    (:func:`hirobot.assets.fetch_hint`). Whether the file exists is not checked.
+
+    Raises:
+        ValueError: ``path`` is malformed (:func:`split_package_path`).
+    """
+    import importlib.util
+
+    package, rel = split_package_path(path)
+    try:
+        spec = importlib.util.find_spec(package)
+    except (ImportError, ValueError):
+        spec = None
+    roots = list(spec.submodule_search_locations or []) if spec is not None else []
+    if not roots:
+        return path  # not installed, or a plain module with no directory
+    # A namespace package can span several directories: the first that has the file.
+    found = [r for r in roots if os.path.exists(os.path.join(r, rel))]
+    return os.path.join(found[0] if found else roots[0], rel)
 
 
 def _with_paths(collision: Dict[str, Any], base: Path) -> Dict[str, Any]:

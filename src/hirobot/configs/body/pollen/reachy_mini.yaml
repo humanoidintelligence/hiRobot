@@ -1,0 +1,47 @@
+# Pollen Robotics Reachy Mini: a desktop head on a turning body (pollen_reachy_mini_sdk).
+#
+# The 9 motors, in the SDK's order (reachy_mini 1.16, ReachyMini.get_current_joint_positions,
+# _set_joint_positions): yaw_body (the body turns about z), stewart_1..6 (the six servo
+# horns of the Stewart platform that holds the head), right_antenna, left_antenna (rad).
+# The head itself has no joint of its own: it is a closed linkage, its pose set by the
+# six stewart angles (the SDK's inverse kinematics computes them from a head pose).
+# hiRobot drives the 9 motor angles; there is no head-pose end-effector.
+#
+# Antennas are [right, left], as in the SDK and the MJCF. Their sign follows the MJCF's
+# joint axes, which is the negative of the SDK's: Reachy Mini's own MuJoCo backend
+# writes ctrl = -target and reads -qpos for both antennas (daemon/backend/mujoco/
+# backend.py), and the same angle drawn with the model is the SDK's angle negated. So
+# that one value means one pose in simulation, on the robot and in model kinematics,
+# hiRobot uses the model's sign and the real driver negates the antennas to and from the
+# SDK. Example: the SDK's sleep pose antennas [-3.05, 3.05] are [3.05, -3.05] here.
+# yaw_body and stewart_* have the same sign in both.
+#
+# Limits: yaw_body and stewart_* are the MJCF's joint ranges (Pollen's
+# reachy_mini.xml); the antennas turn freely in the model, and their range here is the
+# SDK's sleep pose (+-3.05 rad) widened to +-pi.
+
+device: body
+control_hz: 50
+floating_base: false
+joints:
+  - {name: yaw_body,      position_limit: [-2.792526803190975, 2.792526803190879]}
+  - {name: stewart_1,     position_limit: [-0.837758040957278, 1.396263401595464]}
+  - {name: stewart_2,     position_limit: [-1.396263401595464, 1.221730476396031]}
+  - {name: stewart_3,     position_limit: [-0.837758040957278, 1.396263401595464]}
+  - {name: stewart_4,     position_limit: [-1.396263401595464, 0.837758040957278]}
+  - {name: stewart_5,     position_limit: [-1.221730476396031, 1.396263401595464]}
+  - {name: stewart_6,     position_limit: [-1.396263401595464, 0.837758040957278]}
+  - {name: right_antenna, position_limit: [-3.141592653589793, 3.141592653589793]}
+  - {name: left_antenna,  position_limit: [-3.141592653589793, 3.141592653589793]}
+
+# The MJCF ships inside the reachy_mini package (descriptions/reachy_mini/mjcf/), and
+# hiRobot does not redistribute it: Pollen's README puts hardware design files under
+# CC BY-NC-SA, and whether the meshes count is open (pollen-robotics/reachy_mini#1435).
+# Install the SDK (pip install reachy-mini) and pkg:// finds the file in it. Gains are
+# the MJCF's position actuators (kp 10, kv 0.1, +-20 N m).
+model:
+  mjcf: pkg://reachy_mini/descriptions/reachy_mini/mjcf/reachy_mini.xml
+  kp: [10, 10, 10, 10, 10, 10, 10, 10, 10]
+  kd: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+
+driver: {type: pollen_reachy_mini_sdk}

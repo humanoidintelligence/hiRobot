@@ -5,6 +5,37 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.13] - 2026-12-11
+
+Two small Pollen Robotics robots: the Reachy Mini head and the microduck biped,
+each on real hardware and in MuJoCo. Neither has been run on hardware yet.
+
+### Added
+
+- **Pollen Reachy Mini**: `pollen_reachy_mini` (real robot, through Pollen's SDK)
+  and `pollen_reachy_mini_mujoco` (simulation), with the body model
+  `body/pollen/reachy_mini` (9 motor joints). The driver `pollen_reachy_mini_sdk`
+  needs the new `reachy_mini` extra (`reachy-mini>=1.16,<1.17`, Python 3.11+).
+  Antenna angles use the model's sign; the driver converts to and from the SDK's.
+- **Pollen microduck**: `pollen_microduck` (real robot, over Dynamixel) and
+  `pollen_microduck_mujoco` (simulation, timestep 0.005 s), with the body model
+  `body/pollen/microduck` (15 joints). The driver `pollen_dynamixel` reads all
+  servos and the IMU in one sync read, and the first command sets gains and goals
+  before torque is turned on. The duck needs a walking policy to stand, for
+  example hiWBC's `microduck_loco`. Stop the robot's own `robotd` before connecting.
+- `hirobot assets fetch pollen_microduck` downloads the microduck MJCF
+  (microduck_rl). Its meshes are CC BY-NC-SA 4.0, for non-commercial use only.
+- Model paths can be `pkg://<package>/<path>`: a file inside an installed Python
+  package, found without importing it. Reachy Mini's MJCF is read this way from the
+  installed `reachy_mini` package.
+- [docs/supported_robots.md](docs/supported_robots.md) and the README hardware wall
+  list both robots under "Small robots".
+
+### Changed
+
+- `hirobot.assets.REVISION` is `v3`. The asset dataset at `v3` has the same files
+  as `v2`, plus `pollen/`.
+
 ## [0.0.12] - 2026-12-10
 
 The ROS 2 driver no longer leaves its spin thread running after it disconnects,
@@ -623,6 +654,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11
 [0.0.10]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.9...v0.0.10

@@ -1,0 +1,7 @@
+# Drivers registered here: pollen_dynamixel
+sdk:
+  - distribution: dynamixel_sdk
+    module: dynamixel_sdk
+    install: pip install dynamixel_sdk
+verified: []
+maintainers: []

@@ -38,6 +38,8 @@
 <tr><td colspan="5"><b>摄像头</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/unitree.zh-CN.md#头部相机g1"><img src="../assets/hardware/realsense_d435i.png" width="150" alt="RealSense D435i"></a><br><b>RealSense D435i</b><br><sub>头部，Unitree G1 / H1</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/agibot_g1.zh-CN.md#3-配置"><img src="../assets/hardware/realsense_d457.png" width="150" alt="RealSense D457"></a><br><b>RealSense D457</b><br><sub>头部，AgiBot G1</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/agibot_g1.zh-CN.md#3-配置"><img src="../assets/hardware/realsense_d405.png" width="150" alt="RealSense D405"></a><br><b>RealSense D405</b><br><sub>腕部，AgiBot G1</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/ur.zh-CN.md#l515"><img src="../assets/hardware/realsense_l515.png" width="150" alt="RealSense L515"></a><br><b>RealSense L515</b><br><sub>激光雷达深度，任意机器人</sub><br><sub>✅</sub></td><td align="center" valign="top"><a href="setup/franka.zh-CN.md"><img src="../assets/hardware/stereolabs_zed.png" width="150" alt="ZED 2i / ZED Mini"></a><br><b>ZED 2i / ZED Mini</b><br><sub>双目深度，任意机器人</sub><br><sub>✅</sub></td></tr>
 <tr><td align="center" valign="top"><a href="setup/agilex_piper.zh-CN.md#6-orbbec-相机"><img src="../assets/hardware/orbbec_dabai_dc1.png" width="150" alt="Orbbec Dabai DC1"></a><br><b>Orbbec Dabai DC1</b><br><sub>深度，任意机器人</sub><br><sub>✅</sub></td></tr>
+<tr><td colspan="5"><b>小型机器人</b></td></tr>
+<tr><td align="center" valign="top"><img src="../assets/hardware/pollen_microduck.png" width="150" alt="Pollen microduck"><br><b>Pollen microduck</b><br><sub>15 自由度双足</sub><br><sub>计划中</sub></td><td align="center" valign="top"><img src="../assets/hardware/pollen_reachy_mini.png" width="150" alt="Pollen Reachy Mini"><br><b>Pollen Reachy Mini</b><br><sub>9 自由度头部</sub><br><sub>计划中</sub></td></tr>
 </table>
 <!-- hardware-wall:end -->
 
@@ -56,6 +58,8 @@
 | AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 连到 AimRT | [agibot_x1.zh-CN.md](setup/agibot_x1.zh-CN.md) | 计划中 |
 | AgileX ALOHA | 12 | — | — | pyAgxArm | — | 计划中 |
 | AgileX PiPER | 6 | `agilex_piper` | `agilex_piper_sdk` | piper_sdk | [agilex_piper.zh-CN.md](setup/agilex_piper.zh-CN.md) | ✅ |
+| Pollen microduck | 15 | `pollen_microduck` | `pollen_dynamixel` | dynamixel_sdk（先停掉机器人上的 `robotd`） | — | 计划中 |
+| Pollen Reachy Mini | 9 | `pollen_reachy_mini` | `pollen_reachy_mini_sdk` | reachy_mini（daemon） | — | 计划中 |
 | Franka FR3 | 7 | `franka_fr3_droid` | `franka_droid` | zerorpc 连 DROID 机器人服务 | [franka.zh-CN.md](setup/franka.zh-CN.md) | ✅ |
 | Universal Robots UR5e | 6 | `ur_ur5e`, `ur5e_dual` | `ur_rtde` | ur_rtde | [ur.zh-CN.md](setup/ur.zh-CN.md) | ✅ |
 | Trossen WidowX 250S | 6 | `trossen_wx250s` | `trossen_dynamixel` | dynamixel_sdk | [trossen_wx250s.zh-CN.md](setup/trossen_wx250s.zh-CN.md) | ✅ |
@@ -114,7 +118,7 @@ MuJoCo 机器人运行与真机相同的 `Robot` 接口、安全门和 `layers:`
 
 | 用法 | 方式 | 真机 |
 | --- | --- | --- |
-| 单独运行 | 一份 `*_mujoco` 配置（`unitree_g1_mujoco`、`unitree_g1_mujoco_standing`、`unitree_g1_dex3_mujoco`、`ur_ur5e_mujoco`、`agilex_piper_mujoco`、`trossen_wx250s_mujoco`），或你的配置加一个 `sim/mujoco/...` 覆盖层 | 无 |
+| 单独运行 | 一份 `*_mujoco` 配置（`unitree_g1_mujoco`、`unitree_g1_mujoco_standing`、`unitree_g1_dex3_mujoco`、`ur_ur5e_mujoco`、`agilex_piper_mujoco`、`trossen_wx250s_mujoco`、`pollen_microduck_mujoco`、`pollen_reachy_mini_mujoco`），或你的配置加一个 `sim/mujoco/...` 覆盖层 | 无 |
 | 预演 | [`examples/rehearse_in_sim.py`](../examples/rehearse_in_sim.py)：读取一次真机姿态，用 `set_state` 让一个 `*_mujoco` 机器人从这个姿态起步，动作发出之前先在那里运行 | 只读 |
 
 模型不随 hiRobot 发布。`hirobot assets fetch NAME`（`pip install 'hirobot[assets]'`）从
@@ -128,6 +132,7 @@ Hugging Face 数据集 `humanoidintelligence/hirobot-assets` 把它们连同许�
 | [Wiki-GRx-Models](https://github.com/FFTAI/Wiki-GRx-Models) | `fourier_gr1`、`fourier_gr2` | Fourier GR1T1、GR1T2、GR2（GPL-3.0） |
 | Inspire | `inspire_rh56dfx` | RH56DFX 灵巧手（URDF） |
 | 相机厂商 | `camera_zed`、`camera_realsense`、`camera_orbbec` | 相机网格 |
+| [microduck_rl](https://github.com/pollen-robotics/microduck_rl) | `pollen_microduck` | Pollen microduck（MJCF 是 Apache-2.0；网格是 CC BY-NC-SA 4.0，不可商用） |
 
 除 AgiBot 外，每个内置 body 都在设备文件里写了模型（`model:`），下载后
 `hirobot.model_path` 就能找到：
@@ -141,6 +146,8 @@ Hugging Face 数据集 `humanoidintelligence/hirobot-assets` 把它们连同许�
 | Franka FR3 | MuJoCo Menagerie `franka_fr3`，关节改名为 `joint1`…`joint7` 的副本（`fr3_hirobot.xml`） | 暂无 |
 | Unitree H1（带 Inspire 手） | unitree_ros `h1_with_hand.xml`，加载时把腰关节改名（`model: joint_names`）；手的 `joint_map` 驱动每只手的 12 个手指关节 | 暂无 |
 | Fourier GR1T1、GR1T2 | Fourier 的 URDF（没有 MJCF） | 无：共享仿真（`sim:`）会编译 URDF 并加位置电机；`safety.sim_check` 需要 MJCF |
+| Pollen microduck | microduck_rl 的 `scene.xml`（机器人带地面） | `pollen_microduck_mujoco`；要有走路策略才站得住，比如 hiWBC 的 `microduck_loco` |
+| Pollen Reachy Mini | Pollen 的 `reachy_mini.xml`，从已安装的 `reachy_mini` 包里读取（`pkg://`），不在资源数据集里 | `pollen_reachy_mini_mujoco`（`pip install reachy-mini`） |
 | AgiBot G1、X1 | 无：没有许可证允许转载的模型 | 无 |
 
 其他人形机器人没有 `*_mujoco` 配置，因为没有哪个来源给出能让它们站住的增益。机械臂配置里夹爪不受指令控制：

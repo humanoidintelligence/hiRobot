@@ -1,0 +1,19 @@
+# Pollen Robotics Reachy Mini in MuJoCo, no hardware needed.
+#
+# The whole robot pollen_reachy_mini in the shared simulation (sim:), its model taken
+# from the installed reachy_mini package (body/pollen/reachy_mini.yaml, model.mjcf is a
+# pkg:// path; hiRobot does not ship it). Install the package first; its MJCF needs no
+# daemon and no Python 3.11 to be read, only to be found:
+#
+#   pip install reachy-mini
+#
+# The six stewart joints close the head's linkage through the model's equality
+# constraints, so the head pose follows them as on the robot.
+#
+# make_robot("pollen_reachy_mini_mujoco", sim=False) builds the real robot instead.
+
+defaults: [robots/pollen_reachy_mini]
+
+sim:
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 1.0

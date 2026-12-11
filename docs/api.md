@@ -393,6 +393,8 @@ which first calls `require_sdk` (below).
 | `franka_droid` | `FrankaDroidRobot` | `drivers/body/franka/droid/` | Franka FR3 and its gripper behind a DROID robot server (zerorpc) |
 | `ur_rtde` | `URRobot` | `drivers/body/ur/rtde/` | Universal Robots UR5e |
 | `agilex_piper_sdk` | `PiperRobot` | `drivers/body/agilex/piper_sdk/` | AgileX PiPER and its gripper over SocketCAN (`piper_sdk`) |
+| `pollen_dynamixel` | `MicroduckRobot` | `drivers/body/pollen/dynamixel/` | Pollen Robotics microduck, 15 XL330 servos and its IMU board on one Dynamixel bus (`dynamixel_sdk`). Stop the robot's `robotd` first. Not run on hardware |
+| `pollen_reachy_mini_sdk` | `ReachyMiniRobot` | `drivers/body/pollen/reachy_mini_sdk/` | Pollen Robotics Reachy Mini, 9 motor joints, through its daemon (`reachy_mini`, Python 3.11+). Not run on hardware |
 
 Constructor arguments of each hardware driver are documented in its
 [setup guide](setup/README.md).
@@ -1432,6 +1434,10 @@ driver: {type: ur_rtde}     # registered driver name + its constructor kwargs
 ```
 
 `model:` needs `mjcf` or `urdf`; with both, `Embodiment.model` gives the MJCF. Relative paths (also in `package_roots`) are taken from the device file's directory. The simulation, the `mujoco` driver and `mink_ik` need `mjcf`; a body with only a `urdf` is refused there. `kp`, `kd`, `armature`, `home` set the `mujoco` body's gains, armature and start pose. `joint_names` (model joint -> new name) renames MJCF joints before the model compiles, with the actuators that name them.
+
+| Path form | Example | Resolved to |
+| --- | --- | --- |
+| `pkg://<package>/<path>` | `pkg://reachy_mini/descriptions/reachy_mini/mjcf/reachy_mini.xml` | That file inside the installed Python package `<package>` (`mjcf`, `urdf`, `package_roots`). The package is found with `importlib.util.find_spec` and not imported. Not installed: the path stays as written, the config still loads, and opening the model raises `FileNotFoundError` with a `pip install` hint. A path outside the package (`..`, `//`) is an error |
 
 A camera file carries `width` / `height` / `fps` / `depth` / `fovy` /
 `intrinsics` (`{fx, fy, cx, cy}`, optional `width`, `height`, `model`, `coeffs`); an

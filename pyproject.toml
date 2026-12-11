@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hirobot"
-version = "0.0.12"
+version = "0.0.13"
 description = "A unified interface layer for controlling diverse robots."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -57,6 +57,11 @@ ik = ["mink>=1.4; python_version >= '3.11'", "mujoco>=3.16; python_version >= '3
 record = ["pyarrow>=12", "av>=12.0"]
 # Downloading the simulation models (hirobot/assets.py, `hirobot assets fetch`).
 assets = ["huggingface_hub>=0.23"]
+# Pollen Reachy Mini: the SDK for the real robot (drivers/body/pollen/reachy_mini_sdk/)
+# and the MJCF the simulation reads from it (pkg://reachy_mini/...). The SDK needs
+# Python 3.11+; the range is the one the driver's private-API call was read against.
+# Not in all: it pulls in the SDK's media stack (GStreamer bindings, OpenCV).
+reachy_mini = ["reachy-mini>=1.16,<1.17; python_version >= '3.11'"]
 # Every extra above (not dev): what the README's install line uses. About 1 GB
 # installed (opencv, pyarrow, PyAV and scipy are most of it); pick single extras
 # for a smaller install.

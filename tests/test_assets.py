@@ -67,6 +67,9 @@ DATASET = [
     "cameras/realsense/SOURCE.md", "cameras/realsense/realsense2_description/urdf/_d435.urdf.xacro",
     "cameras/orbbec/LICENSE", "cameras/orbbec/NOTICE", "cameras/orbbec/SOURCE.md",
     "cameras/orbbec/orbbec_description/urdf/dabai_dc1.urdf.xacro",
+    "pollen/LICENSE", "pollen/LICENSE-MODELS.md", "pollen/SOURCE.md",
+    "pollen/microduck_rl/src/mjlab_microduck/robot/microduck/scene.xml",
+    "pollen/microduck_rl/src/mjlab_microduck/robot/microduck/assets/22x16x4_bearing__configuration__22x16x4_sealed.stl",
 ]
 _LEGAL = ("LICENSE", "SOURCE.md", "README.md", "NOTICE", "RealSense Copyright")
 

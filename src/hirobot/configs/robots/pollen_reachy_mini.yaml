@@ -1,0 +1,16 @@
+# Pollen Robotics Reachy Mini: the head, its turning body and the two antennas, over
+# the reachy_mini SDK's daemon (pollen_reachy_mini_sdk). The robot's camera,
+# microphones and speaker are not attached yet.
+#
+# Needs Python 3.11+ and pip install 'hirobot[reachy_mini]'. Start the daemon first
+# (reachy-mini-daemon on a Lite; it runs on the robot on a Wireless) and set
+# driver.host if it is not on this computer. pollen_reachy_mini_mujoco runs the same robot
+# in MuJoCo.
+#
+# Runs on the toy body by default; on hardware drop the toy override to use the
+# body file's driver.
+
+assembly:
+  name: pollen-reachy-mini
+  parts:
+    body: {from: body/pollen/reachy_mini, overrides: {driver: {type: toy}}}

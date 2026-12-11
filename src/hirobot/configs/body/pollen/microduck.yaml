@@ -1,0 +1,55 @@
+# Pollen Robotics microduck: a 15-joint bipedal duck (~0.8 kg, ~0.25 m tall)
+# on Dynamixel XL330 servos.
+#
+# Joint names and order follow JOINT_NAMES in pollen-robotics/microduck
+# (duck-ipc-proto/src/lib.rs, commit f18bcba): left leg (5), neck and head (4),
+# mouth, right leg (5). The walking policies drive the 14 joints other than
+# mouth. Servo IDs (driver.servo_ids) are JOINT_IDS from the same file.
+# position_limit, axis and parent_link are the MJCF's (microduck_rl
+# robot_groundcontact.xml, commit 5cb94ac). torque_limit is its actuator
+# forcerange (0.96 N·m, the XL330 model). Every axis is the joint frame's z:
+# the Onshape export orients each joint frame along its axis.
+
+device: body
+control_hz: 50
+floating_base: true
+
+joints:
+  - {name: left_hip_yaw,    position_limit: [-0.4363, 0.5236], torque_limit: 0.96, axis: [0, 0, 1], parent_link: trunk_base}  # id 20
+  - {name: left_hip_roll,   position_limit: [-0.3840, 0.3840], torque_limit: 0.96, axis: [0, 0, 1], parent_link: yaw2roll}  # 21
+  - {name: left_hip_pitch,  position_limit: [-1.5708, 1.5708], torque_limit: 0.96, axis: [0, 0, 1], parent_link: hip_l}  # 22
+  - {name: left_knee,       position_limit: [-1.5708, 1.5708], torque_limit: 0.96, axis: [0, 0, 1], parent_link: upper_leg_left}  # 23
+  - {name: left_ankle,      position_limit: [-1.5708, 1.5708], torque_limit: 0.96, axis: [0, 0, 1], parent_link: leg_left}  # 24
+  - {name: neck_pitch,      position_limit: [-1.5708, 1.0472], torque_limit: 0.96, axis: [0, 0, 1], parent_link: trunk_base}  # 30
+  - {name: head_pitch,      position_limit: [-1.5708, 1.5708], torque_limit: 0.96, axis: [0, 0, 1], parent_link: cable_guide}  # 31
+  - {name: head_yaw,        position_limit: [-2.9671, 2.9671], torque_limit: 0.96, axis: [0, 0, 1], parent_link: neck_pitch}  # 32
+  - {name: head_roll,       position_limit: [-0.4363, 0.4363], torque_limit: 0.96, axis: [0, 0, 1], parent_link: yaw_bearing_surface}  # 33
+  - {name: mouth,           position_limit: [-0.0873, 0.5236], torque_limit: 0.96, axis: [0, 0, 1], parent_link: bottom_head_shell}  # 34
+  - {name: right_hip_yaw,   position_limit: [-0.5236, 0.4363], torque_limit: 0.96, axis: [0, 0, 1], parent_link: trunk_base}  # 10
+  - {name: right_hip_roll,  position_limit: [-0.3840, 0.3840], torque_limit: 0.96, axis: [0, 0, 1], parent_link: yaw2roll_2}  # 11
+  - {name: right_hip_pitch, position_limit: [-1.5708, 1.5708], torque_limit: 0.96, axis: [0, 0, 1], parent_link: hip_l_2}  # 12
+  - {name: right_knee,      position_limit: [-1.5708, 1.5708], torque_limit: 0.96, axis: [0, 0, 1], parent_link: upper_leg_right}  # 13
+  - {name: right_ankle,     position_limit: [-1.5708, 1.5708], torque_limit: 0.96, axis: [0, 0, 1], parent_link: leg_right}  # 14
+
+# The model is microduck_rl's (Pollen Robotics, commit 5cb94ac), from
+# `hirobot assets fetch pollen_microduck`. Its MJCF is Apache-2.0, its STL meshes
+# CC BY-NC-SA 4.0 (microduck_rl/LICENSE-MODELS.md): non-commercial use only.
+# scene.xml is the robot with its floor (robot_groundcontact.xml), the scene
+# upstream's own simulator (sim/body_server.py) uses. The walking scene
+# (scene_walk.xml) has foot contact too but drops the battery, hip, shin and head
+# collisions, which getting up after a fall needs.
+#
+# Gains are the MJCF's position actuators: kp 0.55 N·m/rad, which upstream fits
+# to the servo firmware's position_p_gain 200, and kv 0 (the joints carry
+# damping 0.053). At these gains the duck does not hold itself up: without a
+# policy it sinks onto its knees within about a second, as upstream's model
+# does. home is DEFAULT_POSITION (duck-control/src/model.rs), the STAND keyframe.
+model:
+  mjcf: ~/.cache/hirobot/assets/pollen/microduck_rl/src/mjlab_microduck/robot/microduck/scene.xml
+  kp: [0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55]
+  kd: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+  home: [0.0, -0.0873, -0.4579, -0.0049, 0.4530,
+         0.3491, 0.3491, 0.0, 0.0, 0.0,
+         0.0, 0.0873, 0.4579, 0.0049, -0.4530]
+
+driver: {type: pollen_dynamixel, port: /dev/ttyS2}

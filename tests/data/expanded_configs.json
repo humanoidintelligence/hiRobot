@@ -296,6 +296,78 @@
    }
   }
  },
+ "robots/pollen_microduck": {
+  "assembly": {
+   "name": "pollen-microduck",
+   "parts": {
+    "body": {
+     "from": "body/pollen/microduck",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/pollen_microduck_mujoco": {
+  "assembly": {
+   "name": "pollen-microduck",
+   "parts": {
+    "body": {
+     "from": "body/pollen/microduck",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "timestep": 0.005,
+   "base_height": {
+    "body": 0.12
+   },
+   "viewer": false,
+   "ramp_seconds": 0.5
+  }
+ },
+ "robots/pollen_reachy_mini": {
+  "assembly": {
+   "name": "pollen-reachy-mini",
+   "parts": {
+    "body": {
+     "from": "body/pollen/reachy_mini",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/pollen_reachy_mini_mujoco": {
+  "assembly": {
+   "name": "pollen-reachy-mini",
+   "parts": {
+    "body": {
+     "from": "body/pollen/reachy_mini",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 1.0
+  }
+ },
  "robots/trossen_aloha": {
   "assembly": {
    "name": "trossen-aloha",

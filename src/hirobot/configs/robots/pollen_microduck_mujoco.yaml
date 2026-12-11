@@ -1,0 +1,20 @@
+# Pollen Robotics microduck in MuJoCo, no hardware needed.
+#
+# The robot from its device file's model: (body/pollen/microduck.yaml: the
+# microduck_rl scene with its floor, the MJCF's gains and the home pose),
+# standing free on that floor. Timestep 0.005 s, what microduck_rl's walking
+# policies were trained at (mjlab's velocity task, decimation 4 for 50 Hz) and
+# what upstream's own simulator sets: its actuator fit and contact parameters
+# are tuned at this step. At the MJCF's gains the duck sinks onto its knees
+# within about a second unless a policy holds it up.
+#
+# The model is not in hirobot-assets (its meshes are non-commercial); see
+# body/pollen/microduck.yaml for where to put it.
+
+defaults: [robots/pollen_microduck]
+
+sim:
+  timestep: 0.005
+  base_height: {body: 0.12}   # STAND keyframe: trunk 0.12 m up, feet on the floor
+  viewer: false               # set true to open the MuJoCo window
+  ramp_seconds: 0.5
