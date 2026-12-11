@@ -37,8 +37,9 @@ def _prepare(mj: Any, spec: Any, body: WorldBody) -> None:
     free = [j for j in spec.joints if j.type == mj.mjtJoint.mjJNT_FREE]
     root = free[0].parent if free else None
     if body.fixed_base:
-        for j in free:
-            spec.delete(j)
+        from hirobot.sim.sim_world import delete_free_joints
+
+        delete_free_joints(mj, spec)
     if body.height is not None and root is not None:
         root.pos = [root.pos[0], root.pos[1], float(body.height)]
 

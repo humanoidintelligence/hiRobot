@@ -229,6 +229,35 @@ def rename_joints(mj: Any, spec: Any, names: Mapping[str, str], where: str) -> N
                 e.name2 = names[e.name2]
 
 
+def delete_free_joints(mj: Any, spec: Any) -> None:
+    """Delete the free joints of ``spec`` (``fixed_base``), and their entries in its keyframes.
+
+    A keyframe lists every joint's qpos and qvel in joint order; one written for the
+    floating model (microduck's ``INIT``, 7 + 15 values) no longer compiles once the free
+    joint is gone. The free joint's 7 qpos and 6 qvel are cut out of each keyframe; the
+    other joints keep their values. A keyframe whose qpos or qvel is not the full length
+    (left empty, so MuJoCo fills it in) is left as it is.
+    """
+    sizes = {mj.mjtJoint.mjJNT_FREE: (7, 6), mj.mjtJoint.mjJNT_BALL: (4, 3)}
+    drop_q, drop_v, nq, nv = [], [], 0, 0
+    for j in spec.joints:
+        q, v = sizes.get(j.type, (1, 1))
+        if j.type == mj.mjtJoint.mjJNT_FREE:
+            drop_q.extend(range(nq, nq + q))
+            drop_v.extend(range(nv, nv + v))
+        nq, nv = nq + q, nv + v
+    if not drop_q:
+        return
+    for key in spec.keys:
+        qpos, qvel = list(key.qpos), list(key.qvel)
+        if len(qpos) == nq:
+            key.qpos = [x for i, x in enumerate(qpos) if i not in drop_q]
+        if len(qvel) == nv:
+            key.qvel = [x for i, x in enumerate(qvel) if i not in drop_v]
+    for j in [j for j in spec.joints if j.type == mj.mjtJoint.mjJNT_FREE]:
+        spec.delete(j)
+
+
 def exclude_hand_contacts(mj: Any, spec: Any, hands: Sequence[Sequence[str]]) -> None:
     """No contacts between the links of one mapped hand (before ``spec`` compiles).
 
@@ -478,8 +507,7 @@ class SimWorld:
         free = [j for j in spec.joints if j.type == mj.mjtJoint.mjJNT_FREE]
         root = free[0].parent if free else None
         if body.fixed_base:
-            for j in free:
-                spec.delete(j)
+            delete_free_joints(mj, spec)
             # Welded, the root body is part of the world body, and MuJoCo does not
             # filter parent-child contacts against the world: collision meshes that
             # overlap at a joint (H1's pelvis and torso_link at waist_yaw) then lock

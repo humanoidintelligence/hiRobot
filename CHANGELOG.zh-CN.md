@@ -4,6 +4,21 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.14] - 2026-12-11
+
+修复关键帧含自由关节的 MuJoCo 模型；支持的机器人页面分开标真机和仿真。
+
+### 修复
+
+- 带关键帧的模型用 `sim.fixed_base` 时不再报 `invalid qpos size`（例如 `pollen_microduck` 配
+  `sim: {fixed_base: [body]}`，hiApp 的仿真模式就是这样设的）。删自由关节时，每个关键帧里它的 7 个 qpos 和 6 个 qvel
+  也一起删掉，其它关节的关键帧值不变。
+
+### 变更
+
+- [docs/supported_robots.zh-CN.md](docs/supported_robots.zh-CN.md) 分开标真机和仿真：✅ 表示真机上跑过或有 `*_mujoco` 配置，
+  ⌛ 表示真机还没在硬件上跑过。
+
 ## [0.0.13] - 2026-12-11
 
 新增两台 Pollen Robotics 的小型机器人：Reachy Mini 头部和 microduck 双足，都支持真机和 MuJoCo。两台都还没在真机上跑过。
@@ -422,6 +437,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11

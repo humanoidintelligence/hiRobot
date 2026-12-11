@@ -5,6 +5,24 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.14] - 2026-12-11
+
+A fix for MuJoCo models whose keyframes include the free joint, and the supported
+robots page marks real robot and simulation support apart.
+
+### Fixed
+
+- `sim.fixed_base` on a model with keyframes no longer fails with `invalid qpos
+  size` (`pollen_microduck` with `sim: {fixed_base: [body]}`, as hiApp's simulation
+  mode sets it). The free joint's 7 qpos and 6 qvel values are now cut out of each
+  keyframe with the joint; the other joints keep their keyframe values.
+
+### Changed
+
+- [docs/supported_robots.md](docs/supported_robots.md) marks the real robot and
+  the simulation apart: ✅ for run on hardware or a `*_mujoco` config, ⌛ for a
+  real robot not yet run on hardware.
+
 ## [0.0.13] - 2026-12-11
 
 Two small Pollen Robotics robots: the Reachy Mini head and the microduck biped,
@@ -654,6 +672,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12
 [0.0.11]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.10...v0.0.11
