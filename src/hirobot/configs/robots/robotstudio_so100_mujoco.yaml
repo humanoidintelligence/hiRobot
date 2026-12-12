@@ -1,0 +1,17 @@
+# The Robot Studio SO-100 (5 DoF) in MuJoCo, no hardware needed.
+#
+# The whole robot robotstudio_so100 in the shared simulation (sim:): the arm from
+# its device file's model: (body/robotstudio/so100.yaml: the MuJoCo Menagerie
+# MJCF, its gains and home pose). The gripper does not move: the simulation does
+# not drive gripper joints, it holds them at their start pose. Fetch the model
+# first:
+#
+#   hirobot assets fetch menagerie_trs_so_arm100
+#
+# make_robot("robotstudio_so100_mujoco", sim=False) builds the real robot instead.
+
+defaults: [robots/robotstudio_so100]
+
+sim:
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 1.0

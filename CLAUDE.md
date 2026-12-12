@@ -72,11 +72,11 @@ Core pieces:
   `audio.py`. An end-effector driver has an interface: `joints` (lists joints, rides
   `joint_target`) or `opening` (no joints, `has_gripper: true`, rides
   `Action.gripper` / `Observation.gripper` in any mode). Concrete drivers live in
-  `drivers/<part>/<SDK vendor>/<SDK or protocol>/` (`robots/unitree/sdk2/`,
+  `drivers/<part>/<SDK vendor>/<SDK or protocol>/` (`body/unitree/sdk2/`,
   `end_effector/unitree/sdk2_handcmd/`, `cameras/unitree/sdk2_videohub/`, ...), each with a
   `driver.py` and a `manifest.yaml` that `connect()` checks via `require_sdk` (`sdk.py`);
-  code shared inside one SDK is in `drivers/_sdk/`. Simulators are in `drivers/sim/` (sim
-  in `toy.py`, mujoco; they set `simulated = True`); stand-in cameras
+  code shared inside one SDK is in `drivers/_sdk/`. Simulators are in `drivers/sim/` (`toy`,
+  `mujoco`; they set `simulated = True`); stand-in cameras
   and audio in `drivers/{camera,audio}/generic/`. Cameras with a `driver:`, end-effectors with a `driver:`, and
   microphones / speakers are attached by `make_robot` via `RobotAssembly` (on simulated
   drivers only the `simulated = True` ones); audio stays out of `Observation`, callers
@@ -93,7 +93,8 @@ Core pieces:
   so the gate is a choke point no caller can bypass.
 - **`SafetyGate` / `SafetyError` (`safety.py`)** — the single enforced check before an
   action reaches hardware. Validates shape / DoF count / finiteness; `joint_limit` and
-  `gripper_range` bounds are opt-in (robots differ, e.g. some grippers use `-1`). Stateful
+  `gripper_range` bounds are opt-in (robots differ, e.g. some grippers use `-1`);
+  `max_base_velocity` `[vx, vy, wz]` clamps `Action.base_velocity` per axis. Stateful
   checks, all off by default: `max_joint_step` (from the last accepted target),
   `max_joint_error` (from the measured pose), `min_battery_soc` / `max_joint_temperature`
   (from `get_status`; refuse everything but `hold()`). Optional `sim_check` (`sim_check.py`,
@@ -175,7 +176,7 @@ Core pieces:
   `tests/data/expanded_configs.json` pins the expanded result.
 - **`DofMap` (`dof.py`)** — reorder joint vectors by name, so one policy drives robots
   with different joint layouts.
-- **Assembly with parts (`assembly.py`, `node.py`, `collision.py`)** — a `RobotAssembly`
+- **Assembly with parts (`robot_assembly.py`, `node.py`, `collision.py`)** — a `RobotAssembly`
   with child parts (`parts=`, `body=None`) drives several complete robots as one `Robot`
   (config `assembly:` with a `parts:` tree); parts nest. `node.py` concatenates joints,
   prefixes keyed fields, converts `ee_poses` into the node's frame by each part's

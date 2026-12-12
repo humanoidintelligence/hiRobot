@@ -1,0 +1,9 @@
+# RoboParty RPO (Roboto Origin): 23-DoF humanoid (6-DoF legs, waist yaw, 5-DoF arms).
+#
+# Runs on the toy body; roboparty_rpo_mujoco runs the model in MuJoCo. hiRobot has no
+# driver for the real robot (docs/setup/roboparty_rpo.md).
+
+assembly:
+  name: roboparty-rpo
+  parts:
+    body: {from: body/roboparty/rpo, overrides: {driver: {type: toy}}}

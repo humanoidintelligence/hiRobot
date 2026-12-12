@@ -25,7 +25,7 @@ REPO_ID = "humanoidintelligence/hirobot-assets"
 REPO_ENV = "HIROBOT_ASSETS_REPO"
 # A tag, not a branch, so a later upload never changes what a given hiRobot version
 # downloads. Every copy of the dataset carries the same tags on the same files.
-REVISION = "v3"
+REVISION = "v4"
 
 _DIR = "~/.cache/hirobot/assets"
 
@@ -61,6 +61,8 @@ _MENAGERIE = {
     "franka_fr3_v2": "Franka FR3 arm, v2 model (MuJoCo Menagerie)",
     "universal_robots_ur5e": "Universal Robots UR5e arm (MuJoCo Menagerie)",
     "trossen_wx250s": "Trossen WidowX 250 S arm (MuJoCo Menagerie)",
+    "robotstudio_so101": "The Robot Studio SO-101 arm (MuJoCo Menagerie)",
+    "trs_so_arm100": "The Robot Studio SO-100 arm (MuJoCo Menagerie)",
     "robotiq_2f85": "Robotiq 2F-85 gripper (MuJoCo Menagerie)",
     "robotiq_2f85_v4": "Robotiq 2F-85 gripper, v4 model (MuJoCo Menagerie)",
     "realsense_d435i": "Intel RealSense D435i camera (MuJoCo Menagerie)",
@@ -85,6 +87,29 @@ ASSETS: Dict[str, List[str]] = {
                                 "RealSense Copyright"),
     "camera_orbbec": _vendor("cameras/orbbec", "orbbec_description", "NOTICE"),
     "pollen_microduck": _vendor("pollen", "microduck_rl", "LICENSE-MODELS.md"),
+    "mondo_beni": _vendor("mondo", "open_beni"),
+    # The robot directory holds <robot>_hirobot.xml (the SDK's floor merged in), which
+    # the configs load; the SDK's own scene <robot>.xml and its environment/ come along.
+    **{f"engineai_{name}": _vendor(
+        "engineai", f"engineai_robotics_native_sdk/assets/resource/robot/{robot}",
+        "engineai_robotics_native_sdk/LICENSE.txt",
+        f"engineai_robotics_native_sdk/assets/resource/{robot}.xml",
+        "engineai_robotics_native_sdk/assets/resource/environment/ground.xml")
+       for name, robot in (("pm01", "pm01_edu"), ("t800", "t800"))},
+    "roboparty_rpo": _vendor("roboparty", "rpo_description"),
+}
+
+# Models the built-in configs read from assets_dir() that the dataset does not carry
+# (their upstream has no LICENSE file): directory under assets_dir() -> how to put it
+# there, as the device file and the setup page say. fetch_hint() names it.
+BY_HAND: Dict[str, str] = {
+    "roboparty/rp1_description": (
+        "RoboParty RP1's model is not in the hiRobot asset dataset (rp1_description has "
+        "no LICENSE file); put it in place by hand: git clone "
+        "https://github.com/Roboparty/rp1_description "
+        "~/.cache/hirobot/assets/roboparty/rp1_description && "
+        "git -C ~/.cache/hirobot/assets/roboparty/rp1_description checkout 93cf6cd "
+        "(docs/setup/roboparty_rp1.md; body/roboparty/rp1.yaml)."),
 }
 
 # name -> one line on what it is (for `hirobot assets list`).
@@ -102,6 +127,10 @@ DESCRIPTIONS: Dict[str, str] = {
     "camera_realsense": "Intel RealSense cameras (realsense2_description, meshes + xacro)",
     "camera_orbbec": "Orbbec cameras (meshes + xacro)",
     "pollen_microduck": "Pollen Robotics microduck (microduck_rl, MJCF; meshes CC BY-NC-SA 4.0)",
+    "mondo_beni": "Mondo Robotics Beni (Open-Beni, MJCF + URDF)",
+    "engineai_pm01": "EngineAI PM01 (engineai_robotics_native_sdk, MJCF + URDF)",
+    "engineai_t800": "EngineAI T800 (engineai_robotics_native_sdk, MJCF + URDF)",
+    "roboparty_rpo": "RoboParty RPO / Roboto Origin (rpo_description, MJCF + URDF)",
 }
 
 
@@ -178,6 +207,18 @@ def asset_of(path: Union[str, Path]) -> Optional[str]:
     return None
 
 
+def _by_hand(path: Union[str, Path]) -> Optional[str]:
+    """How to put ``path`` in place, if it is one of the :data:`BY_HAND` models."""
+    try:
+        rel = Path(path).expanduser().relative_to(assets_dir()).as_posix()
+    except ValueError:
+        return None
+    for directory, how in BY_HAND.items():
+        if rel == directory or rel.startswith(directory + "/"):
+            return how
+    return None
+
+
 def fetch_hint(path: Union[str, Path]) -> str:
     """What to tell someone whose model file ``path`` is missing."""
     text = os.fspath(path)
@@ -188,5 +229,8 @@ def fetch_hint(path: Union[str, Path]) -> str:
                 f"install it (pip install {package}).")
     name = asset_of(path)
     if name is None:
+        by_hand = _by_hand(path)
+        if by_hand is not None:
+            return by_hand
         return "See `hirobot assets list` for the models hiRobot can download."
     return f"Download it with `hirobot assets fetch {name}` (pip install 'hirobot[assets]')."

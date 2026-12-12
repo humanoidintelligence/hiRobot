@@ -1,12 +1,20 @@
 """The robot tools behind the MCP server, independent of the ``mcp`` SDK.
 
 :class:`RobotTools` wraps one :class:`~hirobot.core.robot.Robot`. Every call
-into the robot runs on one thread the tools own (some simulators only work on
-the thread that created them); :meth:`RobotTools.call` is safe from any thread
-or event loop. ``stop`` is the exception: it does not queue behind a running
-call. It bumps a counter at once; a ``send_actions`` submitted before it (running
-or still queued) sees the change before its next step and stops. Then the stop
-itself is queued.
+into the robot runs on one thread, one call at a time; :meth:`RobotTools.call`
+is safe from any thread or event loop. ``stop`` is the exception: it does not
+queue behind a running call. It bumps a counter at once; a ``send_actions``
+submitted before it (running or still queued) sees the change before its next
+step and stops. Then the stop itself is queued.
+
+Which thread: by default a thread the tools own (``hirobot-mcp``). With a
+:class:`CallerThreadExecutor` it is the thread that created the executor, which
+runs the queued calls when it pumps (:meth:`CallerThreadExecutor.run_until`).
+A simulator whose GL context is bound to the thread that created it (LIBERO /
+robosuite with EGL) needs that: called from any other thread it returns
+wrong images (garbled pixels, or the same frame for every camera) and
+raises nothing. So create the executor, and pump it, on the
+thread that created the simulator.
 
 A tool returns a :class:`ToolResult`: a ``code`` (``"OK"`` or an error code from
 :data:`ERROR_CODES`), JSON-able ``data``, ``frames`` (which coordinate frame a
@@ -85,6 +93,159 @@ def error_code(exc: BaseException) -> str:
     return "INTERNAL"
 
 
+class CallerThreadExecutor:
+    """Runs the robot calls of :class:`RobotTools` on the thread that creates it.
+
+    Calls are queued from any thread (the MCP server's) and run, one at a time,
+    only while the owner thread pumps: :meth:`run_until` or :meth:`run_pending`.
+    Create it on the thread that created the simulator and pump there (see the
+    module doc for why a GL-bound simulator needs this).
+
+    A call that is still queued after ``start_timeout`` seconds fails with
+    ``TIMEOUT`` and is dropped (it never runs): the owner stopped pumping. One
+    that has started is waited for. After :meth:`close`, queued calls fail with
+    ``BACKEND_UNAVAILABLE`` and new ones are refused. A call submitted from the
+    owner thread itself runs at once, inline.
+
+    Args:
+        start_timeout: How long a queued call waits for the owner to pick it up;
+            ``None`` waits forever.
+    """
+
+    def __init__(self, *, start_timeout: Optional[float] = 30.0) -> None:
+        self.start_timeout = start_timeout
+        self.owner = threading.get_ident()
+        self._queue: "collections.deque[Tuple[concurrent.futures.Future, Callable[..., Any], tuple]]" = \
+            collections.deque()
+        self._cond = threading.Condition()
+        self._closed = False
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def submit(self, fn: Callable[..., Any], *args: Any) -> "concurrent.futures.Future":
+        """Queue ``fn(*args)`` for the owner thread; safe from any thread."""
+        fut: concurrent.futures.Future = concurrent.futures.Future()
+        with self._cond:
+            if self._closed:
+                raise ToolError("the thread running robot calls has shut down", "BACKEND_UNAVAILABLE")
+            if threading.get_ident() != self.owner:
+                self._queue.append((fut, fn, args))
+                self._cond.notify_all()
+                return fut
+        fut.set_running_or_notify_cancel()  # the owner itself: run it now, inline
+        _run_into(fut, fn, args)
+        return fut
+
+    def run_pending(self) -> int:
+        """Run the calls queued now, without waiting for more. Returns how many ran.
+
+        Must be called on the owner thread.
+        """
+        self._check_owner()
+        with self._cond:
+            n = len(self._queue)
+        ran = 0
+        for _ in range(n):
+            with self._cond:
+                if self._closed or not self._queue:
+                    break
+                fut, fn, args = self._queue.popleft()
+            ran += self._run_one(fut, fn, args)
+        return ran
+
+    def run_until(self, stop: Any = None, timeout: Optional[float] = None,
+                  poll: float = 0.05) -> int:
+        """Run queued calls on this thread until ``stop``, ``timeout`` or :meth:`close`.
+
+        Args:
+            stop: A ``threading.Event`` or a no-argument callable; the loop ends
+                once it is set or returns true (checked between calls, and at
+                least every ``poll`` seconds while idle). ``None``: until
+                ``timeout`` or :meth:`close`. Calls still queued then stay queued.
+            timeout: Seconds to pump at most (a running call is not cut short);
+                ``None`` for no limit.
+            poll: How often an idle loop checks ``stop``.
+
+        Returns how many calls ran. Must be called on the owner thread.
+        """
+        self._check_owner()
+        if stop is None:
+            done: Callable[[], bool] = lambda: False  # noqa: E731
+        elif isinstance(stop, threading.Event):
+            done = stop.is_set
+        elif callable(stop):
+            done = stop
+        else:
+            raise TypeError(f"stop must be a threading.Event or a callable, got {stop!r}")
+        deadline = None if timeout is None else time.monotonic() + timeout
+        ran = 0
+        while True:
+            with self._cond:
+                while not self._queue:
+                    if self._closed or done():
+                        return ran
+                    left = None if deadline is None else deadline - time.monotonic()
+                    if left is not None and left <= 0:
+                        return ran
+                    self._cond.wait(poll if left is None else min(poll, left))
+                if self._closed or done():
+                    return ran
+                fut, fn, args = self._queue.popleft()
+            ran += self._run_one(fut, fn, args)
+            if deadline is not None and time.monotonic() >= deadline:
+                return ran
+
+    def run_forever(self) -> int:
+        """:meth:`run_until` with no stop and no timeout: until :meth:`close`."""
+        return self.run_until()
+
+    def close(self) -> None:
+        """Refuse new calls, fail the queued ones (``BACKEND_UNAVAILABLE``) and end
+        the pump loop. A call already running finishes. Safe from any thread, twice."""
+        with self._cond:
+            self._closed = True
+            queued, self._queue = list(self._queue), collections.deque()
+            self._cond.notify_all()
+        for fut, _, _ in queued:
+            if fut.set_running_or_notify_cancel():
+                fut.set_exception(ToolError("the robot tools shut down before this call ran",
+                                            "BACKEND_UNAVAILABLE"))
+
+    def _check_owner(self) -> None:
+        if threading.get_ident() != self.owner:
+            raise RuntimeError("a CallerThreadExecutor runs calls only on the thread that created it")
+
+    @staticmethod
+    def _run_one(fut: "concurrent.futures.Future", fn: Callable[..., Any], args: tuple) -> int:
+        if not fut.set_running_or_notify_cancel():  # it gave up waiting: drop it, never run it
+            return 0
+        _run_into(fut, fn, args)
+        return 1
+
+    def _cancel(self, fut: "concurrent.futures.Future") -> bool:
+        """Drop ``fut`` if it is still queued and wake whoever waits on it;
+        ``False`` if the pump has already taken it (it runs, or has run)."""
+        with self._cond:
+            kept = collections.deque(i for i in self._queue if i[0] is not fut)
+            if len(kept) == len(self._queue):
+                return False
+            self._queue = kept
+        # Out of the queue, so the pump never sees it: cancel and notify are ours alone.
+        # cancel() alone does not wake concurrent.futures.wait(); the notify does.
+        fut.cancel()
+        fut.set_running_or_notify_cancel()
+        return True
+
+
+def _run_into(fut: "concurrent.futures.Future", fn: Callable[..., Any], args: tuple) -> None:
+    try:
+        fut.set_result(fn(*args))
+    except BaseException as exc:  # noqa: BLE001 - goes back to the waiting caller
+        fut.set_exception(exc)
+
+
 @dataclass
 class Image:
     """One encoded image in a tool result."""
@@ -161,6 +322,8 @@ _ACTION_SCHEMA: Dict[str, Any] = {
     "type": "object",
     "description": (
         "One robot command. mode is one of the robot's action_modes (describe_robot). "
+        "describe_robot's action_mode_info gives, per mode, the value range, whether "
+        "values outside it are clipped, units and frame on this robot: read it first. "
         "Joint modes (position, velocity, torque, pd) take joint_target: a list with one value "
         "per joint in describe_robot order, or {joint name: value}. cartesian takes "
         "ee_targets {end effector: [x, y, z, qx, qy, qz, qw]}; cartesian_delta takes "
@@ -172,6 +335,7 @@ _ACTION_SCHEMA: Dict[str, Any] = {
         "joint_target": {"type": ["array", "object"]},
         "kp": {"type": ["array", "object"]},
         "kd": {"type": ["array", "object"]},
+        "joint_velocity": {"type": ["array", "object"]},
         "joint_names": {"type": "array", "items": {"type": "string"}},
         "ee_targets": {"type": "object"},
         "gripper": {"type": "object", "additionalProperties": {"type": "number"}},
@@ -273,11 +437,15 @@ class RobotTools:
         settings: What to serve; default: the robot's ``mcp:`` config section.
         sleep: Waits between ``send_actions`` steps (tests replace it).
         clock: ``time.monotonic`` by default.
+        executor: Where robot calls run: ``None`` (default) a thread of the tools'
+            own; a :class:`CallerThreadExecutor` its owner thread, while it pumps.
+            :meth:`close` does not close an executor it was given.
     """
 
     def __init__(self, robot: Any, settings: Optional[McpSettings] = None, *,
                  sleep: Callable[[float], None] = time.sleep,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic,
+                 executor: Optional[CallerThreadExecutor] = None) -> None:
         self.robot = robot
         self.settings = settings if settings is not None else parse_mcp_config(
             getattr(robot, "mcp_config", None))
@@ -287,7 +455,11 @@ class RobotTools:
         self._clock = clock
         self._stops = 0  # bumped by every stop(); read without a lock (an int, one writer path)
         self._stops_lock = threading.Lock()
-        self._executor = concurrent.futures.ThreadPoolExecutor(1, thread_name_prefix="hirobot-mcp")
+        self._caller = executor
+        self._executor: Any = executor if executor is not None else \
+            concurrent.futures.ThreadPoolExecutor(1, thread_name_prefix="hirobot-mcp")
+        self._pending: "set[concurrent.futures.Future]" = set()  # queued on a caller executor
+        self._pending_lock = threading.Lock()
         self._lease: Any = None
         self._closed = False
         # Depth resources for resources/read: uri -> ArrayResource, oldest first.
@@ -326,7 +498,30 @@ class RobotTools:
                 self._stops += 1  # seen by any send_actions submitted before this
         elif name == "send_actions":
             args["_stops_at_submit"] = self._stops
-        return self._executor.submit(self._run, name, args).result()
+        if self._caller is None:
+            return self._executor.submit(self._run, name, args).result()
+        return self._call_on_caller(name, args)
+
+    def _call_on_caller(self, name: str, args: Dict[str, Any]) -> ToolResult:
+        """Queue on the caller executor; give up (``TIMEOUT``) if it is not picked up in
+        its ``start_timeout``, fail (``BACKEND_UNAVAILABLE``) if the tools close first."""
+        ex = self._caller
+        assert ex is not None
+        fut = ex.submit(self._run, name, args)
+        with self._pending_lock:
+            self._pending.add(fut)
+        try:
+            concurrent.futures.wait([fut], timeout=ex.start_timeout)
+            if not fut.done() and ex._cancel(fut):
+                raise ToolError(f"{name} was not run: the thread running robot calls did not pick "
+                                f"it up within {ex.start_timeout} s (is it pumping?)", "TIMEOUT")
+            return fut.result()
+        except concurrent.futures.CancelledError:
+            raise ToolError(f"{name} was not run: the robot tools closed first",
+                            "BACKEND_UNAVAILABLE") from None
+        finally:
+            with self._pending_lock:
+                self._pending.discard(fut)
 
     def read_array(self, uri: str) -> ArrayResource:
         """A depth resource a recent result linked to; safe from any thread.
@@ -353,7 +548,14 @@ class RobotTools:
                 self._arrays.popitem(last=False)
 
     def close(self) -> None:
-        """Release the lease and stop the robot thread. Does not disconnect the robot."""
+        """Refuse new calls, release the lease and stop the robot thread. Does not
+        disconnect the robot. Safe from any thread, twice.
+
+        With a caller executor: calls of these tools still queued fail with
+        ``BACKEND_UNAVAILABLE`` (they never run); a call already running finishes;
+        the lease is released on the calling thread (leases are thread-safe), and
+        the executor itself stays open.
+        """
         if self._closed:
             return
         self._closed = True
@@ -362,6 +564,13 @@ class RobotTools:
             if self._lease is not None:
                 self._lease.release()
                 self._lease = None
+        if self._caller is not None:
+            with self._pending_lock:
+                pending = list(self._pending)
+            for fut in pending:
+                self._caller._cancel(fut)
+            release()
+            return
         try:
             self._executor.submit(release).result(timeout=5.0)
         except Exception:  # noqa: BLE001 - best effort on shutdown
@@ -421,10 +630,13 @@ class RobotTools:
             "name": emb.name, "kind": emb.kind, "control_hz": emb.control_hz,
             "floating_base": emb.floating_base,
             "joints": [{"name": j.name, "position_limit": j.position_limit,
-                        "torque_limit": j.torque_limit} for j in emb.joints],
+                        "torque_limit": j.torque_limit, "drive": j.drive} for j in emb.joints],
             "end_effectors": [{"name": e.name, "has_gripper": e.has_gripper} for e in emb.end_effectors],
             "cameras": cameras,
             "action_modes": [m.value for m in robot.action_modes],
+            "action_mode_info": {
+                m.value: emb.action_mode_info[m.value].model_dump(exclude_none=True)
+                for m in robot.action_modes if m.value in emb.action_mode_info},
             "direct_joints": list(robot.direct_joints),
             "parts": sorted(p for p in (emb.parts or {}) if p),
             "tools": [t.name for t in self.specs],

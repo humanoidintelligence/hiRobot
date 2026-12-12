@@ -45,6 +45,13 @@ class Joint(BaseModel):
         axis: Unit vector the joint turns about, in the frame of the link the
             joint moves (as URDF ``<axis>`` and MJCF ``axis``), if known.
         parent_link: Link the joint hangs from (URDF ``<parent>``), if known.
+        drive: What the joint's command tracks. ``position`` (the default): the
+            ``joint_target`` of a ``POSITION`` / ``PD`` command. ``velocity``: the
+            joint has no position loop (``kp = 0``) and follows the velocity
+            target ``dq*`` of ``Action.joint_velocity``, as a wheel; a position
+            target means nothing for it. A device file that sets ``velocity``
+            must give the joint ``kp`` 0 in ``model:``. The reverse does not
+            hold: a joint with ``kp`` 0 is not a velocity joint unless it says so.
     """
 
     name: str
@@ -53,6 +60,7 @@ class Joint(BaseModel):
     temperature_limit: Optional[Tuple[float, float]] = None
     axis: Optional[Tuple[float, float, float]] = None
     parent_link: Optional[str] = None
+    drive: Literal["position", "velocity"] = "position"
 
     @model_validator(mode="after")
     def _check(self) -> "Joint":
@@ -434,6 +442,30 @@ class EmbodimentPart(BaseModel):
     devices: List[str] = Field(default_factory=list)
 
 
+class ActionModeInfo(BaseModel):
+    """What the values of one action mode mean on this robot (``Embodiment.action_mode_info``).
+
+    A driver fills it when a mode's numbers are not self-explanatory, e.g. a
+    ``cartesian_delta`` that takes normalised inputs. ``describe_robot`` (MCP)
+    shows it to the agent as it is. Every field is optional.
+
+    Attributes:
+        range: ``[low, high]`` each value may take.
+        clipped: Whether values outside ``range`` are clipped (True) rather
+            than refused or passed on.
+        units: What one unit means, free text (e.g. ``"normalised; 1.0 is
+            about 0.0126 m per tick"``).
+        frame: The frame the values are in (e.g. ``"base, +z up"``).
+        notes: Anything else an agent or caller should know, free text.
+    """
+
+    range: Optional[Tuple[float, float]] = None
+    clipped: Optional[bool] = None
+    units: Optional[str] = None
+    frame: Optional[str] = None
+    notes: Optional[str] = None
+
+
 class Embodiment(BaseModel):
     """The I/O contract of a robot, independent of its driver.
 
@@ -467,6 +499,10 @@ class Embodiment(BaseModel):
             ``None`` when the robot has more than one body or its body file has
             no ``model:``. Filled from the config by ``load_embodiment`` and
             ``make_robot``, for real robots too. Nothing is opened.
+        action_mode_info: Per action mode (its ``ControlMode`` value, e.g.
+            ``"cartesian_delta"``), what the values mean on this robot
+            (:class:`ActionModeInfo`). Empty when the driver says nothing; the
+            mode's general meaning is in ``ControlMode``.
     """
 
     name: str
@@ -481,6 +517,19 @@ class Embodiment(BaseModel):
     parts: Dict[str, EmbodimentPart] = Field(default_factory=dict)
     battery_soc_limit: Optional[Tuple[float, float]] = None
     model: Optional[ModelRef] = None
+    action_mode_info: Dict[str, ActionModeInfo] = Field(default_factory=dict)
+
+    @field_validator("action_mode_info")
+    @classmethod
+    def _check_action_mode_info(cls, value: Dict[str, ActionModeInfo]) -> Dict[str, ActionModeInfo]:
+        from hirobot.core.types import ControlMode
+
+        known = {m.value for m in ControlMode}
+        unknown = sorted(set(value) - known)
+        if unknown:
+            raise ValueError(f"action_mode_info names unknown modes {unknown}; "
+                             f"the modes are {sorted(known)}")
+        return value
 
     @model_validator(mode="after")
     def _check_battery_soc_limit(self) -> "Embodiment":

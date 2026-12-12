@@ -187,6 +187,10 @@ class Layer(Robot):
         return bool(self.inner.accepts_parts)
 
     @property
+    def accepts_joint_velocity(self) -> bool:  # type: ignore[override]
+        return bool(self.inner.accepts_joint_velocity)
+
+    @property
     def command_timeout_s(self):  # type: ignore[override]
         return self.inner.command_timeout_s
 

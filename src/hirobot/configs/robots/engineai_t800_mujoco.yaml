@@ -1,0 +1,20 @@
+# EngineAI T800 in MuJoCo, no hardware needed.
+#
+# The robot from its device file's model: (body/engineai/t800.yaml: the SDK's MJCF
+# with its floor, the training gains and default pose), free on that floor. Timestep
+# 0.002 s and 100 Hz control, what engineai_rl_lab trains its AMP walking policy at
+# (sim.dt 0.002, decimation 5). A humanoid: walking needs a policy on top
+# (docs/setup/engineai.md).
+#
+# Fetch the model first: hirobot assets fetch engineai_t800
+
+defaults: [robots/engineai_t800]
+
+sim:
+  timestep: 0.002
+  base_height: {body: 1.02}   # feet on the floor in the default pose
+  viewer: false               # set true to open the MuJoCo window
+  ramp_seconds: 0.01          # one control period: a walking controller takes over at once
+safety:
+  # Each joint's own range, from its position_limit in body/engineai/t800.yaml.
+  joint_limit: embodiment

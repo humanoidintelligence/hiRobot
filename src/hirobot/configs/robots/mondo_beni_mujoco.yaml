@@ -1,0 +1,18 @@
+# Mondo Robotics Beni in MuJoCo, no hardware needed.
+#
+# The robot from its device file's model: (body/mondo/beni.yaml: Open-Beni's MJCF
+# with one torque motor per joint and a floor, the training gains and default pose),
+# free on that floor. Timestep 0.002 s and 100 Hz control, what Open-Beni trains its
+# policy at (mjlab, decimation 5). Beni balances on its wheels: holding the default
+# pose with PD alone it falls over within a few seconds, so commands need a
+# balancing controller on top.
+#
+# Fetch the model first: hirobot assets fetch mondo_beni
+
+defaults: [robots/mondo_beni]
+
+sim:
+  timestep: 0.002
+  base_height: {body: 0.14}   # training's initial base height; it settles near 0.11 m
+  viewer: false               # set true to open the MuJoCo window
+  ramp_seconds: 0.01          # one control period: a balancing controller takes over at once

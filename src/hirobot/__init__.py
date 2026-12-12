@@ -18,6 +18,7 @@ from hirobot.devices.audio import available_audio, get_audio, register_audio
 from hirobot.devices.camera import available_cameras, get_camera, register_camera
 from hirobot.core.dof import DofMap
 from hirobot.core.embodiment import (
+    ActionModeInfo,
     AudioDevice,
     Camera,
     CameraInfo,
@@ -75,7 +76,7 @@ from hirobot.core.types import (
     RobotStatus,
 )
 
-__version__ = "0.0.14"
+__version__ = "0.0.15"
 
 __all__ = [
     "Observation",
@@ -90,6 +91,7 @@ __all__ = [
     "CommandProgress",
     "Embodiment",
     "EmbodimentKind",
+    "ActionModeInfo",
     "Joint",
     "EndEffector",
     "EndEffectorFrame",

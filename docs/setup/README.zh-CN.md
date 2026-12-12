@@ -25,6 +25,8 @@
 | UR5e | 机械臂，6 自由度 | `ur_rtde` | ur_rtde | `ur_ur5e` | [ur.zh-CN.md](ur.zh-CN.md) |
 | AgileX PiPER | 带夹爪的机械臂，6 自由度 | `agilex_piper_sdk` | piper_sdk | `agilex_piper` | [agilex_piper.zh-CN.md](agilex_piper.zh-CN.md) |
 | Trossen WidowX 250S | 带夹爪的机械臂，6 自由度 | `trossen_dynamixel` | dynamixel_sdk | `trossen_wx250s` | [trossen_wx250s.zh-CN.md](trossen_wx250s.zh-CN.md) |
+| SO-101 / SO-100 | 带夹爪的机械臂，5 自由度 | `feetech_sts` | feetech-servo-sdk | `robotstudio_so101`、`robotstudio_so100` | [robotstudio_so101.zh-CN.md](robotstudio_so101.zh-CN.md) |
+| Mondo Beni | 双轮足机器人，只有底盘（无关节） | `mondo_nebi` | nebi-lib（非官方） | `mondo_beni_real` | [mondo_beni.zh-CN.md](mondo_beni.zh-CN.md) |
 
 ## 通用流程
 

@@ -1,0 +1,10 @@
+# Drivers registered here: mondo_nebi
+sdk:
+  - distribution: nebi-lib
+    module: nebi
+    minimum: "0.2.0"
+    install: pip install 'hirobot[beni]' (nebi-lib, unofficial, Apache-2.0; Python 3.10+)
+# Checked only against nebi's own simulator (nebi.sim.MockNebiRobot) over localhost;
+# not run on a Beni yet.
+verified: []
+maintainers: []

@@ -209,6 +209,9 @@ class UnitreeRobot(Robot):
         self._mode_machine = 0
         self._connected = False
 
+    #: ``Action.joint_velocity`` goes out as LowCmd ``dq`` (the motor's own PD target).
+    accepts_joint_velocity = True
+
     @property
     def embodiment(self) -> Embodiment:
         return self._embodiment
@@ -513,7 +516,9 @@ class UnitreeRobot(Robot):
         kd = self._kd if action.kd is None else np.asarray(action.kd, dtype=float)
 
         if action.mode in (ControlMode.POSITION, ControlMode.PD):
-            self._write_joint_command(target, kp, kd, dq=None, tau=None)
+            dq = None if action.joint_velocity is None else np.asarray(action.joint_velocity,
+                                                                       dtype=float)
+            self._write_joint_command(target, kp, kd, dq=dq, tau=None)
         elif action.mode == ControlMode.VELOCITY:
             self._write_joint_command(None, kp, kd, dq=target, tau=None)
         elif action.mode == ControlMode.TORQUE:

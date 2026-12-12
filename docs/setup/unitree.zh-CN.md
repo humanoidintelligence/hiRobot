@@ -157,12 +157,13 @@ python3 camera_image_server.py --width 640 --height 480 --fps 30 \
 
 ```yaml
 defaults: [unitree_h1_inspire]
-embodiment:
-  cameras:
-    - name: head
-      width: 640
-      height: 480
-      driver: {type: unitree_image_server, address: "tcp://<camera computer>:5555"}
+assembly:
+  parts:
+    head:
+      overrides:
+        width: 640
+        height: 480
+        driver: {type: unitree_image_server, address: "tcp://<camera computer>:5555"}
 ```
 
 `header: true` 读取图像服务器的 `Unit_Test` 消息（JPEG 前面带有时间戳和
@@ -546,9 +547,10 @@ D435i 标称视场角，未标定），分辨率为真实的 1920x1080，在 RTX
 
 ```yaml
 defaults: [unitree_g1_mujoco]
-embodiment:
-  microphones: [{name: head, driver: {type: wav_mic, path: ~/clips/hello.wav}}]
-  speakers:    [{name: head, driver: {type: wav_speaker, path: /tmp/g1_said.wav}}]
+assembly:
+  parts:
+    head_mic:     {overrides: {driver: {type: wav_mic, path: ~/clips/hello.wav}}}
+    head_speaker: {overrides: {driver: {type: wav_speaker, path: /tmp/g1_said.wav}}}
 ```
 
 `sounddevice_mic` / `sounddevice_speaker` 则使用计算机自己的麦克风和
@@ -595,28 +597,32 @@ unitree_ros 的 MJCF 没有关节 armature（转子惯量）。没有它，轻�
 
 写一个本地配置（比如 `my_g1.yaml`，或者拷贝
 `examples/unitree_g1_real.yaml`），基于内置的 `unitree_g1`，
-并设置 `body.driver: unitree_sdk2`、网卡和逐关节增益。这些增益沿用
+把 body 的驱动设成 `unitree_sdk2`，并设置网卡和逐关节增益。这些增益沿用
 RoboJuDo 的 G1 刚度 / 阻尼，能让吊着的机器人保持住而不抖动：
 
 ```yaml
 defaults: [unitree_g1]   # 关节、相机和音频来自内置配置
-body:
-  driver: unitree_sdk2
-  network_interface: eth0
-  ramp_seconds: 3.0
-  damping_kd: 8.0
-  # command_timeout_s: 0.2  # 这么久没有新的 VELOCITY 就发零速（kp 0）；null 关掉
-  #            hip_p hip_r hip_y knee ank_p ank_r   （先左后右）
-  default_kp: [100, 100, 100, 150, 40, 40,
-               100, 100, 100, 150, 40, 40,
-               200, 200, 200,                        # waist yaw / roll / pitch
-               40, 40, 40, 40, 20, 20, 20,           # 左臂
-               40, 40, 40, 40, 20, 20, 20]           # 右臂
-  default_kd: [5, 5, 5, 5, 2, 2,
-               5, 5, 5, 5, 2, 2,
-               6, 6, 6,
-               2, 2, 2, 2, 2, 2, 2,
-               2, 2, 2, 2, 2, 2, 2]
+assembly:
+  parts:
+    body:
+      overrides:
+        driver:
+          type: unitree_sdk2
+          network_interface: eth0
+          ramp_seconds: 3.0
+          damping_kd: 8.0
+          # command_timeout_s: 0.2  # 这么久没有新的 VELOCITY 就发零速（kp 0）；null 关掉
+          #            hip_p hip_r hip_y knee ank_p ank_r   （先左后右）
+          default_kp: [100, 100, 100, 150, 40, 40,
+                       100, 100, 100, 150, 40, 40,
+                       200, 200, 200,                        # waist yaw / roll / pitch
+                       40, 40, 40, 40, 20, 20, 20,           # 左臂
+                       40, 40, 40, 40, 20, 20, 20]           # 右臂
+          default_kd: [5, 5, 5, 5, 2, 2,
+                       5, 5, 5, 5, 2, 2,
+                       6, 6, 6,
+                       2, 2, 2, 2, 2, 2, 2,
+                       2, 2, 2, 2, 2, 2, 2]
 ```
 
 **第 1 步：读取状态（只读）。**

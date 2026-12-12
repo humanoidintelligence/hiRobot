@@ -72,16 +72,22 @@ export PYTHONPATH=<dir>/vendor/genie_msgs_pb-0.8.0:$PYTHONPATH
 
 ## 3. 配置
 
-`agibot_g1`（含 `body/agibot/g1` 和 `camera/agibot/g1`）：
+`agibot_g1`（含 `body/agibot/g1`、`camera/intel/d457` 和 `camera/intel/d405`）：
 
 ```yaml
-body:
-  driver: toy              # set to 'agibot_gdk' on the robot's computer
-  # groups: [left_arm, right_arm]   # joint groups agibot_gdk commands
-  # chassis_host: <chassis box IP>  # enables base state and BASE_VELOCITY
+assembly:
+  name: agibot-g1
+  parts:
+    body: {from: body/agibot/g1, overrides: {driver: {type: toy}}}   # drop the toy override on the robot's computer (agibot_gdk)
+    head: {from: camera/intel/d457}
+    left_wrist: {from: camera/intel/d405, overrides: {driver: {topic: /camera/hand_left_color}}}
+    right_wrist: {from: camera/intel/d405, overrides: {driver: {topic: /camera/hand_right_color}}}
 safety:
   gripper_range: [0, 1]
 ```
+
+驱动参数（`groups`、`chassis_host` 等）写在以 `defaults: [agibot_g1]` 开头的本地配置里，
+放在 body 的 `overrides: {driver: {...}}` 下。
 
 驱动参数（`AgibotG1Robot`）：
 

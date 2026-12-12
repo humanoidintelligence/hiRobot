@@ -1,0 +1,9 @@
+# EngineAI PM01 (pm01_edu): 24-DoF humanoid.
+#
+# Runs on the toy body; engineai_pm01_mujoco runs the model in MuJoCo. hiRobot has no
+# driver for the real robot.
+
+assembly:
+  name: engineai-pm01
+  parts:
+    body: {from: body/engineai/pm01, overrides: {driver: {type: toy}}}

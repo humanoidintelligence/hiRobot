@@ -237,8 +237,9 @@ class Observation(BaseModel):
 
 
 #: Action fields that command something (all but ``extra`` and ``parts``).
-_ACTION_COMMAND_FIELDS = ("joint_target", "kp", "kd", "joint_names", "ee_targets", "gripper",
-                          "base_velocity", "base_target", "latent", "motion", "append")
+_ACTION_COMMAND_FIELDS = ("joint_target", "kp", "kd", "joint_velocity", "joint_names",
+                          "ee_targets", "gripper", "base_velocity", "base_target", "latent",
+                          "motion", "append")
 _CHUNK_COMMAND_FIELDS = ("joint_targets", "kp", "kd", "joint_names", "ee_targets", "gripper",
                          "base_velocity", "base_target", "latent")
 
@@ -272,6 +273,14 @@ class Action(BaseModel):
             with ``joint_names``, position targets for those joints only.
         kp: Per-joint proportional gains (``PD`` mode, or with ``joint_names``).
         kd: Per-joint derivative gains (``PD`` mode, or with ``joint_names``).
+        joint_velocity: Per-joint velocity target ``dq*`` (rad/s) for the
+            damping term of a ``POSITION`` / ``PD`` command,
+            ``tau = kp (q* - q) + kd (dq* - dq)``; one value per joint, or per
+            name with ``joint_names``. ``None`` (the default) means ``dq* = 0``.
+            With ``kp = 0`` a joint tracks it as a velocity while the others
+            hold positions (a wheel next to legs). Only robots with
+            :attr:`~hirobot.core.robot.Robot.accepts_joint_velocity` take it;
+            the others refuse an action that carries it.
         joint_names: Names of the joints ``joint_target`` covers, for the
             non-joint modes only; ``None`` means every joint in embodiment order.
         ee_targets: End-effector name -> 7-vector pose target (``CARTESIAN``),
@@ -301,6 +310,7 @@ class Action(BaseModel):
     joint_target: Optional[np.ndarray] = None
     kp: Optional[np.ndarray] = None
     kd: Optional[np.ndarray] = None
+    joint_velocity: Optional[np.ndarray] = None
     joint_names: Optional[List[str]] = None
     ee_targets: Dict[str, np.ndarray] = Field(default_factory=dict)
     gripper: Dict[str, float] = Field(default_factory=dict)
@@ -335,6 +345,15 @@ class Action(BaseModel):
                 raise ValueError("joint_names has duplicates")
             if self.joint_target is None:
                 raise ValueError("joint_names needs joint_target")
+        if self.joint_velocity is not None:
+            if self.mode in (ControlMode.VELOCITY, ControlMode.TORQUE):
+                raise ValueError(f"joint_velocity is the dq* of a position command; mode "
+                                 f"{self.mode.value!r} takes none")
+            if self.mode not in JOINT_MODES and self.joint_names is None:
+                raise ValueError(f"joint_velocity in mode {self.mode.value!r} needs joint_names "
+                                 "(the joints it is for)")
+            if self.joint_target is None:
+                raise ValueError("joint_velocity needs joint_target")
         if self.mode == ControlMode.MOTION_CLIP and self.motion is None:
             raise ValueError("MOTION_CLIP needs motion")
         if self.mode == ControlMode.BASE_POSE and self.base_target is None:

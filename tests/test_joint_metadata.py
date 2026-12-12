@@ -1,4 +1,4 @@
-"""Joint metadata: position_limit, torque_limit, axis, parent_link (checks and the G1's values)."""
+"""Joint metadata: position_limit, torque_limit, axis, parent_link, drive (checks and the G1's values)."""
 
 import pytest
 from pydantic import ValidationError
@@ -59,3 +59,55 @@ def test_g1_joints_carry_limits_torque_axis_and_parent(config):
     assert by["left_hip_pitch"].parent_link == "pelvis"
     assert by["left_ankle_roll"].position_limit == (-0.2618, 0.2618)
     assert by["left_knee"].torque_limit == 139.0
+
+
+# ---------------------------------------------------------------- drive
+
+
+def test_joint_drive_defaults_to_position_and_refuses_others():
+    assert Joint(name="a").drive == "position"
+    assert Joint(name="a", drive="velocity").drive == "velocity"
+    with pytest.raises(ValidationError):
+        Joint(name="a", drive="torque")
+
+
+def _body_file(tmp_path, kp, drive="velocity"):
+    import yaml
+
+    (tmp_path / "m.xml").write_text("<mujoco/>")
+    body = {"device": "body", "joints": [{"name": "leg"}, {"name": "wheel", "drive": drive}],
+            "model": {"mjcf": "m.xml", "kp": kp}}
+    path = tmp_path / "b.yaml"
+    path.write_text(yaml.safe_dump(body))
+    return path
+
+
+def test_a_velocity_joint_needs_kp_zero(tmp_path):
+    from hirobot import load_embodiment
+
+    emb = load_embodiment(str(_body_file(tmp_path, [5.0, 0.0])))
+    assert [j.drive for j in emb.joints] == ["position", "velocity"]
+    with pytest.raises(ValueError, match=r"\['wheel'\] have drive: velocity but a non-zero"):
+        load_embodiment(str(_body_file(tmp_path, [5.0, 2.0])))
+    with pytest.raises(ValueError, match="non-zero"):
+        load_embodiment(str(_body_file(tmp_path, 3.0)))  # one kp for every joint
+
+
+def test_kp_zero_does_not_make_a_velocity_joint(tmp_path):
+    from hirobot import load_embodiment
+
+    emb = load_embodiment(str(_body_file(tmp_path, [5.0, 0.0], drive="position")))
+    assert [j.drive for j in emb.joints] == ["position", "position"]
+
+
+def test_beni_wheels_are_the_only_velocity_joints():
+    """Every built-in robot: only Beni's wheels say drive: velocity (the loader checks kp 0)."""
+    from hirobot import load_embodiment
+    from hirobot.loading.config import available_configs
+
+    found = set()
+    for name in available_configs("robots", plugins=False):
+        joints = load_embodiment(name).joints
+        found |= {(name, j.name) for j in joints if j.drive == "velocity"}
+    assert {j for _, j in found} == {"LW", "RW"}
+    assert {c for c, _ in found} == {"robots/mondo_beni", "robots/mondo_beni_mujoco"}

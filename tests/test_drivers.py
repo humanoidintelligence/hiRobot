@@ -51,6 +51,9 @@ def _sim_param(cfg):
 SIM_CONFIGS = [_sim_param(c) if load_robot(c).sim is not None else c
                for c in CONFIGS
                if all((d.driver or {}).get("type", "toy") == "toy" for d in _bodies(c))]
+#: Whole-robot configs of a base with no joints.
+NO_JOINTS = {"robots/mondo_beni_real"}
+
 REAL_DRIVERS = {
     "unitree_sdk2": {"network_interface": "eth0"},
     "fourier_grx": {"server_ip": "localhost"},
@@ -81,6 +84,10 @@ def _make_robot(cfg):
 @pytest.mark.parametrize("cfg", CONFIGS)
 def test_every_config_builds(cfg):
     robot = _make_robot(cfg)
+    if cfg in NO_JOINTS:  # a base with no joints: it drives on BASE_VELOCITY
+        assert robot.embodiment.num_dofs == 0
+        assert "base_velocity" in [m.value for m in robot.action_modes]
+        return
     assert robot.embodiment.num_dofs > 0
     assert robot.embodiment.joint_names
 

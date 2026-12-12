@@ -70,6 +70,19 @@ DATASET = [
     "pollen/LICENSE", "pollen/LICENSE-MODELS.md", "pollen/SOURCE.md",
     "pollen/microduck_rl/src/mjlab_microduck/robot/microduck/scene.xml",
     "pollen/microduck_rl/src/mjlab_microduck/robot/microduck/assets/22x16x4_bearing__configuration__22x16x4_sealed.stl",
+    "mondo/LICENSE", "mondo/SOURCE.md", "mondo/open_beni/LICENSE",
+    "mondo/open_beni/assets/beni_base/mjcf/beni_hirobot.xml",
+    "mondo/open_beni/assets/beni_base/meshes/VIS_base_link_00_BASE_VIS.obj",
+    "engineai/LICENSE", "engineai/SOURCE.md",
+    "engineai/engineai_robotics_native_sdk/LICENSE.txt",
+    "engineai/engineai_robotics_native_sdk/assets/resource/environment/ground.xml",
+    *(f"engineai/engineai_robotics_native_sdk/assets/resource/{r}.xml" for r in ("pm01_edu", "t800")),
+    *(f"engineai/engineai_robotics_native_sdk/assets/resource/robot/{r}/{f}"
+      for r in ("pm01_edu", "t800")
+      for f in (f"xml/{r}_hirobot.xml", "meshes/LINK_BASE.obj")),
+    "roboparty/LICENSE", "roboparty/SOURCE.md", "roboparty/rpo_description/LICENSE",
+    "roboparty/rpo_description/mjcf/rpo_hirobot.xml",
+    "roboparty/rpo_description/meshes/base_link.STL",
 ]
 _LEGAL = ("LICENSE", "SOURCE.md", "README.md", "NOTICE", "RealSense Copyright")
 
@@ -153,6 +166,30 @@ def test_is_fetched_and_asset_of(adir):
     assert assets.asset_of(adir / "unitree_ros/LICENSE") is None
     assert assets.asset_of("/elsewhere/model.xml") is None
     assert "hirobot assets fetch unitree_g1" in assets.fetch_hint(xml)
+
+
+def test_fetch_hint_for_a_model_put_in_place_by_hand(adir):
+    # RP1's model is not in the dataset: the hint says how to clone it, not `assets list`.
+    xml = adir / "roboparty/rp1_description/mjcf/rp1_flat.xml"
+    hint = assets.fetch_hint(xml)
+    assert "not in the hiRobot asset dataset" in hint
+    assert "git clone https://github.com/Roboparty/rp1_description" in hint
+    assert "checkout 93cf6cd" in hint and "docs/setup/roboparty_rp1.md" in hint
+    assert "hirobot assets list" not in hint
+    assert assets.fetch_hint(adir / "roboparty/rp1_descriptionX/a.xml") \
+        == "See `hirobot assets list` for the models hiRobot can download."
+    assert "hirobot assets list" in assets.fetch_hint("/elsewhere/model.xml")
+
+
+def test_by_hand_matches_the_device_file():
+    # The clone command in BY_HAND is the one body/roboparty/rp1.yaml documents.
+    import hirobot
+
+    text = (Path(hirobot.__file__).parent / "configs/body/roboparty/rp1.yaml").read_text()
+    for line in ("git clone https://github.com/Roboparty/rp1_description",
+                 "~/.cache/hirobot/assets/roboparty/rp1_description",
+                 "checkout 93cf6cd"):
+        assert line in text and line in assets.BY_HAND["roboparty/rp1_description"]
 
 
 def test_builtin_configs_point_into_the_assets(home):

@@ -359,6 +359,9 @@ def check_parts(gate: Any, action: "Action", embodiment: Embodiment) -> Any:
                         return SafetyVerdict(False, reason=gate._exceed_reason(
                             jt, lower, upper, over, names, embodiment))
                 sub.joint_target = np.clip(jt, lower, upper)
+        reason = gate._limit_base_velocity(sub)
+        if reason:
+            return SafetyVerdict(False, reason=f"parts[{path!r}]: {reason}")
         pre = leaf_prefix(embodiment, path)
         for name, cmd in dict(sub.gripper).items():
             bounds = gate.gripper_bounds(pre + name)

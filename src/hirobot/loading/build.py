@@ -28,7 +28,8 @@ gets no limit. ``joint_limit`` is a range: each device's value may be a number
 ``embodiment`` for the joints' own ``position_limit``, and the robot's gate
 gets whichever form covers them all (:func:`_joint_ranges`).
 ``gripper_range`` becomes ``{end effector: [lo, hi]}``. The
-other keys (``clamp``, ``min_battery_soc``, ``max_joint_temperature``) hold for
+other keys (``clamp``, ``min_battery_soc``, ``max_joint_temperature``,
+``max_base_velocity``) hold for
 the whole robot; two parts that set different values are an error.
 """
 
@@ -52,7 +53,7 @@ logger = logging.getLogger(__name__)
 #: ``safety:`` keys with one positive value per joint.
 PER_JOINT = ("max_joint_step", "max_joint_error")
 #: ``safety:`` keys that hold for the whole robot.
-WHOLE_ROBOT = ("clamp", "min_battery_soc", "max_joint_temperature")
+WHOLE_ROBOT = ("clamp", "min_battery_soc", "max_joint_temperature", "max_base_velocity")
 
 
 def build_tree(spec: RobotSpec, sim: bool = False) -> Tuple["Robot", Embodiment]:
@@ -347,7 +348,8 @@ def body_driver_kwargs(dev: DeviceSpec) -> Dict[str, Any]:
             raise ValueError("a mujoco body needs an MJCF; its model: has only a urdf. Add "
                              "model: {mjcf: ...} or driver: {model_path: ...}")
         for key, arg in (("kp", "default_kp"), ("kd", "default_kd"), ("armature", "armature"),
-                         ("home", "initial_joint_pos"), ("joint_names", "joint_names")):
+                         ("home", "initial_joint_pos"), ("joint_names", "joint_names"),
+                         ("sensors", "sensors")):
             if model.get(key) is not None:
                 kwargs.setdefault(arg, model[key])
     return kwargs

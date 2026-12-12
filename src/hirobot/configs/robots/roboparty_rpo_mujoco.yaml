@@ -1,0 +1,19 @@
+# RoboParty RPO in MuJoCo, no hardware needed.
+#
+# The robot from its device file's model: (body/roboparty/rpo.yaml: rpo_description's
+# MJCF with its floor, RoboParty's walking-policy gains and default pose), free on
+# that floor. Timestep 0.005 s and 50 Hz control (4 physics steps per command), what
+# RoboParty trains its walking policy at (robolab BaseEnvCfg: sim dt 0.005,
+# decimation 4). Holding the default pose with PD alone it tips forward and falls
+# within about 1.5 s (in plain MuJoCo too), so it needs a balancing controller on
+# top, such as RoboParty's walking policy (docs/setup/roboparty_rpo.md).
+#
+# Fetch the model first: hirobot assets fetch roboparty_rpo
+
+defaults: [robots/roboparty_rpo]
+
+sim:
+  timestep: 0.005
+  base_height: {body: 0.75}   # training's initial base height (robolab RPO_CFG init_state)
+  viewer: false               # set true to open the MuJoCo window
+  ramp_seconds: 0.02          # one control period: a walking controller takes over at once

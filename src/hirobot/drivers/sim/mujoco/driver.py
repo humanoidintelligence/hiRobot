@@ -13,7 +13,9 @@ The driver mirrors how a PD-controlled motor behaves: ``send_action`` stores the
 command, then advances physics by one control period, recomputing
 ``tau = kp * (q* - q) + kd * (dq* - dq) + tau_ff`` at every physics step (the
 real motors run their PD loop much faster than the control rate too). Torques
-are clamped by the model's ``actuatorfrcrange``.
+are clamped by the model's ``actuatorfrcrange``. ``dq*`` is 0 for a ``POSITION`` /
+``PD`` command unless the action carries ``Action.joint_velocity``; a joint with
+``kp = 0`` then tracks that velocity (a wheel beside position-held legs).
 
 Embodiment cameras with a ``mount`` are added to the model on :meth:`connect`
 (fixed to ``mount.body``) and rendered offscreen in :meth:`get_observation`,
@@ -213,6 +215,11 @@ class MujocoRobot(Robot):
             ``fps`` of its own; ``None`` renders it on every observation.
         joint_names: Model joint -> new name, applied before the model compiles
             (``model.joint_names``: H1's MJCF calls the waist ``torso_joint``).
+        sensors: ``Observation.extra`` key -> MJCF sensor name (``model.sensors``):
+            each observation carries that sensor's reading under the key, as the
+            sensor reports it (a gyro: rad/s in its site's frame). Beni's head
+            gyro: ``{"head_angular_velocity": "head_imu_gyro"}``. A sensor that is
+            not in the model fails at connect.
         odom: Simulated odometry drift, off by default:
             ``{"drift": {"pos_std": m/√s, "yaw_std": rad/√s, "seed": int}}``
             (:class:`OdomDrift`). With it the base pose is reported in a drifting
@@ -224,6 +231,7 @@ class MujocoRobot(Robot):
     """
 
     simulated = True
+    accepts_joint_velocity = True
     #: Prefix of this robot's names in the model (``left/`` for a view of a shared world).
     _prefix = ""
 
@@ -245,8 +253,11 @@ class MujocoRobot(Robot):
         camera_fps: Optional[float] = SIM_CAMERA_FPS,
         joint_names: Optional[Mapping[str, str]] = None,
         odom: Optional[Mapping[str, Any]] = None,
+        sensors: Optional[Mapping[str, str]] = None,
     ) -> None:
         self._embodiment = embodiment
+        self._sensors = dict(sensors or {})
+        self._sensor_adr: Dict[str, Tuple[int, int]] = {}
         drift = odom_option(odom)
         self._drift = None if drift is None else OdomDrift(**drift, key=self._drift_key())
         self._joint_names = dict(joint_names or {})
@@ -503,6 +514,13 @@ class MujocoRobot(Robot):
         self._fq = int(m.jnt_qposadr[free[0]]) if free else 0   # [x y z | w x y z]
         self._fv = int(m.jnt_dofadr[free[0]]) if free else 0    # [v | omega]
         self._substeps = max(1, round(self.control_period / m.opt.timestep))
+        self._sensor_adr = {}
+        for key, name in self._sensors.items():
+            sid = mj.mj_name2id(m, mj.mjtObj.mjOBJ_SENSOR, self._prefix + name)
+            if sid < 0:
+                raise ValueError(f"Sensor {name!r} (model.sensors {key!r}) not found in "
+                                 f"{self._model_path}")
+            self._sensor_adr[key] = (int(m.sensor_adr[sid]), int(m.sensor_dim[sid]))
         if self._armature is not None:
             m.dof_armature[self._mv] = self._armature[self._src]
         # Torque limits per model joint: the joint's actuatorfrcrange, else the
@@ -642,7 +660,9 @@ class MujocoRobot(Robot):
         kp = self._kp if action.kp is None else np.asarray(action.kp, dtype=float)
         kd = self._kd if action.kd is None else np.asarray(action.kd, dtype=float)
         if action.mode in (ControlMode.POSITION, ControlMode.PD):
-            self._set_command(target, kp, kd, None, None)
+            dq = None if action.joint_velocity is None else np.asarray(action.joint_velocity,
+                                                                       dtype=float)
+            self._set_command(target, kp, kd, dq, None)
         elif action.mode == ControlMode.VELOCITY:
             self._set_command(None, np.zeros(self._n), kd, target, None)
         elif action.mode == ControlMode.TORQUE:
@@ -717,6 +737,9 @@ class MujocoRobot(Robot):
                 # so ee_poses match joint_pos (mj_kinematics only touches derived positions).
                 self._mj.mj_kinematics(self.model, d)
                 obs.ee_poses = self._ee_poses()
+            for key, (adr, dim) in self._sensor_adr.items():
+                # Filled by the last mj_step / mj_forward, with the body state above.
+                obs.extra[key] = d.sensordata[adr:adr + dim].copy()
             obs.stamps["body"] = Stamp(float(d.time), self._ticks + 1)
             if obs.base_position is not None:
                 obs.stamps["odom"] = obs.stamps["body"]  # read with the body state
@@ -828,13 +851,15 @@ class MujocoView(MujocoRobot):
                  initial_joint_pos: Optional[Sequence[float]] = None,
                  armature: Union[None, float, Sequence[float]] = None,
                  command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S,
-                 odom: Optional[Mapping[str, Any]] = None) -> None:
+                 odom: Optional[Mapping[str, Any]] = None,
+                 sensors: Optional[Mapping[str, str]] = None) -> None:
         self._path = path
         super().__init__(embodiment, model_path=path,
                          realtime=world.realtime, default_kp=default_kp,
                          default_kd=default_kd, ramp_seconds=ramp_seconds,
                          damping_kd=damping_kd, initial_joint_pos=initial_joint_pos,
-                         armature=armature, command_timeout_s=command_timeout_s, odom=odom)
+                         armature=armature, command_timeout_s=command_timeout_s, odom=odom,
+                         sensors=sensors)
         self.world = world
         self._prefix = prefix
         self._path = path

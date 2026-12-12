@@ -5,6 +5,107 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.15] - 2026-12-12
+
+New robots: Mondo Beni (in MuJoCo, and the real robot as a base), EngineAI PM01
+and T800, RoboParty RPO and RP1 in MuJoCo, and the SO-101 / SO-100 arms. Actions
+can carry per-joint velocity targets for wheels, and the MCP server can run in a
+background thread per episode.
+
+### Added
+
+- The Robot Studio SO-101 and SO-100 arms: `robotstudio_so101` and
+  `robotstudio_so100` (real robot) and `robotstudio_so101_mujoco` /
+  `robotstudio_so100_mujoco` (simulation, on the MuJoCo Menagerie models). The
+  new driver `feetech_sts` talks to the six Feetech STS3215 servos over
+  `feetech-servo-sdk` (`pip install 'hirobot[feetech]'`). It reads the lerobot
+  calibration from the servos and never writes EEPROM; `lerobot_calibration`
+  checks the servos against a lerobot calibration file. The gripper is
+  `Action.gripper["ee"]` in `[0, 1]`. Not run on a real arm yet
+  (docs/setup/robotstudio_so101.md).
+- `Embodiment.action_mode_info` and `hirobot.ActionModeInfo`: a driver can say,
+  per action mode, what its values mean on that robot: `range`, whether values
+  outside it are `clipped`, `units`, `frame` and free-text `notes`. MCP
+  `describe_robot` now returns an `action_mode_info` key with this, for the
+  robot's own modes, and the `send_actions` action description tells the agent
+  to read it. **This changes what an agent sees**: `describe_robot` has one more
+  key, `{}` for every robot that sets nothing (all drivers in hiRobot today),
+  and the `send_actions` schema text has one more sentence.
+- Mondo Beni in MuJoCo: `mondo_beni_mujoco` (8 joints: hips, knees, wheels, gimbal),
+  on Open-Beni's model at `4545b86` (MIT) with one torque motor per joint, the
+  training armature and friction, and the knee spring (`beni_hirobot.xml`). `hirobot assets fetch
+  mondo_beni` downloads it. Checked with Open-Beni's trained policy driven through
+  hiRobot. Simulated sensors that the body's
+  `model.sensors` names appear in `Observation.extra`; Beni's head gyro is
+  `extra["head_angular_velocity"]`.
+- Mondo Beni on the real robot: `mondo_beni_real` and the `mondo_nebi` driver,
+  over the unofficial nebi library (`pip install 'hirobot[beni]'`, Python
+  3.10+). Beni's firmware balances it and takes no joint commands, so the
+  driver is a base with no joints: it takes `BASE_VELOCITY` `[vx, 0, wz]` and
+  reports pitch, roll, forward speed and battery. Checked against nebi's
+  simulator only, not on a Beni.
+- EngineAI PM01 and T800 in MuJoCo: `engineai_pm01_mujoco` and `engineai_t800_mujoco`
+  (with `engineai_pm01`, `engineai_t800` on the toy driver), on the models of
+  EngineAI's native SDK, with engineai_rl_lab's training gains and default pose.
+  `hirobot assets fetch engineai_pm01 engineai_t800` downloads the models. Checked
+  with engineai_rl_lab's AMP walking policies driven through hiRobot: both stand and
+  walk forward and turning while walking without falling. They do not turn in
+  place, a command training never gives. PM01 walks 0.35 m/s on a 0.5 m/s
+  command (docs/setup/engineai.md). There is no driver for the real robots.
+- RoboParty RPO (Roboto Origin, 23 joints) and RP1 (28 joints) in MuJoCo:
+  `roboparty_rpo_mujoco` and `roboparty_rp1_mujoco` (with `roboparty_rpo`,
+  `roboparty_rp1` on the toy driver), with the gains and default pose of
+  RoboParty's walking policies. `hirobot assets fetch roboparty_rpo` downloads
+  RPO's model (`rpo_description` at `9634c8b`, CERN-OHL-W-2.0). RP1's model has
+  no license file, so it is not in the asset dataset: clone `rp1_description`
+  yourself (docs/setup/roboparty_rp1.md). Checked with RoboParty's walking
+  policies driven through hiRobot: on a 0.5 m/s command RPO walks 0.48 m/s and
+  RP1 0.43 m/s, and both turn on a ±0.5 rad/s command, tilting at most 7.3°.
+  Holding the default pose with PD alone, both fall. There is no driver for the
+  real robots.
+- `Joint.drive`, `"position"` (default) or `"velocity"`: which joints follow
+  `Action.joint_velocity` instead of a position target. Mondo Beni's wheels
+  `LW` and `RW` say `drive: velocity` in the device file; loading refuses a
+  `drive: velocity` joint whose `model.kp` is not 0. **This changes what an agent
+  sees**: every joint in MCP `describe_robot` has one more key, `drive`
+  (`"position"` for every joint but Beni's wheels). `hirobot info` lists the
+  velocity joints.
+- `safety.max_base_velocity` `[vx, vy, wz]`: the gate clips `Action.base_velocity`
+  to it, one axis at a time.
+- `hirobot.mcp.start_mcp(robot, ...)` runs the MCP server over streamable HTTP in
+  a background thread and returns a handle with `url`, `port` and `close()`,
+  so you can run one server per benchmark episode. It listens on 127.0.0.1 only
+  by default, and `port=0` lets the system pick a free port. `close()` releases
+  the MCP lease and does not disconnect the robot. `serve_mcp` is unchanged.
+- `hirobot.mcp.CallerThreadExecutor` runs the robot calls of the MCP tools on
+  the thread that creates it, while that thread pumps it (`run_until`). A
+  simulator whose GL context belongs to the thread that created it (LIBERO and
+  robosuite with EGL) needs this. Called from another thread, such a simulator
+  returns wrong images (garbled pixels, or the same frame for every camera)
+  and raises nothing. `stop` still acts at once. A call
+  nobody picks up fails with `TIMEOUT`, and calls queued at `close()` fail with
+  `BACKEND_UNAVAILABLE`. In both cases the call never runs.
+- `Action.joint_velocity`: an optional per-joint velocity target `dq*` for
+  `POSITION` / `PD` commands, used in the damping term
+  `kd (dq* - dq)`; `None` keeps `dq* = 0` as before. A joint with `kp = 0` tracks
+  it as a velocity while the others hold positions (a wheel beside legs). The
+  `mujoco` simulation and `unitree_sdk2` (as LowCmd `dq`; Unitree sends the given dq
+  only when joint_velocity is set, else 0 as before) take it; every other
+  robot refuses an action that carries it (`SafetyError`), and
+  `Robot.accepts_joint_velocity` says which. The safety gate refuses a wrong shape
+  or non-finite values. The MCP `send_actions` tool takes it too.
+
+### Changed
+
+- `hirobot.assets.REVISION` is `v4`. The asset dataset at `v4` has the files of
+  `v3` plus `mondo/` (Open-Beni's MJCF at `4545b86` and `beni_hirobot.xml`),
+  `menagerie/robotstudio_so101` and `menagerie/trs_so_arm100`; `README.md` and
+  `menagerie/SOURCE.md` list them.
+- A missing RoboParty RP1 model (`roboparty_rp1_mujoco`) now says how to clone
+  `rp1_description` into `~/.cache/hirobot/assets` and points to
+  `docs/setup/roboparty_rp1.md`, instead of pointing to `hirobot assets list`: the
+  dataset does not carry RP1. `hirobot.assets.BY_HAND` lists such models.
+
 ## [0.0.14] - 2026-12-11
 
 A fix for MuJoCo models whose keyframes include the free joint, and the supported
@@ -672,6 +773,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12

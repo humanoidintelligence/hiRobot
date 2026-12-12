@@ -308,6 +308,11 @@ class Robot(Stoppable, ABC):
     #: Whether ``send_action`` takes ``Action.parts`` (an assembly with child parts does).
     accepts_parts: bool = False
 
+    #: Whether ``send_action`` takes ``Action.joint_velocity`` (the ``dq*`` of a
+    #: position command). Drivers whose command carries a velocity target per
+    #: joint set it; :meth:`check_action` refuses the field everywhere else.
+    accepts_joint_velocity: bool = False
+
     #: The :class:`~hirobot.control.arbiter.CommandArbiter` checking this robot's
     #: commands; set by :func:`~hirobot.make_robot` on the outermost robot, or
     #: by the first :meth:`claim`.
@@ -551,6 +556,9 @@ class Robot(Stoppable, ABC):
         if action.parts and not self.accepts_parts:
             raise SafetyError(f"{type(self).__name__} has no parts; Action.parts is for a robot "
                               "assembled from parts (an assembly: config)")
+        if action.joint_velocity is not None and not self.accepts_joint_velocity:
+            raise SafetyError(f"{type(self).__name__} takes no Action.joint_velocity (its "
+                              "command has no per-joint velocity target); leave it None")
         if action.joint_names is not None:
             # Joints named beside a non-joint mode must be ones the robot leaves
             # free; the rest belong to whatever runs it (a whole-body controller).

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hirobot"
-version = "0.0.14"
+version = "0.0.15"
 description = "A unified interface layer for controlling diverse robots."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -62,6 +62,12 @@ assets = ["huggingface_hub>=0.23"]
 # Python 3.11+; the range is the one the driver's private-API call was read against.
 # Not in all: it pulls in the SDK's media stack (GStreamer bindings, OpenCV).
 reachy_mini = ["reachy-mini>=1.16,<1.17; python_version >= '3.11'"]
+# Feetech STS servo arms (SO-101 / SO-100): the servo SDK of drivers/body/feetech/sts/,
+# the one lerobot uses. Not in all: only for those arms.
+feetech = ["feetech-servo-sdk>=1.0"]
+# Mondo Beni: nebi-lib, the unofficial Beni SDK of drivers/body/mondo/nebi/ (Python
+# 3.10+). Not in all: only for that robot.
+beni = ["nebi-lib>=0.2,<0.3; python_version >= '3.10'"]
 # Every extra above (not dev): what the README's install line uses. About 1 GB
 # installed (opencv, pyarrow, PyAV and scipy are most of it); pick single extras
 # for a smaller install.

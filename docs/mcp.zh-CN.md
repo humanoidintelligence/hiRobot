@@ -100,6 +100,26 @@ claude mcp add --transport http hirobot http://127.0.0.1:8000/mcp
 服务器一直保持机器人连接，直到你用 Ctrl-C 停止它。它只监听 `127.0.0.1`；改 `--host` 之前先看
 [在真机上开放运动](#在真机上开放运动)。`--path` 改 `/mcp` 这个路径。
 
+### 在自己的程序里，每个回合一个服务
+
+评测程序一次把一个回合交给 agent 时，在 Python 里起服务，回合结束就关掉，不会阻塞：
+
+```python
+from hirobot.mcp import CallerThreadExecutor, start_mcp
+
+ex = CallerThreadExecutor()                  # 在创建仿真器的线程上
+with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # 不开 reset
+    run = agent.start(mcp_url=srv.url)       # agent 连 srv.url
+    ex.run_until(run.done)                   # 这期间 agent 的机器人调用在这里执行
+```
+
+`port` 默认是 0，由系统挑空闲端口，`srv.url` 里是实际端口。`tools` 里不写 `"episode"`，agent 就拿不到 `reset`。
+
+**用 EGL 渲染的仿真器（LIBERO、robosuite）必须用 `CallerThreadExecutor`。** 它们的 GL 上下文属于创建它们的线程，从别的线程
+调用时返回的图是错的（花屏，或者所有相机都是同一帧），而且不报错。executor 让所有机器人调用都在它自己的线程上执行，只在这个线程泵它的时候执行。`stop` 照旧立刻生效；
+`start_timeout`（30 秒）内没人取的调用返回 `TIMEOUT`，服务关掉时还在排队的调用返回 `BACKEND_UNAVAILABLE`，这两种调用都不会执行。
+详见[在后台运行，每个回合一个服务](./api.zh-CN.md#在后台运行每个回合一个服务)。
+
 ## 在仿真里第一次跑通
 
 [`examples/mcp/ur5e_sim.yaml`](../examples/mcp/ur5e_sim.yaml) 是内置的 UR5e（`ur_ur5e`，一台不需要
@@ -129,9 +149,9 @@ mcp:
 
    ```json
    {"name": "ur5e", "kind": "arm", "control_hz": 125, "floating_base": false,
-    "joints": [{"name": "shoulder_pan", "position_limit": null, "torque_limit": null}, "..."],
+    "joints": [{"name": "shoulder_pan", "position_limit": null, "torque_limit": null, "drive": "position"}, "..."],
     "end_effectors": [{"name": "tcp", "has_gripper": false}], "cameras": [],
-    "action_modes": ["position", "pd", "velocity", "torque"],
+    "action_modes": ["position", "pd", "velocity", "torque"], "action_mode_info": {},
     "tools": ["describe_robot", "get_observation", "get_robot_status", "send_actions", "hold", "stop"],
     "max_steps": 10}
    ```

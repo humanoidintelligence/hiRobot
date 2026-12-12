@@ -247,6 +247,14 @@ class RobotAssembly(Robot):
         return tuple(self.body.direct_joints) + tuple(ee)
 
     @property
+    def accepts_joint_velocity(self) -> bool:  # type: ignore[override]
+        # Passed straight to the body only: splitting it across joint end-effectors
+        # or child parts is not done, so those refuse it (Robot.check_action).
+        if self._node is not None or self._joint_ees:
+            return False
+        return bool(self.body.accepts_joint_velocity)
+
+    @property
     def cartesian_targets(self):  # type: ignore[override]
         if self._node is not None:
             # A moving part whose position is unknown now takes no node-frame targets.

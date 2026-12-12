@@ -1,0 +1,11 @@
+# Mondo Robotics Beni: a two-wheeled, self-balancing legged camera robot, 8 joints
+# (hips, knees, wheels, gimbal yaw and roll).
+#
+# Runs on the toy body; mondo_beni_mujoco runs the model in MuJoCo. The real robot's
+# public interfaces take only joystick-level commands, not joint targets, so the real
+# robot is mondo_beni_real: a base with no joints over nebi.
+
+assembly:
+  name: mondo-beni
+  parts:
+    body: {from: body/mondo/beni, overrides: {driver: {type: toy}}}

@@ -1,0 +1,9 @@
+# EngineAI T800: 25-DoF humanoid.
+#
+# Runs on the toy body; engineai_t800_mujoco runs the model in MuJoCo. hiRobot has no
+# driver for the real robot.
+
+assembly:
+  name: engineai-t800
+  parts:
+    body: {from: body/engineai/t800, overrides: {driver: {type: toy}}}

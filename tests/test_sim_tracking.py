@@ -25,7 +25,8 @@ MAX_SPEED = 1.0  # rad/s
 SECONDS = 3.0
 
 # Robot configs checked here, by the body they use.
-CONFIGS = ["fourier_gr1t1", "fourier_gr1t2", "franka_fr3_droid", "unitree_h1_2"]
+CONFIGS = ["fourier_gr1t1", "fourier_gr1t2", "franka_fr3_droid", "unitree_h1_2",
+           "robotstudio_so101_mujoco", "robotstudio_so100_mujoco"]
 
 
 def _models(config):

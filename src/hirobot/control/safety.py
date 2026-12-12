@@ -164,6 +164,10 @@ class SafetyGate:
             below this charge, percent. ``None`` skips it.
         max_joint_temperature: Refuse commands (not ``hold()``) while a joint
             motor is hotter than this, degC. ``None`` skips it.
+        max_base_velocity: Largest ``|vx|``, ``|vy|`` (m/s) and ``|wz|`` (rad/s)
+            of ``Action.base_velocity``, as ``[vx, vy, wz]``. Faster commands are
+            clamped to it, one axis at a time (a speed limit, like
+            ``gripper_range``). ``None`` skips it.
         sim_check: Optional :class:`~hirobot.sim.sim_check.SimCheck` that predicts
             each command in MuJoCo. It runs last, after every other check,
             from :meth:`~hirobot.core.robot.Robot.check_action` (it needs the robot's
@@ -183,10 +187,12 @@ class SafetyGate:
         max_joint_error: Optional[Union[float, Sequence[float]]] = None,
         min_battery_soc: Optional[float] = None,
         max_joint_temperature: Optional[float] = None,
+        max_base_velocity: Optional[Sequence[float]] = None,
         sim_check: Any = None,
         embodiment: Any = None,
     ) -> None:
         self.sim_check = sim_check
+        self.max_base_velocity = _base_velocity_limit(max_base_velocity)
         self.max_joint_step = _limit_value("safety.max_joint_step", max_joint_step, num_dofs)
         self.max_joint_error = _limit_value("safety.max_joint_error", max_joint_error, num_dofs)
         self.min_battery_soc = None if min_battery_soc is None else float(min_battery_soc)
@@ -250,6 +256,9 @@ class SafetyGate:
         bad = _non_finite(action)
         if bad:
             return SafetyVerdict(False, reason=f"{bad} contains non-finite values")
+        reason = self._limit_base_velocity(action)
+        if reason:
+            return SafetyVerdict(False, reason=reason)
         names = getattr(action, "joint_names", None)
         jt = getattr(action, "joint_target", None)
         if jt is not None:
@@ -283,6 +292,16 @@ class SafetyGate:
                             jt, lower, upper, over, names, embodiment))
                 jt = np.clip(jt, lower, upper)
             action.joint_target = jt
+        jv = getattr(action, "joint_velocity", None)
+        if jv is not None:
+            jv = np.asarray(jv, dtype=float)
+            if jt is None or jv.shape != jt.shape:
+                return SafetyVerdict(False, reason=(
+                    f"joint_velocity has shape {jv.shape}, joint_target "
+                    f"{None if jt is None else jt.shape}: one value per joint target"))
+            if not np.all(np.isfinite(jv)):
+                return SafetyVerdict(False, reason="joint_velocity contains non-finite values")
+            action.joint_velocity = jv
 
         for name, cmd in dict(getattr(action, "gripper", {}) or {}).items():
             val = np.asarray(cmd, dtype=float)
@@ -293,6 +312,17 @@ class SafetyGate:
                 action.gripper[name] = np.clip(val, bounds[0], bounds[1])
 
         return SafetyVerdict(True, action=action)
+
+    def _limit_base_velocity(self, action: Any) -> str:
+        """Clamp ``action.base_velocity`` to ``max_base_velocity`` in place; a refusal reason or ``""``."""
+        bv = getattr(action, "base_velocity", None)
+        if bv is None or self.max_base_velocity is None:
+            return ""
+        bv = np.asarray(bv, dtype=float)
+        if bv.shape != (3,):
+            return f"base_velocity must be [vx, vy, wz], got shape {bv.shape}"
+        action.base_velocity = np.clip(bv, -self.max_base_velocity, self.max_base_velocity)
+        return ""
 
     def gripper_bounds(self, name: str) -> Optional[Tuple[float, float]]:
         """The ``[low, high]`` gripper ``name`` is clamped into, or ``None``."""
@@ -861,6 +891,19 @@ def _bounds(key: str, value: Any) -> Tuple[float, float]:
     return low, high
 
 
+def _base_velocity_limit(value: Any, key: str = "safety.max_base_velocity") -> Optional[np.ndarray]:
+    """``[vx, vy, wz]`` limits as an array of three non-negative numbers."""
+    if value is None:
+        return None
+    try:
+        arr = np.asarray(value, dtype=float)
+    except (TypeError, ValueError):
+        raise ValueError(f"{key} must be [vx, vy, wz], got {value!r}") from None
+    if arr.shape != (3,) or not np.all(np.isfinite(arr)) or np.any(arr < 0):
+        raise ValueError(f"{key} must be [vx, vy, wz], three numbers >= 0, got {value!r}")
+    return arr
+
+
 #: Seconds a battery / temperature reading is reused before ``get_status`` is read again.
 STATUS_PERIOD_S = 1.0
 
@@ -893,7 +936,7 @@ def _non_finite(action: Any, joints: bool = False) -> str:
     """
     fields = ("base_velocity", "base_target", "latent")
     if joints:
-        fields += ("joint_target", "kp", "kd")
+        fields += ("joint_target", "kp", "kd", "joint_velocity")
         for name, cmd in dict(getattr(action, "gripper", {}) or {}).items():
             if not np.all(np.isfinite(np.asarray(cmd, dtype=float))):
                 return f"gripper[{name!r}]"

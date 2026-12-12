@@ -18,11 +18,15 @@ from hirobot.loading.tree import PKG_SCHEME, package_path
 CONFIGS = Path(hirobot.__file__).parent / "configs"
 BODIES = available_configs("body")
 # Bodies with no model: no MJCF or URDF whose license allows redistribution
-# (see the dataset README's "Not included").
-NO_MODEL = {"body/agibot/g1", "body/agibot/x1"}
+# (see the dataset README's "Not included"), or no joints to model (the real
+# Beni is a base without joints; body/mondo/beni is its model).
+NO_MODEL = {"body/agibot/g1", "body/agibot/x1", "body/mondo/beni_base"}
 # Bodies whose model ships in the vendor's Python package, not in the dataset (its
 # license is unclear), read with a pkg:// path.
 FROM_PACKAGE = {"body/pollen/reachy_mini"}
+# Bodies whose model is put in place by hand, not fetched: its upstream repository has
+# no LICENSE file, so the dataset does not carry it (roboparty/SOURCE.md).
+BY_HAND = {"body/roboparty/rp1"}
 
 
 def _device(name):
@@ -51,6 +55,9 @@ def test_every_body_but_agibot_has_a_model_from_the_dataset():
             assert raw.startswith(PKG_SCHEME), name
             continue
         assert not raw.startswith(PKG_SCHEME), f"{name}: pkg:// model, add it to FROM_PACKAGE"
+        if name in BY_HAND:
+            assert assets.asset_of(path) is None, f"{name} is in the dataset now"
+            continue
         assert assets.asset_of(path) is not None, f"{name}: {path} is in no hirobot asset"
 
 

@@ -1,0 +1,74 @@
+# RoboParty RPO (Roboto Origin): 23-DoF humanoid, about 1.2 m and 34 kg, with 6-DoF
+# legs, a waist yaw joint and 5-DoF arms.
+#
+# Joints in the order of the MJCF's motors (rpo_description mjcf/rpo.xml, commit
+# 9634c8b), which is RoboParty's motor order on the robot (roboparty_inference
+# robots/rpo/robot.yaml urdf2motor, identity): left leg, right leg, torso, left arm,
+# right arm. RoboParty's policies use another order, the Isaac Lab one
+# (robolab assets/robots/roboparty.py RPO_JOINT_ORDER): policy index i is joint
+# usd2urdf[i] here, with usd2urdf from roboparty_inference robots/rpo/configs/default.yaml:
+# [0, 6, 12, 1, 7, 13, 18, 2, 8, 14, 19, 3, 9, 15, 20, 4, 10, 16, 21, 5, 11, 17, 22].
+# A controller running those policies remaps (hiWBC does).
+#
+# position_limit, axis and parent_link are the MJCF's; torque_limit is its motor
+# ctrlrange (gear 1), the training effort limit (robolab RPO_CFG actuator_effort_limit).
+# The hip yaw and roll axes are tilted 30 degrees in the sagittal plane. The real
+# ankles are a closed linkage driven by two motors; the model has the serial
+# pitch / roll joints, which RoboParty's deploy code maps to the motors.
+
+device: body
+control_hz: 50
+floating_base: true
+
+joints:
+  - {name: left_thigh_yaw,    position_limit: [-1.0000, 0.2000], torque_limit: 120, axis: [-0.5, 0, -0.866], parent_link: base_link}  # 0
+  - {name: left_thigh_roll,   position_limit: [-0.2000, 1.0000], torque_limit: 120, axis: [0.866, 0, -0.5], parent_link: left_thigh_yaw_link}  # 1
+  - {name: left_thigh_pitch,  position_limit: [-2.0940, 0.7854], torque_limit: 120, axis: [0, 1, 0], parent_link: left_thigh_roll_link}  # 2
+  - {name: left_knee,         position_limit: [-0.2000, 2.5000], torque_limit: 120, axis: [0, 1, 0], parent_link: left_thigh_pitch_link}  # 3
+  - {name: left_ankle_pitch,  position_limit: [-0.6000, 0.6000], torque_limit: 54,  axis: [0, 1, 0], parent_link: left_knee_link}  # 4
+  - {name: left_ankle_roll,   position_limit: [-0.5000, 0.5000], torque_limit: 54,  axis: [1, 0, 0], parent_link: left_ankle_pitch_link}  # 5
+  - {name: right_thigh_yaw,   position_limit: [-0.2000, 1.0000], torque_limit: 120, axis: [-0.5, 0, -0.866], parent_link: base_link}  # 6
+  - {name: right_thigh_roll,  position_limit: [-1.0000, 0.2000], torque_limit: 120, axis: [0.866, 0, -0.5], parent_link: right_thigh_yaw_link}  # 7
+  - {name: right_thigh_pitch, position_limit: [-2.0940, 0.7854], torque_limit: 120, axis: [0, 1, 0], parent_link: right_thigh_roll_link}  # 8
+  - {name: right_knee,        position_limit: [-0.2000, 2.5000], torque_limit: 120, axis: [0, 1, 0], parent_link: right_thigh_pitch_link}  # 9
+  - {name: right_ankle_pitch, position_limit: [-0.6000, 0.6000], torque_limit: 54,  axis: [0, 1, 0], parent_link: right_knee_link}  # 10
+  - {name: right_ankle_roll,  position_limit: [-0.5000, 0.5000], torque_limit: 54,  axis: [1, 0, 0], parent_link: right_ankle_pitch_link}  # 11
+  - {name: torso,             position_limit: [-3.1400, 3.1400], torque_limit: 120, axis: [0, 0, 1], parent_link: base_link}  # 12
+  - {name: left_arm_pitch,    position_limit: [-3.1400, 1.5700], torque_limit: 27,  axis: [0, 1, 0], parent_link: torso_link}  # 13
+  - {name: left_arm_roll,     position_limit: [-0.2500, 3.1400], torque_limit: 27,  axis: [1, 0, 0], parent_link: left_arm_pitch_link}  # 14
+  - {name: left_arm_yaw,      position_limit: [-1.5700, 1.5700], torque_limit: 27,  axis: [0, 0, -1], parent_link: left_arm_roll_link}  # 15
+  - {name: left_elbow_pitch,  position_limit: [-0.6000, 1.5700], torque_limit: 27,  axis: [0, 1, 0], parent_link: left_arm_yaw_link}  # 16
+  - {name: left_elbow_yaw,    position_limit: [-1.5700, 1.5700], torque_limit: 27,  axis: [1, 0, 0], parent_link: left_elbow_pitch_link}  # 17
+  - {name: right_arm_pitch,   position_limit: [-3.1400, 1.5700], torque_limit: 27,  axis: [0, 1, 0], parent_link: torso_link}  # 18
+  - {name: right_arm_roll,    position_limit: [-3.1400, 0.2500], torque_limit: 27,  axis: [1, 0, 0], parent_link: right_arm_pitch_link}  # 19
+  - {name: right_arm_yaw,     position_limit: [-1.5700, 1.5700], torque_limit: 27,  axis: [0, 0, -1], parent_link: right_arm_roll_link}  # 20
+  - {name: right_elbow_pitch, position_limit: [-0.6000, 1.5700], torque_limit: 27,  axis: [0, 1, 0], parent_link: right_arm_yaw_link}  # 21
+  - {name: right_elbow_yaw,   position_limit: [-1.5700, 1.5700], torque_limit: 27,  axis: [1, 0, 0], parent_link: right_elbow_pitch_link}  # 22
+
+# The model is rpo_description's (RoboParty, CERN-OHL-W-2.0, commit 9634c8b), from
+# `hirobot assets fetch roboparty_rpo`. rpo_hirobot.xml is rpo.xml with its unused
+# height field and actuator sensors removed and the motor ctrlrange stated as
+# forcerange (the dataset's roboparty/SOURCE.md lists every change); it brings its own
+# floor, lights, IMU site and the training armature and joint friction.
+#
+# Gains and home pose are RoboParty's walking policy's, in the joint order above
+# (roboparty_inference robots/rpo/configs/default.yaml kp, kd, joint_default_angle;
+# the same values as robolab RPO_CFG stiffness, damping and init_state).
+model:
+  mjcf: ~/.cache/hirobot/assets/roboparty/rpo_description/mjcf/rpo_hirobot.xml
+  #    yaw roll pitch knee ank_p ank_r   (left leg, right leg), torso, arms
+  kp: [100, 100, 100, 150, 40, 40,
+       100, 100, 100, 150, 40, 40,
+       150,
+       40, 40, 40, 30, 20,
+       40, 40, 40, 30, 20]
+  kd: [3.3, 3.3, 3.3, 5.0, 2.0, 2.0,
+       3.3, 3.3, 3.3, 5.0, 2.0, 2.0,
+       5.0,
+       2.0, 2.0, 2.0, 1.5, 1.0,
+       2.0, 2.0, 2.0, 1.5, 1.0]
+  home: [0.0, 0.0, -0.1, 0.3, -0.2, 0.0,
+         0.0, 0.0, -0.1, 0.3, -0.2, 0.0,
+         0.0,
+         0.18, 0.06, 0.0, 0.78, 0.0,
+         0.18, -0.06, 0.0, 0.78, 0.0]

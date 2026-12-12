@@ -113,6 +113,32 @@ The server keeps the robot connected until you stop it with Ctrl-C. It
 listens on `127.0.0.1` only; see [Allowing motion on a real robot](#allowing-motion-on-a-real-robot)
 before you change `--host`. `--path` changes `/mcp`.
 
+### From your own program, one server per episode
+
+A benchmark that hands an agent one episode at a time starts the server from
+Python and closes it when the episode ends, without blocking:
+
+```python
+from hirobot.mcp import CallerThreadExecutor, start_mcp
+
+ex = CallerThreadExecutor()                  # on the thread that created the simulator
+with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # no reset
+    run = agent.start(mcp_url=srv.url)       # the agent connects to srv.url
+    ex.run_until(run.done)                   # the agent's robot calls run here meanwhile
+```
+
+`port` defaults to 0, so the system picks a free port, and `srv.url` has the
+real one. Leaving `"episode"` out of `tools` keeps `reset` away from the agent.
+
+**Simulators that render with EGL (LIBERO, robosuite) must use
+`CallerThreadExecutor`.** Their GL context belongs to the thread that created
+them. Called from any other thread, they return wrong images (garbled pixels, or
+the same frame for every camera) and raise nothing. The executor runs every robot call on its own thread, only while that
+thread pumps it. `stop` still acts at once. A call nobody picks up within
+`start_timeout` (30 s) fails with `TIMEOUT`, and calls queued when the server
+closes fail with `BACKEND_UNAVAILABLE`. In both cases the call never runs. See
+[In the background, one server per episode](./api.md#in-the-background-one-server-per-episode).
+
 ## First run in simulation
 
 [`examples/mcp/ur5e_sim.yaml`](../examples/mcp/ur5e_sim.yaml) is the built-in UR5e
@@ -147,9 +173,9 @@ mcp:
 
    ```json
    {"name": "ur5e", "kind": "arm", "control_hz": 125, "floating_base": false,
-    "joints": [{"name": "shoulder_pan", "position_limit": null, "torque_limit": null}, "..."],
+    "joints": [{"name": "shoulder_pan", "position_limit": null, "torque_limit": null, "drive": "position"}, "..."],
     "end_effectors": [{"name": "tcp", "has_gripper": false}], "cameras": [],
-    "action_modes": ["position", "pd", "velocity", "torque"],
+    "action_modes": ["position", "pd", "velocity", "torque"], "action_mode_info": {},
     "tools": ["describe_robot", "get_observation", "get_robot_status", "send_actions", "hold", "stop"],
     "max_steps": 10}
    ```

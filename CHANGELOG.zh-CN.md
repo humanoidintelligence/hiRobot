@@ -4,6 +4,67 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.15] - 2026-12-12
+
+新机器人：Mondo Beni（MuJoCo 仿真，以及当作底盘的真机）、EngineAI PM01 和 T800、RoboParty RPO 和 RP1 的
+MuJoCo 仿真，以及 SO-101 / SO-100 机械臂。动作可以带每关节的速度目标（给轮子用），MCP 服务可以每个回合在后台线程里起一个。
+
+### 新增
+
+- The Robot Studio SO-101 和 SO-100 机械臂：`robotstudio_so101`、`robotstudio_so100`（真机）和
+  `robotstudio_so101_mujoco` / `robotstudio_so100_mujoco`（仿真，用 MuJoCo Menagerie 的模型）。新驱动 `feetech_sts`
+  通过 `feetech-servo-sdk`（`pip install 'hirobot[feetech]'`）和六个飞特 STS3215 舵机通信。它从舵机里读 lerobot
+  的校准，从不写 EEPROM；设了 `lerobot_calibration` 时还会核对舵机和 lerobot 校准文件是否一致。夹爪是
+  `Action.gripper["ee"]`，取值 `[0, 1]`。还没在真机上跑过（见 docs/setup/robotstudio_so101.zh-CN.md）。
+- `Embodiment.action_mode_info` 和 `hirobot.ActionModeInfo`：驱动可以按动作模式写明这台机器人上数值的含义：取值范围 `range`、
+  超出是否裁剪 `clipped`、单位 `units`、坐标系 `frame`，以及自由文本 `notes`。MCP 的 `describe_robot` 新增 `action_mode_info`
+  一项，只列这台机器人有的模式；`send_actions` 的动作说明也提示 agent 先读它。**这会改变 agent 看到的内容**：`describe_robot`
+  多一个键，没填的机器人（目前 hiRobot 里所有驱动）是 `{}`；`send_actions` 的 schema 说明多一句。
+- `hirobot.mcp.start_mcp(robot, ...)`：在后台线程里用 streamable HTTP 跑 MCP 服务，返回一个带 `url`、`port` 和 `close()`
+  的句柄，可以每个评测回合起一个服务。默认只监听 127.0.0.1，`port=0` 时由系统挑空闲端口。`close()` 释放 MCP 租约，不断开机器人。
+  `serve_mcp` 不变。
+- `hirobot.mcp.CallerThreadExecutor`：让 MCP 工具的机器人调用在创建它的线程上执行，这个线程要泵它（`run_until`）。GL 上下文
+  绑在创建线程上的仿真器（用 EGL 的 LIBERO、robosuite）需要它：从别的线程调用时返回的图是错的（花屏，或者所有相机都是同一帧），而且不报错。`stop` 照旧立刻
+  生效；没人取的调用返回 `TIMEOUT`，`close()` 时还在排队的调用返回 `BACKEND_UNAVAILABLE`，这两种调用都不会执行。
+- Mondo Beni 的 MuJoCo 仿真：`mondo_beni_mujoco`（8 个关节：髋、膝、轮、云台），用 Open-Beni `4545b86`（MIT）的模型，
+  每个关节一个力矩电机，电枢、摩擦和膝关节弹簧取训练时的值（`beni_hirobot.xml`）。`hirobot assets fetch mondo_beni`
+  下载模型。用 Open-Beni 训练好的策略经 hiRobot 驱动检查过。设备文件
+  `model.sensors` 里列出的仿真传感器出现在 `Observation.extra` 里；Beni 的头部陀螺是 `extra["head_angular_velocity"]`。
+- Mondo Beni 真机：`mondo_beni_real` 和 `mondo_nebi` 驱动，基于非官方的 nebi 库（`pip install 'hirobot[beni]'`，
+  Python 3.10+）。Beni 由固件自己平衡，不接受关节命令，所以驱动是没有关节的底盘：接受 `BASE_VELOCITY`
+  `[vx, 0, wz]`，上报俯仰、横滚、前进速度和电量。只在 nebi 的模拟器上检查过，没上过真机。
+- `Joint.drive`，取 `"position"`（默认）或 `"velocity"`：标出哪些关节跟随
+  `Action.joint_velocity`，而不是位置目标。Mondo Beni 的轮子 `LW`、`RW` 在设备文件里写了
+  `drive: velocity`；写了 `drive: velocity` 但 `model.kp` 不是 0 的关节，加载时报错。
+  **agent 看到的内容有变化**：MCP `describe_robot` 里每个关节多一个 `drive` 键（除 Beni 的轮子外都是
+  `"position"`）。`hirobot info` 会列出速度关节。
+- `safety.max_base_velocity` `[vx, vy, wz]`：安全闸按轴把 `Action.base_velocity` 裁到这个范围内。
+- `Action.joint_velocity`：`POSITION` / `PD` 指令可选的每关节速度目标 `dq*`，用在阻尼项
+  `kd (dq* - dq)` 里；`None` 和以前一样是 `dq* = 0`。`kp = 0` 的关节按它跟踪速度，其余关节保持位置
+  （腿旁边的轮子）。`mujoco` 仿真和 `unitree_sdk2`（作为 LowCmd `dq`；只有设了 joint_velocity 时 Unitree 才发给定的 dq，否则和以前一样发 0）接受它；其他机器人收到带它的动作时拒绝
+  （`SafetyError`），哪些接受看 `Robot.accepts_joint_velocity`。形状不对或有非有限值时安全闸拒绝。MCP 的
+  `send_actions` 工具也接受它。
+- EngineAI PM01 和 T800 的 MuJoCo 仿真：`engineai_pm01_mujoco`、`engineai_t800_mujoco`（以及跑在 toy 驱动上的
+  `engineai_pm01`、`engineai_t800`），用 EngineAI 原生 SDK 的模型，增益和默认姿态取 engineai_rl_lab 训练时的值。
+  `hirobot assets fetch engineai_pm01 engineai_t800` 下载模型。用 engineai_rl_lab 的 AMP 行走策略经 hiRobot 驱动检查过：
+  两台都能站立、向前走、边走边转，不会摔倒；原地转向（训练从不给这种指令）转不起来。指令 0.5 m/s 时 PM01 走 0.35 m/s
+  （见 docs/setup/engineai.zh-CN.md）。真机没有驱动。
+- RoboParty RPO（Roboto Origin，23 个关节）和 RP1（28 个关节）的 MuJoCo 仿真：`roboparty_rpo_mujoco`、
+  `roboparty_rp1_mujoco`（以及跑在 toy 驱动上的 `roboparty_rpo`、`roboparty_rp1`），增益和默认姿态取 RoboParty
+  行走策略的值。`hirobot assets fetch roboparty_rpo` 下载 RPO 的模型（`rpo_description` `9634c8b`，CERN-OHL-W-2.0）。
+  RP1 的模型没有许可证文件，所以不在资源数据集里，要自己 clone `rp1_description`（见 docs/setup/roboparty_rp1.zh-CN.md）。
+  用 RoboParty 的行走策略经 hiRobot 驱动检查过：指令 0.5 m/s 时 RPO 走 0.48 m/s、RP1 走 0.43 m/s，指令 ±0.5 rad/s
+  时两台都能转向，倾角最大 7.3°。只用 PD 保持默认姿态时两台都会摔倒。真机没有驱动。
+
+### 变更
+
+- `hirobot.assets.REVISION` 改为 `v4`。资源数据集的 `v4` 在 `v3` 的文件之外，多了 `mondo/`（Open-Beni `4545b86` 的 MJCF
+  和 `beni_hirobot.xml`）、`menagerie/robotstudio_so101` 和 `menagerie/trs_so_arm100`，
+  `README.md` 和 `menagerie/SOURCE.md` 里也列上了。
+- RoboParty RP1（`roboparty_rp1_mujoco`）的模型缺失时，报错改为说明怎样把 `rp1_description` clone 到
+  `~/.cache/hirobot/assets`，并指向 `docs/setup/roboparty_rp1.zh-CN.md`，不再让人看 `hirobot assets list`，
+  因为数据集里没有 RP1。这类模型列在 `hirobot.assets.BY_HAND` 里。
+
 ## [0.0.14] - 2026-12-11
 
 修复关键帧含自由关节的 MuJoCo 模型；支持的机器人页面分开标真机和仿真。
@@ -437,6 +498,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13
 [0.0.12]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.11...v0.0.12

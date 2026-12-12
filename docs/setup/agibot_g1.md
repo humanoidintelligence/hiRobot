@@ -85,16 +85,22 @@ driver names the missing variables.
 
 ## 3. Configuration
 
-`agibot_g1` (with `body/agibot/g1` and `camera/agibot/g1`):
+`agibot_g1` (with `body/agibot/g1`, `camera/intel/d457` and `camera/intel/d405`):
 
 ```yaml
-body:
-  driver: toy              # set to 'agibot_gdk' on the robot's computer
-  # groups: [left_arm, right_arm]   # joint groups agibot_gdk commands
-  # chassis_host: <chassis box IP>  # enables base state and BASE_VELOCITY
+assembly:
+  name: agibot-g1
+  parts:
+    body: {from: body/agibot/g1, overrides: {driver: {type: toy}}}   # drop the toy override on the robot's computer (agibot_gdk)
+    head: {from: camera/intel/d457}
+    left_wrist: {from: camera/intel/d405, overrides: {driver: {topic: /camera/hand_left_color}}}
+    right_wrist: {from: camera/intel/d405, overrides: {driver: {topic: /camera/hand_right_color}}}
 safety:
   gripper_range: [0, 1]
 ```
+
+To set driver arguments (`groups`, `chassis_host`, ...), put them under the body's
+`overrides: {driver: {...}}` in a local config that starts with `defaults: [agibot_g1]`.
 
 Driver arguments (`AgibotG1Robot`):
 

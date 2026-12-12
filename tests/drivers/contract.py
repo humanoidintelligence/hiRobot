@@ -20,7 +20,9 @@ The checks:
 * **base frame**: an observation with ``base_position`` labels its frame
   (``base_frame`` is ``"world"`` or ``"odom"``) and stamps it (``stamps["odom"]``).
 * **modes**: every mode in ``action_modes`` is accepted; the WBC modes
-  (``BASE_VELOCITY``, ``MOTION_LATENT``) are not claimed by joint drivers.
+  (``BASE_VELOCITY``, ``MOTION_LATENT``) are not claimed by joint drivers. A body
+  with no joints (a base the firmware balances) takes ``BASE_VELOCITY`` and is
+  checked by :func:`check_base_behaviour`.
 * **safety**: ``send_action`` runs the gate: a wrong-sized target is refused
   before anything reaches the fake.
 * **e-stop**: ``estop()`` enters the fault state and nothing more reaches the
@@ -76,7 +78,9 @@ def check_robot(name: str, make: Callable[[], Robot], sent: Callable[[], int],
     robot = make()
     assert isinstance(robot, cls)
     assert not robot.simulated
-    assert not set(robot.action_modes) & set(WBC_MODES), "joint drivers must not claim the WBC modes"
+    if robot.embodiment.num_dofs:  # a base with no joints drives on BASE_VELOCITY itself
+        assert not set(robot.action_modes) & set(WBC_MODES), \
+            "joint drivers must not claim the WBC modes"
     check_robot_behaviour(robot, sent, command_mode, label=name)
 
 
@@ -122,6 +126,9 @@ def check_robot_behaviour(robot: Robot, sent: Callable[[], int],
     n = emb.num_dofs
     modes = tuple(robot.action_modes)
     assert modes, "a robot must accept at least one mode"
+    if n == 0:
+        check_base_behaviour(robot, sent, label)
+        return
 
     robot.connect()
     try:
@@ -161,6 +168,56 @@ def check_robot_behaviour(robot: Robot, sent: Callable[[], int],
         robot.disconnect()
     robot.disconnect()  # twice is safe
 
+
+
+def check_base_behaviour(robot: Robot, sent: Callable[[], int], label: str = "robot") -> None:
+    """A body with no joints that drives on ``BASE_VELOCITY`` (Mondo Beni over nebi).
+
+    The same promises as a joint driver: lifecycle, readings, a command reaching
+    the fake, the gate refusing a bad command before it is sent, the e-stop.
+    """
+    assert ControlMode.BASE_VELOCITY in robot.action_modes, (
+        f"{label}: a body with no joints must take base_velocity")
+    stop = Action(mode=ControlMode.BASE_VELOCITY, base_velocity=np.zeros(3))
+    robot.connect()
+    try:
+        robot.reset()
+        obs = robot.get_observation()
+        assert obs.joint_pos is not None and np.asarray(obs.joint_pos).shape == (0,)
+        if obs.base_orientation is not None:
+            quat = np.asarray(obs.base_orientation, dtype=float)
+            assert quat.shape == (4,) and np.isclose(np.linalg.norm(quat), 1.0, atol=1e-3)
+        check_stamps(robot, obs, label)
+        check_base_frame(obs, label)
+        assert robot.get_status().timestamp is not None
+
+        before = sent()
+        robot.send_action(stop)
+        assert sent() > before, f"{label}: a base_velocity command reached nothing"
+
+        robot._set_safety(SafetyGate.from_embodiment(robot.embodiment))
+        before = sent()
+        with pytest.raises(SafetyError):
+            robot.send_action(Action(mode=ControlMode.BASE_VELOCITY,
+                                     base_velocity=np.array([np.nan, 0.0, 0.0])))
+        assert sent() == before, "a refused action must not reach the robot"
+        robot._set_safety(None)
+
+        robot.estop()
+        assert robot.fault is not None, f"{label}: estop() must enter the fault state"
+        before = sent()
+        with pytest.raises(RobotFaultError):
+            robot.send_action(stop)
+        assert sent() == before, f"{label}: a command after estop() reached the robot"
+        robot.estop()
+        robot.reset()
+        assert robot.fault is None, f"{label}: reset() must clear the e-stop fault"
+        before = sent()
+        robot.send_action(stop)
+        assert sent() > before, f"{label}: no command reached the robot after reset()"
+    finally:
+        robot.disconnect()
+    robot.disconnect()
 
 
 def check_estop(robot: Robot, sent: Callable[[], int], mode: ControlMode,

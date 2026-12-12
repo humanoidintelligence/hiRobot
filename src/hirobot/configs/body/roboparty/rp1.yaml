@@ -1,0 +1,82 @@
+# RoboParty RP1: 28-DoF humanoid, about 1.4 m and 41 kg, with 6-DoF legs, a 2-DoF
+# waist (roll, yaw) and 7-DoF arms.
+#
+# Joints in the order of the MJCF's motors (rp1_description mjcf/robot.xml, commit
+# 93cf6cd), which is also the order of RoboParty's policies (robolab
+# assets/robots/roboparty.py RP1_JOINT_ORDER; roboparty_inference
+# robots/rp1/configs/default.yaml usd2urdf is the identity): left leg, right leg,
+# waist roll and yaw, left arm, right arm. position_limit, axis and parent_link are
+# the MJCF's (several axes point along -y or -z, so the left and right limits mirror);
+# torque_limit is its motor ctrlrange (gear 1), the training effort limit (robolab
+# RP1_24DOF_CFG actuator_effort_limit). The real ankles are a closed linkage driven
+# by two motors; the model has the serial pitch / roll joints.
+#
+# This is the 28-DoF RP1 (RP1.3.4). RoboParty also has 24-DoF (one joint per wrist),
+# 30-DoF and 42-DoF (with RP Hand) variants; hiRobot has no config for them.
+
+device: body
+control_hz: 50
+floating_base: true
+
+joints:
+  - {name: left_hip_pitch,       position_limit: [-2.8600, 2.8600], torque_limit: 140, axis: [0, 1, 0], parent_link: base_link}  # 0
+  - {name: left_hip_roll,        position_limit: [-0.7400, 2.6000], torque_limit: 140, axis: [1, 0, 0], parent_link: left_hip_pitch_link}  # 1
+  - {name: left_hip_yaw,         position_limit: [-2.7600, 2.7600], torque_limit: 55,  axis: [0, 0, -1], parent_link: left_hip_roll_link}  # 2
+  - {name: left_knee,            position_limit: [-2.8300, 0.0600], torque_limit: 140, axis: [0, -1, 0], parent_link: left_hip_yaw_link}  # 3
+  - {name: left_ankle_pitch,     position_limit: [-0.7800, 0.6100], torque_limit: 64,  axis: [0, 1, 0], parent_link: left_knee_link}  # 4
+  - {name: left_ankle_roll,      position_limit: [-0.2600, 0.2600], torque_limit: 64,  axis: [1, 0, 0.0036], parent_link: left_ankle_pitch_link}  # 5
+  - {name: right_hip_pitch,      position_limit: [-2.8600, 2.8600], torque_limit: 140, axis: [0, -1, 0], parent_link: base_link}  # 6
+  - {name: right_hip_roll,       position_limit: [-2.6000, 0.7400], torque_limit: 140, axis: [1, 0, 0], parent_link: right_hip_pitch_link}  # 7
+  - {name: right_hip_yaw,        position_limit: [-2.7600, 2.7600], torque_limit: 55,  axis: [0, 0, -1], parent_link: right_hip_roll_link}  # 8
+  - {name: right_knee,           position_limit: [-0.0600, 2.8300], torque_limit: 140, axis: [0, 1, 0], parent_link: right_hip_yaw_link}  # 9
+  - {name: right_ankle_pitch,    position_limit: [-0.7800, 0.6100], torque_limit: 64,  axis: [0, 1, 0], parent_link: right_knee_link}  # 10
+  - {name: right_ankle_roll,     position_limit: [-0.2600, 0.2600], torque_limit: 64,  axis: [1, 0, 0.0036], parent_link: right_ankle_pitch_link}  # 11
+  - {name: waist_roll,           position_limit: [-0.7000, 0.7000], torque_limit: 140, axis: [1, 0, 0], parent_link: base_link}  # 12
+  - {name: waist_yaw,            position_limit: [-2.9100, 2.9100], torque_limit: 140, axis: [0, 0, -1], parent_link: waist_roll_link}  # 13
+  - {name: left_shoulder_pitch,  position_limit: [-3.4000, 2.3500], torque_limit: 55,  axis: [0, 0.9962, 0.0872], parent_link: waist_yaw_link}  # 14
+  - {name: left_shoulder_roll,   position_limit: [-0.4700, 2.9000], torque_limit: 32,  axis: [1, 0, 0], parent_link: left_shoulder_pitch_link}  # 15
+  - {name: left_shoulder_yaw,    position_limit: [-2.8700, 2.8700], torque_limit: 32,  axis: [0, 0, -1], parent_link: left_shoulder_roll_link}  # 16
+  - {name: left_elbow,           position_limit: [-1.6000, 1.2400], torque_limit: 32,  axis: [0, -1, 0], parent_link: left_shoulder_yaw_link}  # 17
+  - {name: left_wrist_roll,      position_limit: [-2.5600, 2.5600], torque_limit: 32,  axis: [1, 0, 0], parent_link: left_elbow_link}  # 18
+  - {name: left_wrist_yaw,       position_limit: [-1.2200, 1.2200], torque_limit: 32,  axis: [0, 0, -1], parent_link: left_wrist_roll_link}  # 19
+  - {name: left_wrist_pitch,     position_limit: [-1.2200, 1.2200], torque_limit: 32,  axis: [0, 1, 0], parent_link: left_wrist_yaw_link}  # 20
+  - {name: right_shoulder_pitch, position_limit: [-2.3500, 3.4000], torque_limit: 55,  axis: [0, -0.9962, 0.0872], parent_link: waist_yaw_link}  # 21
+  - {name: right_shoulder_roll,  position_limit: [-2.9000, 0.4700], torque_limit: 32,  axis: [1, 0, 0], parent_link: right_shoulder_pitch_link}  # 22
+  - {name: right_shoulder_yaw,   position_limit: [-2.8700, 2.8700], torque_limit: 32,  axis: [0, 0, -1], parent_link: right_shoulder_roll_link}  # 23
+  - {name: right_elbow,          position_limit: [-1.2400, 1.6000], torque_limit: 32,  axis: [0, 1, 0], parent_link: right_shoulder_yaw_link}  # 24
+  - {name: right_wrist_roll,     position_limit: [-2.5600, 2.5600], torque_limit: 32,  axis: [1, 0, 0], parent_link: right_elbow_link}  # 25
+  - {name: right_wrist_yaw,      position_limit: [-1.2200, 1.2200], torque_limit: 32,  axis: [0, 0, -1], parent_link: right_wrist_roll_link}  # 26
+  - {name: right_wrist_pitch,    position_limit: [-1.2200, 1.2200], torque_limit: 32,  axis: [0, -1, 0], parent_link: right_wrist_yaw_link}  # 27
+
+# The model is rp1_description's (RoboParty, commit 93cf6cd). It is not in the
+# hirobot-assets dataset: the repository has no LICENSE file (docs/setup/roboparty_rp1.md).
+# Put it in place by hand:
+#
+#   git clone https://github.com/Roboparty/rp1_description \
+#       ~/.cache/hirobot/assets/roboparty/rp1_description
+#   git -C ~/.cache/hirobot/assets/roboparty/rp1_description checkout 93cf6cd
+#
+# rp1_flat.xml is robot.xml (the 28-DoF robot, one torque motor per joint, IMU site)
+# with a floor and a light, the scene RoboParty trains on flat ground with.
+#
+# Gains and home pose are RoboParty's walking policy's (roboparty_inference
+# robots/rp1/configs/default.yaml kp, kd, joint_default_angle; the same values as
+# robolab RP1_24DOF_CFG stiffness, damping and init_state, wrist pitch and yaw 0).
+model:
+  mjcf: ~/.cache/hirobot/assets/roboparty/rp1_description/mjcf/rp1_flat.xml
+  #    hip_p hip_r hip_y knee ank_p ank_r   (left leg, right leg), waist roll/yaw, arms
+  kp: [120, 120, 35, 120, 25, 25,
+       120, 120, 35, 120, 25, 25,
+       120, 120,
+       35, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5,
+       35, 12.5, 12.5, 12.5, 12.5, 12.5, 12.5]
+  kd: [7.5, 7.5, 2.5, 7.5, 1.5, 1.5,
+       7.5, 7.5, 2.5, 7.5, 1.5, 1.5,
+       7.5, 7.5,
+       2.5, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75,
+       2.5, 0.75, 0.75, 0.75, 0.75, 0.75, 0.75]
+  home: [-0.1, 0.0, 0.0, -0.3, -0.2, 0.0,
+         0.1, 0.0, 0.0, 0.3, -0.2, 0.0,
+         0.0, 0.0,
+         0.2, 0.2, 0.0, -1.2, 0.0, 0.0, 0.0,
+         -0.2, -0.2, 0.0, 1.2, 0.0, 0.0, 0.0]

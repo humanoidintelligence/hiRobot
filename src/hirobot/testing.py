@@ -87,7 +87,8 @@ def assert_layer_uses_public_api(
 #: The public declarations of :class:`~hirobot.core.robot.Robot` a wrapper must
 #: pass up unchanged unless it means to change them (:func:`assert_forwards`).
 FORWARDED = ("embodiment", "action_modes", "motion_spaces", "direct_joints",
-             "cartesian_targets", "accepts_parts", "simulated", "command_timeout_s",
+             "cartesian_targets", "accepts_parts", "accepts_joint_velocity", "simulated",
+             "command_timeout_s",
              "cameras", "microphones", "speakers", "reward", "success", "done",
              "has_onboard_skills")
 

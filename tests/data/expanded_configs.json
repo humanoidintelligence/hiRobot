@@ -120,6 +120,88 @@
    "ramp_seconds": 1.0
   }
  },
+ "robots/engineai_pm01": {
+  "assembly": {
+   "name": "engineai-pm01",
+   "parts": {
+    "body": {
+     "from": "body/engineai/pm01",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/engineai_pm01_mujoco": {
+  "assembly": {
+   "name": "engineai-pm01",
+   "parts": {
+    "body": {
+     "from": "body/engineai/pm01",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "timestep": 0.002,
+   "base_height": {
+    "body": 0.82
+   },
+   "viewer": false,
+   "ramp_seconds": 0.01
+  },
+  "safety": {
+   "joint_limit": "embodiment"
+  }
+ },
+ "robots/engineai_t800": {
+  "assembly": {
+   "name": "engineai-t800",
+   "parts": {
+    "body": {
+     "from": "body/engineai/t800",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/engineai_t800_mujoco": {
+  "assembly": {
+   "name": "engineai-t800",
+   "parts": {
+    "body": {
+     "from": "body/engineai/t800",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "timestep": 0.002,
+   "base_height": {
+    "body": 1.02
+   },
+   "viewer": false,
+   "ramp_seconds": 0.01
+  },
+  "safety": {
+   "joint_limit": "embodiment"
+  }
+ },
  "robots/fourier_gr1t1": {
   "assembly": {
    "name": "fourier-gr1t1",
@@ -296,6 +378,67 @@
    }
   }
  },
+ "robots/mondo_beni": {
+  "assembly": {
+   "name": "mondo-beni",
+   "parts": {
+    "body": {
+     "from": "body/mondo/beni",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/mondo_beni_mujoco": {
+  "assembly": {
+   "name": "mondo-beni",
+   "parts": {
+    "body": {
+     "from": "body/mondo/beni",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "timestep": 0.002,
+   "base_height": {
+    "body": 0.14
+   },
+   "viewer": false,
+   "ramp_seconds": 0.01
+  }
+ },
+ "robots/mondo_beni_real": {
+  "assembly": {
+   "name": "mondo-beni",
+   "parts": {
+    "body": {
+     "from": "body/mondo/beni_base",
+     "overrides": {
+      "driver": {
+       "type": "toy",
+       "mobile_base": true
+      }
+     }
+    }
+   }
+  },
+  "safety": {
+   "max_base_velocity": [
+    0.5,
+    0,
+    1.0
+   ]
+  }
+ },
  "robots/pollen_microduck": {
   "assembly": {
    "name": "pollen-microduck",
@@ -355,6 +498,150 @@
    "parts": {
     "body": {
      "from": "body/pollen/reachy_mini",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 1.0
+  }
+ },
+ "robots/roboparty_rp1": {
+  "assembly": {
+   "name": "roboparty-rp1",
+   "parts": {
+    "body": {
+     "from": "body/roboparty/rp1",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/roboparty_rp1_mujoco": {
+  "assembly": {
+   "name": "roboparty-rp1",
+   "parts": {
+    "body": {
+     "from": "body/roboparty/rp1",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "timestep": 0.005,
+   "base_height": {
+    "body": 0.78
+   },
+   "viewer": false,
+   "ramp_seconds": 0.02
+  }
+ },
+ "robots/roboparty_rpo": {
+  "assembly": {
+   "name": "roboparty-rpo",
+   "parts": {
+    "body": {
+     "from": "body/roboparty/rpo",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/roboparty_rpo_mujoco": {
+  "assembly": {
+   "name": "roboparty-rpo",
+   "parts": {
+    "body": {
+     "from": "body/roboparty/rpo",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "timestep": 0.005,
+   "base_height": {
+    "body": 0.75
+   },
+   "viewer": false,
+   "ramp_seconds": 0.02
+  }
+ },
+ "robots/robotstudio_so100": {
+  "assembly": {
+   "name": "robotstudio-so100",
+   "parts": {
+    "body": {
+     "from": "body/robotstudio/so100",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/robotstudio_so100_mujoco": {
+  "assembly": {
+   "name": "robotstudio-so100",
+   "parts": {
+    "body": {
+     "from": "body/robotstudio/so100",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 1.0
+  }
+ },
+ "robots/robotstudio_so101": {
+  "assembly": {
+   "name": "robotstudio-so101",
+   "parts": {
+    "body": {
+     "from": "body/robotstudio/so101",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  }
+ },
+ "robots/robotstudio_so101_mujoco": {
+  "assembly": {
+   "name": "robotstudio-so101",
+   "parts": {
+    "body": {
+     "from": "body/robotstudio/so101",
      "overrides": {
       "driver": {
        "type": "toy"

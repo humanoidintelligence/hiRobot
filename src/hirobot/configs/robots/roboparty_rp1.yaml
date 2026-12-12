@@ -1,0 +1,9 @@
+# RoboParty RP1: 28-DoF humanoid (6-DoF legs, 2-DoF waist, 7-DoF arms).
+#
+# Runs on the toy body; roboparty_rp1_mujoco runs the model in MuJoCo. hiRobot has no
+# driver for the real robot (docs/setup/roboparty_rp1.md).
+
+assembly:
+  name: roboparty-rp1
+  parts:
+    body: {from: body/roboparty/rp1, overrides: {driver: {type: toy}}}

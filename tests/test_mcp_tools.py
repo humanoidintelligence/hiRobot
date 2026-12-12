@@ -106,6 +106,26 @@ def test_describe_robot():
     (cam,) = d["cameras"]
     assert cam["name"] == "scene" and set(cam) >= {"intrinsics", "intrinsics_source", "mount"}
     assert "send_actions" in d["tools"]
+    assert d["action_mode_info"] == {}
+    assert {j["drive"] for j in d["joints"]} == {"position"}
+
+
+def test_describe_robot_action_mode_info():
+    """A driver's per-mode notes reach the agent as they are; modes the robot lacks are left out."""
+    from hirobot import ActionModeInfo, Embodiment
+
+    robot = _robot()
+    emb = robot.embodiment
+    info = {"position": ActionModeInfo(range=(-3.0, 3.0), clipped=True, units="rad", frame="joint"),
+            "cartesian_delta": ActionModeInfo(units="normalised")}
+    robot._embodiment = emb.model_copy(update={"action_mode_info": info})
+    tools, _ = _tools(robot)
+    with tools:
+        d = tools.call("describe_robot").data
+    assert d["action_mode_info"] == {"position": {"range": [-3.0, 3.0], "clipped": True,
+                                                  "units": "rad", "frame": "joint"}}
+    with pytest.raises(ValueError, match="unknown modes"):
+        Embodiment(name="x", action_mode_info={"warp": ActionModeInfo()})
 
 
 def test_get_observation_with_and_without_images():

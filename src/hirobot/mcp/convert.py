@@ -14,9 +14,9 @@ import numpy as np
 from hirobot.core.types import Action, ControlMode
 
 #: Action fields given as numbers (lists, or per-end-effector lists).
-_ARRAY_FIELDS = ("joint_target", "kp", "kd", "base_velocity", "base_target", "latent")
+_ARRAY_FIELDS = ("joint_target", "kp", "kd", "joint_velocity", "base_velocity", "base_target", "latent")
 #: Action fields the MCP tools take.
-ACTION_FIELDS = ("mode", "joint_target", "kp", "kd", "joint_names", "ee_targets", "gripper",
+ACTION_FIELDS = ("mode", "joint_target", "kp", "kd", "joint_velocity", "joint_names", "ee_targets", "gripper",
                  "base_velocity", "base_target", "latent", "parts")
 
 
@@ -91,7 +91,7 @@ def action_from_json(data: Any, joint_names: Sequence[str], where: str = "action
             except ValueError:
                 raise ValueError(f"{where}: mode {val!r} is not one of "
                                  f"{[m.value for m in ControlMode]}") from None
-        elif key in ("joint_target", "kp", "kd") and isinstance(val, Mapping):
+        elif key in ("joint_target", "kp", "kd", "joint_velocity") and isinstance(val, Mapping):
             given, arr = _by_name(val, joint_names, f"{where}.{key}")
             if names is not None and given != names:
                 raise ValueError(f"{where}: {key} names other joints than the other joint fields")

@@ -1,0 +1,47 @@
+# The Robot Studio SO-101: 5-joint arm with a one-servo gripper, six Feetech
+# STS3215 servos on one serial bus (feetech_sts). The follower arm lerobot calls
+# so101_follower.
+#
+# Joint names, order and limits are the MJCF's (rad). Servo IDs 1-5 are the arm
+# joints in this order, 6 the gripper. The frame "ee" is the gripper; it follows
+# Action.gripper["ee"] (0 closed, 1 open).
+#
+# Calibrate the arm once with lerobot-calibrate first: it stores the calibration
+# in the servos, which the driver reads (see docs/setup/robotstudio_so101.md).
+# 0 rad on every joint is the middle of its calibrated range, lerobot's 0 and
+# the MJCF's zero (so101_new_calib). joint_signs are +1: lerobot feeds its
+# angles to this model's URDF as they are. Not checked on hardware yet.
+# driver.port is the bus adapter's serial device.
+device: body
+control_hz: 50
+floating_base: false
+joints:
+  - {name: shoulder_pan, position_limit: [-1.91986, 1.91986]}
+  - {name: shoulder_lift, position_limit: [-1.74533, 1.74533]}
+  - {name: elbow_flex, position_limit: [-1.69, 1.69]}
+  - {name: wrist_flex, position_limit: [-1.65806, 1.65806]}
+  - {name: wrist_roll, position_limit: [-2.74385, 2.84121]}
+frames:
+  - {name: ee}
+grippers: [ee]
+
+# The MJCF comes from MuJoCo Menagerie (robotstudio_so101, Apache-2.0); it is not
+# shipped with hiRobot. Fetch it with
+#
+#   pip install 'hirobot[assets]'
+#   hirobot assets fetch menagerie_robotstudio_so101
+#
+# which downloads it to ~/.cache/hirobot/assets/menagerie/robotstudio_so101. Gains
+# are the MJCF's position actuators (kp 998.22, kv 2.731, the STS3215 fit of the
+# Open Duck Mini project). The MJCF has no keyframe: home is the zero pose, the
+# middle of every joint's range. The gripper joint is in the model but the
+# simulation does not drive it: Action.gripper has no effect in MuJoCo.
+model:
+  mjcf: ~/.cache/hirobot/assets/menagerie/robotstudio_so101/so101.xml
+  kp: [998.22, 998.22, 998.22, 998.22, 998.22]
+  kd: [2.731, 2.731, 2.731, 2.731, 2.731]
+  home: [0.0, 0.0, 0.0, 0.0, 0.0]
+driver:
+  type: feetech_sts
+  port: /dev/ttyACM0
+  joint_signs: [1, 1, 1, 1, 1]

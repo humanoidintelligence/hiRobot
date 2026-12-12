@@ -28,6 +28,8 @@ safety, connection parameters, the minimal hiRobot loop, and common pitfalls.
 | UR5e | arm, 6 DoF | `ur_rtde` | ur_rtde | `ur_ur5e` | [ur.md](ur.md) |
 | AgileX PiPER | arm with gripper, 6 DoF | `agilex_piper_sdk` | piper_sdk | `agilex_piper` | [agilex_piper.md](agilex_piper.md) |
 | Trossen WidowX 250S | arm with gripper, 6 DoF | `trossen_dynamixel` | dynamixel_sdk | `trossen_wx250s` | [trossen_wx250s.md](trossen_wx250s.md) |
+| SO-101 / SO-100 | arm with gripper, 5 DoF | `feetech_sts` | feetech-servo-sdk | `robotstudio_so101`, `robotstudio_so100` | [robotstudio_so101.md](robotstudio_so101.md) |
+| Mondo Beni | two-wheeled legged robot, base only (no joints) | `mondo_nebi` | nebi-lib (unofficial) | `mondo_beni_real` | [mondo_beni.md](mondo_beni.md) |
 
 ## General workflow
 

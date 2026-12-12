@@ -1,0 +1,20 @@
+# RoboParty RP1 (28 DoF) in MuJoCo, no hardware needed.
+#
+# The robot from its device file's model: (body/roboparty/rp1.yaml: rp1_description's
+# rp1_flat.xml, the robot with a floor, RoboParty's walking-policy gains and default
+# pose), free on that floor. Timestep 0.005 s and 50 Hz control (4 physics steps per
+# command), what RoboParty trains its walking policy at (robolab BaseEnvCfg: sim dt
+# 0.005, decimation 4). Holding the default pose with PD alone it tips forward and
+# falls within about 1.5 s (in plain MuJoCo too), so it needs a balancing controller
+# on top, such as RoboParty's walking policy (docs/setup/roboparty_rp1.md).
+#
+# The model is not in hirobot-assets (rp1_description has no LICENSE file); see
+# body/roboparty/rp1.yaml for where to put it.
+
+defaults: [robots/roboparty_rp1]
+
+sim:
+  timestep: 0.005
+  base_height: {body: 0.78}   # training's initial base height (robolab RP1_24DOF_CFG init_state)
+  viewer: false               # set true to open the MuJoCo window
+  ramp_seconds: 0.02          # one control period: a walking controller takes over at once

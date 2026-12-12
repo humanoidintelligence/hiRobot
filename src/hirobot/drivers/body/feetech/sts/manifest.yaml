@@ -1,0 +1,8 @@
+# Drivers registered here: feetech_sts
+# Not run on hardware yet: verified stays empty until it is.
+sdk:
+  - distribution: feetech-servo-sdk
+    module: scservo_sdk
+    install: pip install feetech-servo-sdk
+verified: []
+maintainers: []

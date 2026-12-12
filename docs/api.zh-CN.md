@@ -46,7 +46,7 @@
 
 | 用途 | 成员 | 见 |
 |---|---|---|
-| 机器人是什么 | `embodiment`、`action_modes`、`motion_spaces`、`direct_joints`、`cartesian_targets`、`accepts_parts`、`simulated` | [Embodiment](#embodiment)、[ControlMode](#controlmode) |
+| 机器人是什么 | `embodiment`、`action_modes`、`motion_spaces`、`direct_joints`、`cartesian_targets`、`accepts_parts`、`accepts_joint_velocity`、`simulated` | [Embodiment](#embodiment)、[ControlMode](#controlmode) |
 | 挂载的设备 | `cameras`、`microphones`、`speakers`（按名字） | [扩展点](#扩展点相机末端执行器与音频) |
 | 连接和复位 | `connect()`、`reset(seed=None)`、`disconnect()` | [Robot](#robot) |
 | 读 | `get_observation() -> Observation`、`get_status() -> RobotStatus`、`now()`、`fault` | [Observation](#observation)、[RobotStatus](#robotstatus) |
@@ -323,6 +323,7 @@ entry-point 组添加驱动；它们与内置驱动一起加载。厂商 SDK 在
 | `ur_rtde` | `URRobot` | `drivers/body/ur/rtde/` | Universal Robots UR5e |
 | `agilex_piper_sdk` | `PiperRobot` | `drivers/body/agilex/piper_sdk/` | AgileX PiPER 及其夹爪，走 SocketCAN（`piper_sdk`） |
 | `pollen_dynamixel` | `MicroduckRobot` | `drivers/body/pollen/dynamixel/` | Pollen Robotics microduck，15 个 XL330 舵机和 IMU 板在同一条 Dynamixel 总线上（`dynamixel_sdk`）。先停掉机器人上的 `robotd`。未在硬件上运行过 |
+| `feetech_sts` | `FeetechArmRobot` | `drivers/body/feetech/sts/` | The Robot Studio SO-101 / SO-100 机械臂和夹爪，6 个 Feetech STS3215 舵机在同一条串口总线上（`feetech-servo-sdk`）。读 lerobot-calibrate 写进舵机的标定；0 rad 是每个关节标定范围的中点。未在硬件上运行过 |
 | `pollen_reachy_mini_sdk` | `ReachyMiniRobot` | `drivers/body/pollen/reachy_mini_sdk/` | Pollen Robotics Reachy Mini，9 个电机关节，经它的 daemon（`reachy_mini`，Python 3.11+）。未在硬件上运行过 |
 
 每个硬件驱动的构造参数见其[设置指南](setup/README.zh-CN.md)。
@@ -379,6 +380,7 @@ maintainers: []
 | `cameras`、`microphones`、`speakers` | attributes | 挂载的设备，按名字：相机驱动、麦克风和扬声器。裸驱动上为空；`make_robot` 建的 assembly 会填上，每一层 layer 往上传，所以最外层也有。见[扩展点](#扩展点相机末端执行器与音频) |
 | `camera_info(name)` | method -> `CameraInfo` | 相机 `name` 的内参和安装位姿（外参），用来把 `images[name]` 和 `depth[name]`（米，已配准到彩色图）换成 3D。内参取第一个有的来源：配置的 `intrinsics:`；相机驱动（`connect()` 之后；RealSense、Orbbec、ZED 从设备读）；否则由安装位置的 `fovy` 推出理想针孔。结果会缩放到相机声明的 `width` / `height`。`mount` 是光学坐标系在某个机器人连杆中的位姿；头部、腕部相机和该连杆当前位姿的复合由 `hirobot.camera_pose_in_base` 来做。子部件的相机名为 `<部件>/<名字>`。相机名不存在时抛 `KeyError` |
 | `accepts_parts` | class attribute | `send_action` 是否接受 `Action.parts`：带子部件的 assembly 为 `True`，其余为 `False` |
+| `accepts_joint_velocity` | class attribute | `send_action` 是否接受 `Action.joint_velocity`：`mujoco`（仿真 PD 的 `dq*`）和 `unitree_sdk2`（LowCmd `dq`）为 `True`，套在它们外面、没有关节型末端执行器也没有子部件的 assembly 和 layer 也是；其余为 `False`，`check_action` 拒绝这个字段 |
 | `now()` | optional | 机器人时钟（秒），`Observation.stamps` 的时间在它上面：默认 `time.monotonic()`，`toy` / `mujoco` 是仿真时间。包装层返回内层机器人的 |
 | `idle_step()` | concrete | 仿真里在最后一条指令下走一个控制周期（每个 layer 推进它的控制器）；真机上什么都不做。给没有新命令要发、但要仿真世界继续走的调用方（没有输入的界面、正在播放的 layer 技能）。它不发命令，所以不经 arbiter：别的租约（layer 技能）持有时也能调。只在一个线程里调，每个周期最多一次，发了命令的周期不调 |
 | `hold()` | optional | 让机器人保持在原处，例如在 policy 停止之后。默认情况下，驱动接受 POSITION 时把当前 `joint_pos` 作为 POSITION 动作发送，否则什么都不做。只接受笛卡尔增量的仿真器什么都不做；带 `builtin_skills` 的 Unitree 什么都不做（运动服务会让机器人保持站立）。有自己平衡回路的驱动（全身控制的人形机器人）必须覆盖它，指挥机器人站定（基座速度 `[0, 0, 0]`）：发送 `joint_pos` 会把关节冻住，人形机器人会摔倒。经过安全门 |
@@ -421,6 +423,7 @@ maintainers: []
 | `speakers` | `List[AudioDevice]` | `[]` | 扬声器 |
 | `battery_soc_limit` | `(warn, shutdown)` 或 `None` | `None` | 电池电量（百分比）：`warn` 是监控该标为电量低的值，`shutdown` 是不能再继续命令的值。两档都在 0-100 内，`warn >= shutdown`。`safety:` 没写 `min_battery_soc` 时安全门用 `shutdown` |
 | `model` | `ModelRef` 或 `None` | `None` | 机器人唯一本体的模型文件，来自它设备文件的 `model:`。有多个本体或没写 `model:` 时为 `None`。由 `load_embodiment` 和 `make_robot` 填写，真机也有 |
+| `action_mode_info` | `Dict[str, ActionModeInfo]` | `{}` | 每种动作模式（`"cartesian_delta"` 等）在这台机器人上的取值含义：`range`（`[low, high]`）、`clipped`（超出是否裁剪）、`units`、`frame`、`notes`，都可不填。数值本身看不出含义时（比如归一化输入）由驱动填写。MCP 的 `describe_robot` 原样给 agent 看。键不是 `ControlMode` 的值时报错 |
 
 属性：`joint_names -> List[str]`、`num_dofs -> int`。
 
@@ -436,6 +439,7 @@ maintainers: []
 | | `torque_limit` | `float` or `None` | 最大绝对力矩（Nm） |
 | | `axis` | `(x, y, z)` or `None` | 关节转轴的单位向量，在该关节带动的 link 的坐标系里（同 URDF `<axis>` 和 MJCF `axis`），不是世界坐标系 |
 | | `parent_link` | `str` or `None` | 关节挂在哪个 link 上（URDF `<parent>`） |
+| | `drive` | `"position"`（默认）或 `"velocity"` | 这个关节的命令跟踪什么。`velocity`：没有位置环，关节跟随 `Action.joint_velocity` 的速度目标（例如轮子），位置目标对它没有意义。设备文件写了 `velocity` 的关节，`model:` 里的 `kp` 必须是 0，否则加载报错。`kp` 为 0 的关节不写 `velocity` 就不算速度关节。目前只有 Mondo Beni 的 `LW`、`RW` |
 | | `temperature_limit` | `(warn, shutdown)` or `None` | 电机温度（摄氏度）：`warn` 是监控该标为过热的温度，`shutdown` 是不能再继续命令的温度。两档都 > 0，`warn <= shutdown`。`safety:` 没写 `max_joint_temperature` 时安全门用 `shutdown` |
 | `EndEffector` | `name` | `str` | `ee_poses` / `ee_targets` / `gripper` 中的键 |
 | | `has_gripper` | `bool` | 有通过 `Action.gripper` 控制的夹爪。末端执行器驱动不列 `joints`（`opening` 接口）时必须为 true，列了 `joints` 时不能为 true |
@@ -509,7 +513,7 @@ maintainers: []
 | `depth` | `Dict[str, HxW float32]` | 设置了 `depth: true` 的相机：与 `images[name]` 配准的深度（米，尺寸相同、像素一一对应），无读数处为 0 |
 | `stamps` | `Dict[str, Stamp]` | 每个驱动都设 `stamps["body"]`；给了 `base_position` 的驱动还设 `stamps["odom"]`（里程计和本体状态一起读到时，如仿真，就等于 `stamps["body"]`）；手、单独话题的夹爪和相机按自己的名字加上（组里是 `left/body` 等）。`Stamp(t, seq)`：`t` 是这次读数到达的时间，在 `robot.now()` 上；`seq` 是这个源的第几次读数，从 1 开始。某一路有多旧：`robot.now() - obs.stamps[name].t`；同一帧再次读到时 `seq` 不变。`hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` 列出比 `max_age`（秒，或按源给）旧的源，默认是 3 个标称周期（`Camera.fps`、`control_hz`） |
 | `instruction` | `str` or `None` | 给 VLA 的任务指令 |
-| `extra` | `Dict[str, Any]` | 驱动特有的信号（触觉、原始状态……） |
+| `extra` | `Dict[str, Any]` | 驱动特有的信号（触觉、原始状态……）；仿真里还有本体 `model.sensors` 指定的传感器（`extra["head_angular_velocity"]`：Beni 的头部陀螺，`(3,)`，rad/s，头部 IMU 坐标系） |
 
 `reset()` 不把里程计清零：`"odom"` 位姿在它前后保持连续，需要发现跳变的调用方自己检测。
 `Action.base_target`（`BASE_POSE`）和 `base_position` 在同一个坐标系。assembly 里只有一个浮动基座部件时，
@@ -522,7 +526,8 @@ maintainers: []
 | `mode` | `ControlMode` | `POSITION` | 如何解释各字段 |
 | `joint_target` | `(N,)` or `None` | `None` | 每个关节的目标，单位由 `mode` 决定 |
 | `kp`, `kd` | `(N,)` or `None` | `None` | 每个关节的增益（`PD`） |
-| `joint_names` | `List[str]` or `None` | `None` | 仅用于非关节模式：`joint_target` / `kp` / `kd` 覆盖的关节，每个名字对应一个值。必须在 `Robot.direct_joints` 中 |
+| `joint_velocity` | `(N,)` or `None` | `None` | `POSITION` / `PD`：阻尼项的每关节速度目标 `dq*`（rad/s），`tau = kp (q* - q) + kd (dq* - dq)`；`None` 表示 `dq* = 0`。形状和 `joint_target` 相同（有 `joint_names` 时每个名字一个值）。`kp = 0` 的关节按它跟踪速度，其余关节保持位置（腿旁边的轮子）。只有 `accepts_joint_velocity` 为真的机器人接受，其他机器人拒绝（`SafetyError`）。形状不对或有非有限值时安全闸拒绝 |
+| `joint_names` | `List[str]` or `None` | `None` | 仅用于非关节模式：`joint_target` / `kp` / `kd` / `joint_velocity` 覆盖的关节，每个名字对应一个值。必须在 `Robot.direct_joints` 中 |
 | `ee_targets` | `Dict[str, (7,) or (6,)]` | `{}` | 位姿目标（`CARTESIAN`）或增量（`CARTESIAN_DELTA`） |
 | `gripper` | `Dict[str, float]` | `{}` | 每个末端执行器的夹爪开度目标，取值 [0, 1]，0 为闭合、1 为张开，任何模式下都可以发。驱动负责换算到其硬件的范围。有自己末端执行器驱动的夹爪拒绝 [0, 1] 以外的值（`ValueError`） |
 | `base_velocity` | `(3,)` or `None` | `None` | `[vx, vy, wz]`（`BASE_VELOCITY`，或与 `CARTESIAN` 一起） |
@@ -534,7 +539,8 @@ maintainers: []
 | `parts` | `Dict[str, Action]` | `{}` | 用于带部件的机器人（`assembly:` 配置）：部件名 -> 该部件的动作，使用它自己的名字和模式。某个部件的动作可以带自己的 `parts`，对应嵌套的节点。此时除 `extra` 外的其他字段都必须为空；不带部件的机器人会拒绝它 |
 
 以下情况构造时抛出 `ValueError`：`MOTION_CLIP` 没有 `motion`，`BASE_POSE` 没有 `base_target`，
-`joint_names` 与关节模式同用、有重复或没有 `joint_target`，或 `parts` 与其他指令字段同时出现。
+`joint_names` 与关节模式同用、有重复或没有 `joint_target`，`joint_velocity` 与 `VELOCITY` / `TORQUE` 同用、没有 `joint_target`、
+或在非关节模式下没有 `joint_names`，或 `parts` 与其他指令字段同时出现。
 （旧名 `members` 会抛出指向 `parts` 的 `ValueError`。）
 
 `joint_names` 让调用方在同一个动作中指挥那些运行机器人的控制器留空的关节，例如全身控制器只驱动躯体时
@@ -780,7 +786,8 @@ handle.remove()
 ```python
 SafetyGate(num_dofs=None, joint_limit=None, clamp=False, gripper_range=None,
            max_joint_step=None, max_joint_error=None,
-           min_battery_soc=None, max_joint_temperature=None, sim_check=None)
+           min_battery_soc=None, max_joint_temperature=None, max_base_velocity=None,
+           sim_check=None)
 SafetyGate.from_embodiment(embodiment, **kwargs)   # num_dofs = embodiment.num_dofs
 gate.check(action, embodiment=None) -> SafetyVerdict   # 只看动作本身的检查
 ```
@@ -798,6 +805,7 @@ gate.check(action, embodiment=None) -> SafetyVerdict   # 只看动作本身的�
 | `max_joint_error` | 位置目标离实测位置最远多少（rad），每个关节。`None` 跳过 |
 | `min_battery_soc` | `get_status().battery.soc` 低于这个值（百分比）时拒绝命令。`None` 跳过 |
 | `max_joint_temperature` | `get_status().joint_temperature` 里有关节高于这个值（摄氏度）时拒绝命令。`None` 跳过 |
+| `max_base_velocity` | `[vx, vy, wz]`：`Action.base_velocity` 的 `|vx|`、`|vy|`（m/s）和 `|wz|`（rad/s）上限。更快的命令逐轴裁剪到这个值，与 `clamp` 无关。`None` 跳过。对应同名的 `safety:` 键，整台机器人一个值 |
 
 没给 `min_battery_soc` 和 `max_joint_temperature` 时，`from_embodiment` 从本体取：`Embodiment.battery_soc_limit[1]`
 和所有 `Joint.temperature_limit[1]` 里最小的那个。`safety:` 里写了的值优先。
@@ -1162,6 +1170,8 @@ pos, quat = camera_pose_in_base(robot, "head", obs)   # base <- head camera
 | `fetch(names, *, token=None) -> Path` | 下载一个名字或一组（`snapshot_download`，已有的文件不重下），返回 `assets_dir()`。未知名字报 `ValueError`，没装 `huggingface_hub` 报 `RuntimeError`。`token` 默认用 `hf auth login` 保存的或 `$HF_TOKEN` |
 | `is_fetched(name) -> bool` | 这个模型的文件是否已在 `assets_dir()` 里 |
 | `asset_of(path) -> Optional[str]` | 哪个名字的模型文件包含 `path`（在 `assets_dir()` 下），都不是就 `None` |
+| `BY_HAND` | `{assets_dir() 下的目录: 怎样放好}`：内置配置要读、但数据集里没有的模型（RoboParty RP1 的 `roboparty/rp1_description`） |
+| `fetch_hint(path) -> str` | 模型文件 `path` 缺失时该怎么提示：`hirobot assets fetch` 命令、`BY_HAND` 里的步骤，或者 `pkg://` 路径要装的包 |
 
 ```python
 from hirobot import assets
@@ -1205,6 +1215,7 @@ driver: {type: ur_rtde}     # 注册的驱动名 + 它的构造参数
 `package_roots` 里的）按设备文件所在目录展开。仿真、`mujoco` 驱动和 `mink_ik` 需要 `mjcf`，只有 `urdf`
 的本体在那里会被拒绝。`kp`、`kd`、`armature`、`home` 设置 `mujoco` 本体的增益、armature 和初始姿态。
 `joint_names`（模型关节 -> 新名字）在模型编译前给 MJCF 关节改名，引用它们的执行器一起改。
+`sensors`（`Observation.extra` 的键 -> MJCF 传感器名）把这个传感器的读数放进每次仿真观测，按 MuJoCo 给的原样（陀螺：rad/s，在它所在 site 的坐标系里）；模型里没有这个名字时 `connect()` 报错。Mondo Beni 的头部陀螺：`sensors: {head_angular_velocity: head_imu_gyro}` 给出 `extra["head_angular_velocity"]`，3 个值。在 assembly 里键会带部件前缀（`left/head_angular_velocity`），和其他 `extra` 项一样。
 
 | 路径写法 | 示例 | 解析为 |
 | --- | --- | --- |
@@ -1227,7 +1238,8 @@ assembly:
   placement:               # 每个部件在节点中的位置
     left:  {pose: [0, 0.4, 0, 0, 0, 0, 1]}         # 固定：[x, y, z, qx, qy, qz, qw]
     right: {pose: [0, -0.4, 0, 0, 0, 0, 1]}
-    scene: {on: body.wrist_camera, pose: [0, -0.07, 0.03, 0, 0, 0, 1]}  # 挂在某部件的 mount 上
+    scene: {pose: [0.6, 0, 0.8, 0, 0, 0, 1]}
+    # 挂在同级设备的 mount 上：wrist: {on: body.flange, pose: [...]}
     # 自己会移动的部件用 origin: 代替 pose:
     # rover: {origin: [0, 0, 0, 0, 0, 0, 1]}
   collision: {min_distance: 0.05}                  # 可选，见 RobotAssembly
@@ -1396,7 +1408,7 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 
 | 类别 | 工具 | 作用 |
 |---|---|---|
-| `observe` | `describe_robot` | 名字、类型、`control_hz`、关节（名字和限位，顺序就是关节列表用的顺序）、末端执行器、相机（内参和安装位置）、`action_modes`、开着的工具、`max_steps` |
+| `observe` | `describe_robot` | 名字、类型、`control_hz`、关节（名字、限位和 `drive`，顺序就是关节列表用的顺序）、末端执行器、相机（内参和安装位置）、`action_modes`、`action_mode_info`、开着的工具、`max_steps` |
 | `observe` | `get_observation` | 状态 JSON（关节数组为 `{关节: 值}`、末端位姿、夹爪、基座、时间戳），加每个相机一张 JPEG，以及每个相机在这一帧的位姿（`camera_poses`）。`images: false` 只要状态；`cameras: [...]` 选相机；`depth: true` 另以 resource 给出深度（见[深度和相机位姿](#深度和相机位姿)） |
 | `observe` | `get_robot_status` | `get_status()`（故障、电池、温度、安全门计数、命令进度），加 `skill_running` 和 MCP 租约状态 |
 | `act` | `send_actions` | 1 到 `max_steps` 个动作，按 `control_hz` 每拍一个（仿真也一样），最后 `hold`。有一步被拒就结束整个动作块。返回 `sent`、`of`、`stopped`（`done` / `refused` / `stop`）、`error` 和新的观测 |
@@ -1504,7 +1516,41 @@ serve_mcp(robot, transport="stdio", tools=["observe", "act"])   # 阻塞
 name=None, tools=None, max_steps=None, image_max_side=None, image_quality=None,
 envelope=None)` 不连接也不断开机器人；返回时释放租约。`hirobot.mcp.RobotTools(robot, settings=None)` 是不依赖 SDK 的同一套
 工具：`tools.call(name, args)` 返回 `ToolResult`（`data`、`images`）。`build_server(tools)` 返回 SDK 的低层 `Server`，
-用于进程内（`mcp.Client(server)`）或别的传输方式。所有机器人调用都在 `RobotTools` 自己的一个线程上执行。
+用于进程内（`mcp.Client(server)`）或别的传输方式。所有机器人调用都在同一个线程上、一次一个地执行：默认是 `RobotTools`
+自己的线程。
+
+### 在后台运行，每个回合一个服务
+
+`start_mcp` 在后台线程里用 streamable HTTP 跑同一个服务，开始监听后才返回。hiBench 用它把仿真器的一个回合交给另一个进程里的
+agent：
+
+```python
+from hirobot.mcp import CallerThreadExecutor, start_mcp
+
+ex = CallerThreadExecutor()                  # 在创建仿真器的线程上
+with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # 不开 reset
+    run = agent.start(mcp_url=srv.url)       # 比如 http://127.0.0.1:41733/mcp
+    ex.run_until(run.done)                   # 这期间 agent 的机器人调用在这里执行
+```
+
+`start_mcp(robot, *, host="127.0.0.1", port=0, path="/mcp", name=None,
+executor=None, tools=None, max_steps=None, image_max_side=None,
+image_quality=None, depth_keep=None, envelope=None, startup_timeout=10.0)` 返回 `McpServerHandle`：`url`、`port`
+（`port=0` 时由系统挑一个空闲端口）、`tools`、`closed`、`close()`，也能用 `with`。`close()` 停掉服务、释放租约，不断开机器人，
+调两次也没关系。没装 `hirobot[mcp]` 时启动抛 `ImportError`，端口被占时抛 `OSError`。`tools` 里不写 `"episode"`，客户端就没有
+`reset`。
+
+**机器人调用在哪个线程上执行。** 不给 `executor` 时，在 `RobotTools` 自己的线程上。给 `CallerThreadExecutor(start_timeout=30.0)`
+时，在创建它的线程上，而且只在这个线程泵它的时候执行：`ex.run_until(stop=None, timeout=None)`（`stop` 是 `threading.Event`
+或无参函数；到 `stop`、`timeout` 或 `ex.close()` 为止）、`ex.run_pending()`（只跑现在排着的）或 `ex.run_forever()`。GL 上下文
+绑在创建线程上的仿真器（用 EGL 的 LIBERO、robosuite）必须用它，并且在那个线程上创建、在那个线程上泵：从别的线程调用时返回的
+图是错的（花屏，或者所有相机都是同一帧），而且不报错。
+
+- `stop` 立刻生效：已经在跑或在排队的 `send_actions` 在下一步之前停下，泵正忙着跑它也一样。`stop` 调用本身随后和别的调用一样排队。
+- 排队超过 `start_timeout` 秒还没人取的调用返回 `TIMEOUT`，不会再执行：没人在泵。已经开始的调用会等它跑完。
+- `srv.close()`（或工具的 `close()`）：还在排队的调用返回 `BACKEND_UNAVAILABLE`，不会执行；正在跑的会跑完。executor 不关，
+  下一个回合接着用。`ex.close()` 让排队的调用失败、结束泵、拒绝新调用。
+- 在 owner 线程自己身上发起的调用直接执行。
 
 ## 编写驱动和层（SPI）
 

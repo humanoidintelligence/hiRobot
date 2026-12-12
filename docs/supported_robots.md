@@ -44,7 +44,7 @@ Click a photo for its setup guide.
 <tr><td align="center" valign="top"><a href="setup/unitree.md#head-camera-g1"><img src="../assets/hardware/realsense_d435i.png" width="150" alt="RealSense D435i"></a><br><b>RealSense D435i</b><br><sub>Head, Unitree G1 / H1</sub><br><sub>Real ✅</sub></td><td align="center" valign="top"><a href="setup/agibot_g1.md#3-configuration"><img src="../assets/hardware/realsense_d457.png" width="150" alt="RealSense D457"></a><br><b>RealSense D457</b><br><sub>Head, AgiBot G1</sub><br><sub>Real ✅</sub></td><td align="center" valign="top"><a href="setup/agibot_g1.md#3-configuration"><img src="../assets/hardware/realsense_d405.png" width="150" alt="RealSense D405"></a><br><b>RealSense D405</b><br><sub>Wrist, AgiBot G1</sub><br><sub>Real ✅</sub></td><td align="center" valign="top"><a href="setup/ur.md#l515"><img src="../assets/hardware/realsense_l515.png" width="150" alt="RealSense L515"></a><br><b>RealSense L515</b><br><sub>Lidar depth, any robot</sub><br><sub>Real ✅</sub></td><td align="center" valign="top"><a href="setup/franka.md"><img src="../assets/hardware/stereolabs_zed.png" width="150" alt="ZED 2i / ZED Mini"></a><br><b>ZED 2i / ZED Mini</b><br><sub>Stereo depth, any robot</sub><br><sub>Real ✅</sub></td></tr>
 <tr><td align="center" valign="top"><a href="setup/agilex_piper.md#6-orbbec-camera"><img src="../assets/hardware/orbbec_dabai_dc1.png" width="150" alt="Orbbec Dabai DC1"></a><br><b>Orbbec Dabai DC1</b><br><sub>Depth, any robot</sub><br><sub>Real ✅</sub></td></tr>
 <tr><td colspan="5"><b>Small robots</b></td></tr>
-<tr><td align="center" valign="top"><img src="../assets/hardware/pollen_microduck.png" width="150" alt="Pollen microduck"><br><b>Pollen microduck</b><br><sub>15 DoF biped</sub><br><sub>Real ⌛ · Sim ✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/pollen_reachy_mini.png" width="150" alt="Pollen Reachy Mini"><br><b>Pollen Reachy Mini</b><br><sub>9 DoF head</sub><br><sub>Real ⌛ · Sim ✅</sub></td></tr>
+<tr><td align="center" valign="top"><img src="../assets/hardware/pollen_microduck.png" width="150" alt="Pollen microduck"><br><b>Pollen microduck</b><br><sub>15 DoF biped</sub><br><sub>Real ⌛ · Sim ✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/mondo_beni.png" width="150" alt="Mondo Beni"><br><b>Mondo Beni</b><br><sub>8 DoF wheel-legged</sub><br><sub>Real ⌛ · Sim ✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/pollen_reachy_mini.png" width="150" alt="Pollen Reachy Mini"><br><b>Pollen Reachy Mini</b><br><sub>9 DoF head</sub><br><sub>Real ⌛ · Sim ✅</sub></td></tr>
 </table>
 <!-- hardware-wall:end -->
 
@@ -63,11 +63,17 @@ Click a photo for its setup guide.
 | AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 to AimRT | [agibot_x1.md](setup/agibot_x1.md) | ⌛ | — |
 | AgileX ALOHA | 12 | — | — | pyAgxArm | — | ⌛ | — |
 | AgileX PiPER | 6 | `agilex_piper` | `agilex_piper_sdk` | piper_sdk | [agilex_piper.md](setup/agilex_piper.md) | ✅ | ✅ |
+| Mondo Beni | 8 (real: base only) | `mondo_beni`, `mondo_beni_real` | `mondo_nebi` | nebi-lib (unofficial): base velocity, no joints | [mondo_beni.md](setup/mondo_beni.md) | ⌛ | ✅ |
+| EngineAI PM01 | 24 | `engineai_pm01` | — (sim only) | — | [engineai.md](setup/engineai.md) | — | ✅ |
+| EngineAI T800 | 25 | `engineai_t800` | — (sim only) | — | [engineai.md](setup/engineai.md) | — | ✅ |
+| RoboParty RPO | 23 | `roboparty_rpo` | — | — (RoboParty's own ROS 2 stack) | [roboparty_rpo.md](setup/roboparty_rpo.md) | — | ✅ |
+| RoboParty RP1 | 28 | `roboparty_rp1` | — | — | [roboparty_rp1.md](setup/roboparty_rp1.md) | — | ✅ |
 | Pollen microduck | 15 | `pollen_microduck` | `pollen_dynamixel` | dynamixel_sdk (stop the robot's `robotd` first) | — | ⌛ | ✅ |
 | Pollen Reachy Mini | 9 | `pollen_reachy_mini` | `pollen_reachy_mini_sdk` | reachy_mini (daemon) | — | ⌛ | ✅ |
 | Franka FR3 | 7 | `franka_fr3_droid` | `franka_droid` | zerorpc to a DROID robot server | [franka.md](setup/franka.md) | ✅ | — |
 | Universal Robots UR5e | 6 | `ur_ur5e`, `ur5e_dual` | `ur_rtde` | ur_rtde | [ur.md](setup/ur.md) | ✅ | ✅ |
 | Trossen WidowX 250S | 6 | `trossen_wx250s` | `trossen_dynamixel` | dynamixel_sdk | [trossen_wx250s.md](setup/trossen_wx250s.md) | ✅ | ✅ |
+| The Robot Studio SO-101 / SO-100 | 5 | `robotstudio_so101`, `robotstudio_so100` | `feetech_sts` | feetech-servo-sdk | [robotstudio_so101.md](setup/robotstudio_so101.md) | ⌛ | ✅ |
 
 Joint names and ordering in each config come from the vendor SDK, so they line
 up 1:1 with the hardware. Robot differences live in config and hardware
@@ -129,7 +135,7 @@ config. It is used in two ways:
 
 | Use | How | Real robot |
 | --- | --- | --- |
-| On its own | A `*_mujoco` config (`unitree_g1_mujoco`, `unitree_g1_mujoco_standing`, `unitree_g1_dex3_mujoco`, `ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco`, `pollen_microduck_mujoco`, `pollen_reachy_mini_mujoco`), or your config plus a `sim/mujoco/...` overlay | None |
+| On its own | A `*_mujoco` config (`unitree_g1_mujoco`, `unitree_g1_mujoco_standing`, `unitree_g1_dex3_mujoco`, `ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco`, `robotstudio_so101_mujoco`, `robotstudio_so100_mujoco`, `pollen_microduck_mujoco`, `pollen_reachy_mini_mujoco`, `mondo_beni_mujoco`, `engineai_pm01_mujoco`, `engineai_t800_mujoco`, `roboparty_rpo_mujoco`, `roboparty_rp1_mujoco`), or your config plus a `sim/mujoco/...` overlay | None |
 | Rehearsal | [`examples/rehearse_in_sim.py`](../examples/rehearse_in_sim.py): read the real robot's pose once, start a `*_mujoco` robot from it with `set_state`, and run the motion there before it is sent | Read-only |
 
 The models are not shipped with hiRobot. `hirobot assets fetch NAME` (`pip install
@@ -141,11 +147,14 @@ is downloaded:
 | Source | Names | Models |
 | --- | --- | --- |
 | [unitree_ros](https://github.com/unitreerobotics/unitree_ros), [unitree_mujoco](https://github.com/unitreerobotics/unitree_mujoco) | `unitree_g1`, `unitree_h1`, `unitree_h1_2`, `unitree_h2`, `unitree_dex3` | G1 (with Dex3-1 and Inspire hands), H1, H1-2, H2, Dex3-1 |
-| [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) | `menagerie_<directory>` | `unitree_g1`, `unitree_h1`, `agilex_piper`, `aloha`, `franka_fr3`, `franka_fr3_v2`, `universal_robots_ur5e`, `trossen_wx250s`, `robotiq_2f85`, `robotiq_2f85_v4`, `realsense_d435i` |
+| [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie) | `menagerie_<directory>` | `unitree_g1`, `unitree_h1`, `agilex_piper`, `aloha`, `franka_fr3`, `franka_fr3_v2`, `universal_robots_ur5e`, `trossen_wx250s`, `robotstudio_so101`, `trs_so_arm100`, `robotiq_2f85`, `robotiq_2f85_v4`, `realsense_d435i` |
 | [Wiki-GRx-Models](https://github.com/FFTAI/Wiki-GRx-Models) | `fourier_gr1`, `fourier_gr2` | Fourier GR1T1, GR1T2, GR2 (GPL-3.0) |
 | Inspire | `inspire_rh56dfx` | RH56DFX hands (URDF) |
 | Camera vendors | `camera_zed`, `camera_realsense`, `camera_orbbec` | Camera meshes |
 | [microduck_rl](https://github.com/pollen-robotics/microduck_rl) | `pollen_microduck` | Pollen microduck (MJCF Apache-2.0; meshes CC BY-NC-SA 4.0, non-commercial) |
+| [Open-Beni](https://github.com/Mondo-Robotics/Open-Beni) | `mondo_beni` | Mondo Beni (MIT) |
+| [engineai_robotics_native_sdk](https://github.com/engineai-robotics/engineai_robotics_native_sdk) | `engineai_pm01`, `engineai_t800` | EngineAI PM01, T800 (BSD-3-Clause) |
+| [rpo_description](https://github.com/Roboparty/rpo_description) | `roboparty_rpo` | RoboParty RPO (CERN-OHL-W-2.0) |
 
 Every built-in body except the AgiBot ones names its model in its device file
 (`model:`), so `hirobot.model_path` finds it after the download:
@@ -155,11 +164,15 @@ Every built-in body except the AgiBot ones names its model in its device file
 | Unitree G1 | unitree_ros `g1_29dof_rev_1_0.xml` | `unitree_g1_mujoco` and others ([setup](setup/unitree.md#5-mujoco-g1-optional)) |
 | Unitree H1, H1-2 | unitree_ros MJCF, a copy with the waist joint renamed to `waist_yaw_joint` (`*_hirobot.xml`) | None yet |
 | Unitree H2 | unitree_mujoco `h2_mujoco.xml` | None yet |
-| UR5e, AgileX PiPER, WidowX 250 S | MuJoCo Menagerie | `ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco` |
+| UR5e, AgileX PiPER, WidowX 250 S, SO-101, SO-100 | MuJoCo Menagerie | `ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco`, `robotstudio_so101_mujoco`, `robotstudio_so100_mujoco` |
 | Franka FR3 | MuJoCo Menagerie `franka_fr3`, a copy with the joints renamed to `joint1`...`joint7` (`fr3_hirobot.xml`) | None yet |
 | Unitree H1 with Inspire hands | unitree_ros `h1_with_hand.xml`, the waist renamed at load (`model: joint_names`); the hands' `joint_map` drives the 12 finger joints of each | None yet |
 | Fourier GR1T1, GR1T2 | Fourier's URDF (no MJCF exists) | None: the shared simulation (`sim:`) compiles the URDF with position motors; `safety.sim_check` needs an MJCF |
 | Pollen microduck | microduck_rl `scene.xml` (robot with its floor) | `pollen_microduck_mujoco`; it needs a walking policy to stand, e.g. hiWBC's `microduck_loco` |
+| Mondo Beni | Open-Beni `beni.xml`, a copy with one torque motor per joint and the training motor parameters (`beni_hirobot.xml`) | `mondo_beni_mujoco`; it needs a balancing controller to stay up, e.g. Open-Beni's policy ([mondo_beni.md](setup/mondo_beni.md)) |
+| EngineAI PM01, T800 | The SDK's MuJoCo scene in one file, includes inlined and its floor merged in (`pm01_edu_hirobot.xml`, `t800_hirobot.xml`) | `engineai_pm01_mujoco`, `engineai_t800_mujoco`; they need a walking controller to stay up, e.g. engineai_rl_lab's AMP policy ([engineai.md](setup/engineai.md)) |
+| RoboParty RPO | rpo_description `rpo.xml`, a copy without its unused height field and actuator sensors (`rpo_hirobot.xml`) | `roboparty_rpo_mujoco`; it needs a balancing controller to stay up, e.g. RoboParty's walking policy ([roboparty_rpo.md](setup/roboparty_rpo.md)) |
+| RoboParty RP1 | rp1_description `rp1_flat.xml`, put in place by hand (no LICENSE file upstream), not in the asset dataset | `roboparty_rp1_mujoco`; it needs a balancing controller to stay up, e.g. RoboParty's walking policy ([roboparty_rp1.md](setup/roboparty_rp1.md)) |
 | Pollen Reachy Mini | Pollen's `reachy_mini.xml`, read from the installed `reachy_mini` package (`pkg://`), not in the asset dataset | `pollen_reachy_mini_mujoco` (`pip install reachy-mini`) |
 | AgiBot G1, X1 | None: no model whose license allows redistribution | None |
 

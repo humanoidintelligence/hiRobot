@@ -1,0 +1,21 @@
+# Mondo Robotics Beni, the real robot: a base with no joints over nebi, the unofficial
+# Beni library (mondo_nebi). It drives on BASE_VELOCITY [vx, 0, wz]; the firmware
+# balances it. Stand it up with the Mondo app or nebi first.
+#
+# Runs on the toy body by default (a toy mobile base with the same interface). On the
+# robot drop the toy override: pip install 'hirobot[beni]' (Python 3.10+), join the
+# robot's Wi-Fi or plug in USB-C, and pair once (docs/setup/mondo_beni.md):
+#   make_robot("mondo_beni_real", overrides={"body": {"driver": {"type": "mondo_nebi"}}})
+#
+# mondo_beni / mondo_beni_mujoco are the 8-joint model for simulation.
+
+assembly:
+  name: mondo-beni
+  parts:
+    body: {from: body/mondo/beni_base, overrides: {driver: {type: toy, mobile_base: true}}}
+
+# The speed the gate lets through, [vx m/s, vy m/s, wz rad/s]; faster commands are
+# clamped. 0.5 m/s is a quarter of the firmware's default top speed (2 m/s), and
+# 1.0 rad/s a little under its default turn rate (90 deg/s).
+safety:
+  max_base_velocity: [0.5, 0, 1.0]

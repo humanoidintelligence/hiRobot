@@ -401,6 +401,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  control_hz:    {embodiment.control_hz}")
         print(f"  floating_base: {embodiment.floating_base}")
         print(f"  dofs ({embodiment.num_dofs}):      {embodiment.joint_names}")
+        velocity = [j.name for j in embodiment.joints if j.drive == "velocity"]
+        if velocity:
+            print(f"  velocity joints: {velocity}")
         print(f"  end_effectors: {[e.name for e in embodiment.end_effectors]}")
         print(f"  cameras:       {[c.name for c in embodiment.cameras]}")
         print(f"  microphones:   {[m.name for m in embodiment.microphones]}")

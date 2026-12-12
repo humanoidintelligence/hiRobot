@@ -169,12 +169,13 @@ Then point the config at it in a local file:
 
 ```yaml
 defaults: [unitree_h1_inspire]
-embodiment:
-  cameras:
-    - name: head
-      width: 640
-      height: 480
-      driver: {type: unitree_image_server, address: "tcp://<camera computer>:5555"}
+assembly:
+  parts:
+    head:
+      overrides:
+        width: 640
+        height: 480
+        driver: {type: unitree_image_server, address: "tcp://<camera computer>:5555"}
 ```
 
 `header: true` reads the image server's `Unit_Test` messages (a timestamp and
@@ -566,9 +567,10 @@ whole `driver:` entry:
 
 ```yaml
 defaults: [unitree_g1_mujoco]
-embodiment:
-  microphones: [{name: head, driver: {type: wav_mic, path: ~/clips/hello.wav}}]
-  speakers:    [{name: head, driver: {type: wav_speaker, path: /tmp/g1_said.wav}}]
+assembly:
+  parts:
+    head_mic:     {overrides: {driver: {type: wav_mic, path: ~/clips/hello.wav}}}
+    head_speaker: {overrides: {driver: {type: wav_speaker, path: /tmp/g1_said.wav}}}
 ```
 
 `sounddevice_mic` / `sounddevice_speaker` use the computer's own microphone and
@@ -620,28 +622,32 @@ the commanding steps are marked.
 
 Write a local config (say `my_g1.yaml`, or copy
 `examples/unitree_g1_real.yaml`) that builds on the built-in `unitree_g1`
-and sets `body.driver: unitree_sdk2`, the NIC, and per-joint gains. These follow
+and sets the body's driver to `unitree_sdk2`, the NIC, and per-joint gains. These follow
 RoboJuDo's G1 stiffness / damping and hold the hung robot without shaking:
 
 ```yaml
 defaults: [unitree_g1]   # joints, camera and audio from the built-in config
-body:
-  driver: unitree_sdk2
-  network_interface: eth0
-  ramp_seconds: 3.0
-  damping_kd: 8.0
-  # command_timeout_s: 0.2  # zero velocity (kp 0) when no new VELOCITY came for this long; null: off
-  #            hip_p hip_r hip_y knee ank_p ank_r   (left, then right)
-  default_kp: [100, 100, 100, 150, 40, 40,
-               100, 100, 100, 150, 40, 40,
-               200, 200, 200,                        # waist yaw / roll / pitch
-               40, 40, 40, 40, 20, 20, 20,           # left arm
-               40, 40, 40, 40, 20, 20, 20]           # right arm
-  default_kd: [5, 5, 5, 5, 2, 2,
-               5, 5, 5, 5, 2, 2,
-               6, 6, 6,
-               2, 2, 2, 2, 2, 2, 2,
-               2, 2, 2, 2, 2, 2, 2]
+assembly:
+  parts:
+    body:
+      overrides:
+        driver:
+          type: unitree_sdk2
+          network_interface: eth0
+          ramp_seconds: 3.0
+          damping_kd: 8.0
+          # command_timeout_s: 0.2  # zero velocity (kp 0) when no new VELOCITY came for this long; null: off
+          #            hip_p hip_r hip_y knee ank_p ank_r   (left, then right)
+          default_kp: [100, 100, 100, 150, 40, 40,
+                       100, 100, 100, 150, 40, 40,
+                       200, 200, 200,                        # waist yaw / roll / pitch
+                       40, 40, 40, 40, 20, 20, 20,           # left arm
+                       40, 40, 40, 40, 20, 20, 20]           # right arm
+          default_kd: [5, 5, 5, 5, 2, 2,
+                       5, 5, 5, 5, 2, 2,
+                       6, 6, 6,
+                       2, 2, 2, 2, 2, 2, 2,
+                       2, 2, 2, 2, 2, 2, 2]
 ```
 
 **Step 1: read the state (read-only).**

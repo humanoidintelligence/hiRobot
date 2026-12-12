@@ -8,10 +8,12 @@ import time.
 from typing import Any
 
 from hirobot.mcp.config import CATEGORIES, MAX_STEPS_LIMIT, McpSettings, parse_mcp_config
-from hirobot.mcp.tools import ERROR_CODES, ArrayResource, RobotTools, ToolError, ToolResult, ToolSpec, tool_specs
+from hirobot.mcp.tools import (ERROR_CODES, ArrayResource, CallerThreadExecutor, RobotTools, ToolError,
+                               ToolResult, ToolSpec, tool_specs)
 
-__all__ = ["ERROR_CODES", "ArrayResource", "CATEGORIES", "MAX_STEPS_LIMIT", "McpSettings", "RobotTools", "ToolError", "ToolResult",
-           "ToolSpec", "build_server", "parse_mcp_config", "serve_mcp", "tool_specs"]
+__all__ = ["ERROR_CODES", "ArrayResource", "CATEGORIES", "CallerThreadExecutor", "MAX_STEPS_LIMIT", "McpSettings",
+           "RobotTools", "ToolError", "ToolResult", "ToolSpec", "build_server", "parse_mcp_config", "serve_mcp",
+           "start_mcp", "tool_specs"]
 
 
 def serve_mcp(robot: Any, **kwargs: Any) -> None:
@@ -19,6 +21,14 @@ def serve_mcp(robot: Any, **kwargs: Any) -> None:
     from hirobot.mcp.server import serve_mcp as serve
 
     serve(robot, **kwargs)
+
+
+def start_mcp(robot: Any, **kwargs: Any) -> Any:
+    """Start ``robot``'s MCP server in a background thread and return its handle
+    (``url``, ``port``, ``close()``); see :func:`hirobot.mcp.server.start_mcp`."""
+    from hirobot.mcp.server import start_mcp as start
+
+    return start(robot, **kwargs)
 
 
 def build_server(tools: RobotTools, name: Any = None) -> Any:

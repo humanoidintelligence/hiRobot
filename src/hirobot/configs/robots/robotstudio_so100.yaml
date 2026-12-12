@@ -1,0 +1,19 @@
+# The Robot Studio SO-100: 5-joint arm with its gripper on Feetech STS3215
+# servos (feetech_sts), the SO-101's predecessor.
+#
+# The gripper is driven by the arm's own driver and read / commanded as
+# Observation.gripper["ee"] / Action.gripper["ee"] (0 closed, 1 open).
+#
+# Runs on the toy body by default. On hardware calibrate the arm once with
+# lerobot-calibrate, then drop the toy override and set the serial port, in a
+# local config:
+#   defaults: [robots/robotstudio_so100]
+#   assembly:
+#     parts:
+#       body: {overrides: {driver: {type: feetech_sts, port: /dev/ttyACM0}}}
+# See docs/setup/robotstudio_so101.md (the SO-100 is set up the same way).
+
+assembly:
+  name: robotstudio-so100
+  parts:
+    body: {from: body/robotstudio/so100, overrides: {driver: {type: toy}}}

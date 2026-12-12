@@ -17,9 +17,11 @@
 /src/hirobot/drivers/_sdk/                          @artpli
 /src/hirobot/drivers/body/agibot/gdk/               @artpli
 /src/hirobot/drivers/body/agilex/piper_sdk/         @artpli
+/src/hirobot/drivers/body/feetech/sts/              @artpli
 /src/hirobot/drivers/body/fourier/grx/              @artpli
 /src/hirobot/drivers/body/franka/droid/             @artpli
 /src/hirobot/drivers/body/generic/ros2/             @artpli
+/src/hirobot/drivers/body/mondo/nebi/               @artpli
 /src/hirobot/drivers/body/pollen/reachy_mini_sdk/   @artpli
 /src/hirobot/drivers/body/pollen/dynamixel/         @artpli
 /src/hirobot/drivers/body/trossen/dynamixel/        @artpli
@@ -42,9 +44,11 @@
 
 /tests/drivers/body/agibot/gdk/                     @artpli
 /tests/drivers/body/agilex/piper_sdk/               @artpli
+/tests/drivers/body/feetech/sts/                    @artpli
 /tests/drivers/body/fourier/grx/                    @artpli
 /tests/drivers/body/franka/droid/                   @artpli
 /tests/drivers/body/generic/ros2/                   @artpli
+/tests/drivers/body/mondo/nebi/                     @artpli
 /tests/drivers/body/pollen/reachy_mini_sdk/         @artpli
 /tests/drivers/body/pollen/dynamixel/               @artpli
 /tests/drivers/body/trossen/dynamixel/              @artpli

@@ -66,12 +66,13 @@ NODE_KEYS = ("name", "control_hz", "parts", "placement", "collision")
 REF_KEYS = ("from", "overrides", "safety")
 #: Top-level keys of a robot config used as the root (``defaults:`` is expanded first).
 ROOT_KEYS = ("assembly", "safety", "layers", "arbiter", "sim", "mcp")
-MODEL_KEYS = ("mjcf", "urdf", "package_roots", "joint_names", "kp", "kd", "armature", "home")
+MODEL_KEYS = ("mjcf", "urdf", "package_roots", "joint_names", "kp", "kd", "armature", "home",
+              "sensors")
 #: ``safety:`` keys that only the root config may set.
 ROOT_ONLY_SAFETY = ("sim_check",)
 #: Every ``safety:`` key (the gate's arguments, ``sim_check``).
 SAFETY_KEYS = ("joint_limit", "max_joint_step", "max_joint_error", "gripper_range", "clamp",
-               "min_battery_soc", "max_joint_temperature", "sim_check")
+               "min_battery_soc", "max_joint_temperature", "max_base_velocity", "sim_check")
 
 
 @dataclass
@@ -487,7 +488,25 @@ def _device(data: Mapping[str, Any], source: Optional[Path], base: Path, where: 
         out["intrinsics"] = _intrinsics(data.get("intrinsics"), out, f"{where}: intrinsics")
     if "model" in data and data["model"] is not None:
         out["model"] = _model(data["model"], base, f"{where}: model")
+    _check_velocity_drive(out, where)
     return DeviceSpec(kind=kind, fields=out, source=source)
+
+
+def _check_velocity_drive(fields: Mapping[str, Any], where: str) -> None:
+    """A joint with ``drive: velocity`` has ``kp`` 0 in ``model:`` (it has no position loop)."""
+    joints = fields.get("joints") or []
+    velocity = [i for i, j in enumerate(joints) if j.get("drive") == "velocity"]
+    kp = (fields.get("model") or {}).get("kp")
+    if not velocity or kp is None:
+        return
+    if isinstance(kp, (int, float)):
+        kp = [kp] * len(joints)
+    if not isinstance(kp, (list, tuple)) or len(kp) != len(joints):
+        return  # the driver reports a wrong kp length when it opens the model
+    wrong = [joints[i]["name"] for i in velocity if float(kp[i]) != 0.0]
+    if wrong:
+        raise ValueError(f"{where}: joint(s) {wrong} have drive: velocity but a non-zero model "
+                         "kp; a velocity joint has no position loop, so its kp is 0")
 
 
 def _driver(value: Any, where: str) -> Dict[str, Any]:
@@ -505,9 +524,9 @@ def _joints(value: Any, where: str) -> List[Dict[str, Any]]:
     for j in value:
         if not isinstance(j, Mapping) or "name" not in j:
             raise ValueError(f"{where}: every joint is {{name, position_limit, torque_limit, "
-                             f"temperature_limit, axis, parent_link}}, got {j!r}")
+                             f"temperature_limit, axis, parent_link, drive}}, got {j!r}")
         unknown = sorted(set(j) - {"name", "position_limit", "torque_limit", "temperature_limit",
-                                   "axis", "parent_link"})
+                                   "axis", "parent_link", "drive"})
         if unknown:
             raise ValueError(f"{where}: joint {j['name']!r}: unknown key(s) {unknown}")
         out.append(dict(j))
@@ -601,7 +620,7 @@ def _mounts(value: Any, where: str) -> Dict[str, Dict[str, Any]]:
 def _model(value: Any, base: Path, where: str) -> Dict[str, Any]:
     if not isinstance(value, Mapping) or not (value.get("mjcf") or value.get("urdf")):
         raise ValueError(f"{where} must be a mapping with mjcf or urdf (and package_roots, "
-                         "joint_names, kp, kd, armature, home)")
+                         "joint_names, kp, kd, armature, home, sensors)")
     unknown = sorted(set(value) - set(MODEL_KEYS))
     if unknown:
         raise ValueError(f"{where}: unknown key(s) {unknown}; it takes {list(MODEL_KEYS)}")
@@ -629,6 +648,14 @@ def _model(value: Any, base: Path, where: str) -> Dict[str, Any]:
         if len(set(names.values())) != len(names):
             raise ValueError(f"{where}: joint_names renames two joints to the same name")
         out["joint_names"] = dict(names)
+    sensors = out.get("sensors")
+    if sensors is not None:
+        # Observation.extra key -> MJCF sensor name, read in simulation (Beni's head gyro).
+        if not isinstance(sensors, Mapping) or not all(
+                isinstance(k, str) and k and isinstance(v, str) and v for k, v in sensors.items()):
+            raise ValueError(f"{where}: sensors must map Observation.extra keys to MJCF sensor "
+                             f"names, got {sensors!r}")
+        out["sensors"] = dict(sensors)
     return out
 
 

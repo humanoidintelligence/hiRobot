@@ -1,0 +1,50 @@
+# Mondo Robotics Beni (LZ100 / LZ110): a two-wheeled, self-balancing legged camera
+# robot, ~0.11 m base height standing.
+#
+# Joints in the order of Open-Beni's policy actions (BENI_ACTION_ORDER,
+# python/beni_rl/beni_velocity_flat_env_cfg.py, commit 4545b86): hips L1/R1, knees
+# L2/R2, wheels LW/RW, gimbal yaw; then gimbal roll, which the policy does not drive
+# ("the real gimbal follows roll mechanically"). Angles are with the MJCF's joint ref
+# at 0, as training and the policy use them ("encoder zero"). position_limit, axis and
+# parent_link are the MJCF's (assets/beni_base/mjcf/beni.xml); the wheels turn
+# without limit and have drive: velocity (kp 0: they follow Action.joint_velocity). torque_limit is the training effort limit (beni_robot.py,
+# BENI_ARTICULATION); the knee motors are allowed 4.6 N·m in simulation there
+# (simulation_effort_limit), the model's forcerange.
+#
+# Beni balances on its wheels: it falls without a controller that balances it, in
+# simulation and on the robot. Holding the default pose with PD alone falls over within
+# a few seconds. Open-Beni's policy (assets/models/policy.onnx, a GRU, 100 Hz) keeps it
+# up in simulation; hiRobot does not run it.
+
+device: body
+control_hz: 100
+floating_base: true
+
+joints:
+  - {name: L1,              position_limit: [-2.5307, 6.8940], torque_limit: 1.375, axis: [0, -1, 0], parent_link: base_link}
+  - {name: R1,              position_limit: [-2.5307, 6.8940], torque_limit: 1.375, axis: [0, -1, 0], parent_link: base_link}
+  - {name: L2,              position_limit: [-0.7854, 1.1345], torque_limit: 4.6,   axis: [0, -1, 0], parent_link: L1_Link}
+  - {name: R2,              position_limit: [-0.7854, 1.1345], torque_limit: 4.6,   axis: [0, -1, 0], parent_link: R1_Link}
+  - {name: LW,                                                 torque_limit: 0.6,   axis: [0, -1, 0], parent_link: L2_Link, drive: velocity}
+  - {name: RW,                                                 torque_limit: 0.6,   axis: [0, -1, 0], parent_link: R2_Link, drive: velocity}
+  - {name: head_yaw_joint,  position_limit: [-5.20, 5.20],     torque_limit: 0.1,   axis: [0, 0, 1],  parent_link: base_link}
+  - {name: head_roll_joint, position_limit: [-0.05, 0.05],     torque_limit: 1.0,   axis: [1, 0, 0],  parent_link: head_intermediate}
+
+# The model is Open-Beni's (Mondo Robotics, MIT, commit 4545b86), from
+# `hirobot assets fetch mondo_beni`. beni_hirobot.xml is beni.xml with one torque
+# motor per joint, joint ref 0, the training motor armature and friction, the knee
+# spring as a joint spring, and a floor (the dataset's mondo/SOURCE.md lists every
+# change).
+#
+# Gains are the training PD (beni_robot.py): hips and knees kp 0.5 N·m/rad, kd 0.02;
+# wheels kp 0 and kd 0.004, so a wheel follows a velocity target
+# (Action.joint_velocity) and not a position; gimbal yaw kp 3, kd 0.05; gimbal roll
+# kp 2, kd 0. home is the training default pose: hips 0.3 rad, knees 0.5 rad.
+# sensors puts the head gyro (head_imu_gyro on head_imu_site: rad/s in the head IMU's
+# frame) into Observation.extra["head_angular_velocity"]; the policy reads it.
+model:
+  mjcf: ~/.cache/hirobot/assets/mondo/open_beni/assets/beni_base/mjcf/beni_hirobot.xml
+  kp: [0.5, 0.5, 0.5, 0.5, 0, 0, 3.0, 2.0]
+  kd: [0.02, 0.02, 0.02, 0.02, 0.004, 0.004, 0.05, 0]
+  home: [0.3, 0.3, 0.5, 0.5, 0, 0, 0, 0]
+  sensors: {head_angular_velocity: head_imu_gyro}

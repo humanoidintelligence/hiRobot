@@ -1,0 +1,53 @@
+# The Robot Studio SO-100 (SO-ARM100): 5-joint arm with a one-servo gripper,
+# six Feetech STS3215 servos on one serial bus (feetech_sts). The follower arm
+# lerobot calls so100_follower; the SO-101's predecessor.
+#
+# Joint names, order and limits are the MJCF's (rad): Rotation, Pitch, Elbow,
+# Wrist_Pitch, Wrist_Roll are lerobot's shoulder_pan ... wrist_roll. Servo IDs
+# 1-5 are the arm joints in this order, 6 the gripper (the MJCF's Jaw). The
+# frame "ee" is the gripper; it follows Action.gripper["ee"] (0 closed, 1 open).
+#
+# Calibrate the arm once with lerobot-calibrate first: it stores the calibration
+# in the servos, which the driver reads (see docs/setup/robotstudio_so101.md).
+# lerobot's 0 on every joint is the middle of its calibrated range. This MJCF's
+# zero is elsewhere (the arm folded back; upstream's "old calibration" convention
+# differs again), so the driver adds zero_offsets: the MJCF's angles at lerobot's
+# 0, found by matching this model's forward kinematics to the SO-101 model's
+# (whose zero is lerobot's 0): Pitch -pi/2, Elbow +pi/2, the others 0, within
+# about 0.02 rad. Rotation turns the other way about the vertical than the
+# SO-101 model's shoulder_pan, hence its -1 sign. Signs and offsets are not
+# checked on hardware yet.
+# driver.port is the bus adapter's serial device.
+device: body
+control_hz: 50
+floating_base: false
+joints:
+  - {name: Rotation, position_limit: [-1.92, 1.92]}
+  - {name: Pitch, position_limit: [-3.32, 0.174]}
+  - {name: Elbow, position_limit: [-0.174, 3.14]}
+  - {name: Wrist_Pitch, position_limit: [-1.66, 1.66]}
+  - {name: Wrist_Roll, position_limit: [-2.79, 2.79]}
+frames:
+  - {name: ee}
+grippers: [ee]
+
+# The MJCF comes from MuJoCo Menagerie (trs_so_arm100, Apache-2.0); it is not
+# shipped with hiRobot. Fetch it with
+#
+#   pip install 'hirobot[assets]'
+#   hirobot assets fetch menagerie_trs_so_arm100
+#
+# which downloads it to ~/.cache/hirobot/assets/menagerie/trs_so_arm100. Gains are
+# the MJCF's position actuators: kp 50, and kd the damping MuJoCo compiles from
+# their dampratio 1. home is its home keyframe. The Jaw joint is in the model but
+# the simulation does not drive it: Action.gripper has no effect in MuJoCo.
+model:
+  mjcf: ~/.cache/hirobot/assets/menagerie/trs_so_arm100/so_arm100.xml
+  kp: [50, 50, 50, 50, 50]
+  kd: [5.13, 4.96, 4.63, 4.49, 4.47]
+  home: [0.0, -1.57, 1.57, 1.57, -1.57]
+driver:
+  type: feetech_sts
+  port: /dev/ttyACM0
+  joint_signs: [-1, 1, 1, 1, 1]
+  zero_offsets: [0.0, -1.5708, 1.5708, 0.0, 0.0]

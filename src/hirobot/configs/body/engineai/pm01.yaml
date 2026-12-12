@@ -1,0 +1,72 @@
+# EngineAI PM01 (pm01_edu): 24-DoF humanoid, ~41 kg, ~0.82 m base height standing.
+# Simulation only: hiRobot has no driver for the real robot.
+#
+# Joint names and order are the SDK's (J00..J23, engineai_robotics_native_sdk
+# assets/config/pm01_edu/rl_lab/default.yaml, commit 6065bb2): legs, waist yaw, arms,
+# head yaw. engineai_rl_lab's AMP policy drives the first 23 in this order
+# (PM_WAIST_DFS_JOINT_NAMES, tasks/locomotion/amp/robots/pm01.py, commit c53f7ec); the
+# head yaw is not in it. position_limit, axis and parent_link are the MJCF's
+# (pm01_edu_hirobot.xml); torque_limit is training's effort limit (pm01.py), which for
+# the head yaw is the MJCF motor's 61 N·m.
+
+device: body
+control_hz: 100
+floating_base: true
+
+joints:
+  - {name: J00_HIP_PITCH_L,      position_limit: [-3.141, 2.443],   torque_limit: 164,  axis: [0, 0.965926, -0.258819],      parent_link: LINK_BASE}  # 0
+  - {name: J01_HIP_ROLL_L,       position_limit: [-0.436, 2.094],   torque_limit: 164,  axis: [1, 0, 0],                     parent_link: LINK_HIP_PITCH_L}  # 1
+  - {name: J02_HIP_YAW_L,        position_limit: [-1.57, 4.014],    torque_limit: 61,   axis: [0, 0, 1],                     parent_link: LINK_HIP_ROLL_L}  # 2
+  - {name: J03_KNEE_PITCH_L,     position_limit: [-0.3491, 2.3911], torque_limit: 164,  axis: [0, 1, 0],                     parent_link: LINK_HIP_YAW_L}  # 3
+  - {name: J04_ANKLE_PITCH_L,    position_limit: [-0.6807, 0.7243], torque_limit: 54.9, axis: [0, 1, 0],                     parent_link: LINK_KNEE_PITCH_L}  # 4
+  - {name: J05_ANKLE_ROLL_L,     position_limit: [-0.2618, 0.2618], torque_limit: 54.9, axis: [1, 0, 0],                     parent_link: LINK_ANKLE_PITCH_L}  # 5
+  - {name: J06_HIP_PITCH_R,      position_limit: [-3.141, 2.443],   torque_limit: 164,  axis: [0, 0.965926, 0.258819],       parent_link: LINK_BASE}  # 6
+  - {name: J07_HIP_ROLL_R,       position_limit: [-2.094, 0.436],   torque_limit: 164,  axis: [1, 0, 0],                     parent_link: LINK_HIP_PITCH_R}  # 7
+  - {name: J08_HIP_YAW_R,        position_limit: [-4.014, 1.57],    torque_limit: 61,   axis: [0, 0, 1],                     parent_link: LINK_HIP_ROLL_R}  # 8
+  - {name: J09_KNEE_PITCH_R,     position_limit: [-0.3491, 2.3911], torque_limit: 164,  axis: [0, 1, 0],                     parent_link: LINK_HIP_YAW_R}  # 9
+  - {name: J10_ANKLE_PITCH_R,    position_limit: [-0.6807, 0.7243], torque_limit: 54.9, axis: [0, 1, 0],                     parent_link: LINK_KNEE_PITCH_R}  # 10
+  - {name: J11_ANKLE_ROLL_R,     position_limit: [-0.2618, 0.2618], torque_limit: 54.9, axis: [1, 0, 0],                     parent_link: LINK_ANKLE_PITCH_R}  # 11
+  - {name: J12_WAIST_YAW,        position_limit: [-4.014, 1.57],    torque_limit: 61,   axis: [0, 0, 1],                     parent_link: LINK_BASE}  # 12
+  - {name: J13_SHOULDER_PITCH_L, position_limit: [-2.9671, 2.7925], torque_limit: 61,   axis: [0, 0.998027, 0.062791],       parent_link: LINK_TORSO_YAW}  # 13
+  - {name: J14_SHOULDER_ROLL_L,  position_limit: [-0.6108, 2.3562], torque_limit: 61,   axis: [1, 0, 0],                     parent_link: LINK_SHOULDER_PITCH_L}  # 14
+  - {name: J15_SHOULDER_YAW_L,   position_limit: [-2.618, 2.618],   torque_limit: 61,   axis: [0, -0.062803, 0.998026],      parent_link: LINK_SHOULDER_ROLL_L}  # 15
+  - {name: J16_ELBOW_PITCH_L,    position_limit: [-2.1948, 0.7374], torque_limit: 61,   axis: [0.002724, 0.998022, 0.062803], parent_link: LINK_SHOULDER_YAW_L}  # 16
+  - {name: J17_ELBOW_YAW_L,      position_limit: [-2.618, 2.618],   torque_limit: 61,   axis: [-0.214789, -0.061921, 0.974696], parent_link: LINK_ELBOW_PITCH_L}  # 17
+  - {name: J18_SHOULDER_PITCH_R, position_limit: [-2.9671, 2.7925], torque_limit: 61,   axis: [0, 0.998027, -0.062791],      parent_link: LINK_TORSO_YAW}  # 18
+  - {name: J19_SHOULDER_ROLL_R,  position_limit: [-2.3562, 0.6108], torque_limit: 61,   axis: [1, 0, 0],                     parent_link: LINK_SHOULDER_PITCH_R}  # 19
+  - {name: J20_SHOULDER_YAW_R,   position_limit: [-2.618, 2.618],   torque_limit: 61,   axis: [0, 0.062791, 0.998027],       parent_link: LINK_SHOULDER_ROLL_R}  # 20
+  - {name: J21_ELBOW_PITCH_R,    position_limit: [-2.1948, 0.7374], torque_limit: 61,   axis: [0.002724, 0.998023, -0.06279], parent_link: LINK_SHOULDER_YAW_R}  # 21
+  - {name: J22_ELBOW_YAW_R,      position_limit: [-2.618, 2.618],   torque_limit: 61,   axis: [-0.214789, 0.061909, 0.974696], parent_link: LINK_ELBOW_PITCH_R}  # 22
+  - {name: J23_HEAD_YAW,         position_limit: [-0.6109, 0.6109], torque_limit: 61,   axis: [0, 0, 1],                     parent_link: LINK_TORSO_YAW}  # 23
+
+# The model is the SDK's (EngineAI, BSD-3-Clause, commit 6065bb2), from
+# `hirobot assets fetch engineai_pm01`. pm01_edu_hirobot.xml is the SDK's MuJoCo scene
+# (assets/resource/pm01_edu.xml) in one file: serial_pm01_edu.xml with its includes
+# and the SDK's floor merged in, nothing else changed (the dataset's engineai/SOURCE.md).
+# Its joints carry the SDK's armature, damping 0.6 and frictionloss 0.8.
+#
+# Gains are the training PD (pm01.py): hip pitch / knee kp 110 kd 5, hip roll / yaw kp
+# 70 kd 3, ankles kp 30 kd 0.3, waist kp 50 kd 3, arms kp 50 kd 0.3. The head yaw is not
+# in the policy: it holds 0 at the SDK's deploy gains for it, kp 50 kd 0.3
+# (rl_lab/default.yaml). home is training's default pose (pm01.py init_state).
+model:
+  mjcf: ~/.cache/hirobot/assets/engineai/engineai_robotics_native_sdk/assets/resource/robot/pm01_edu/xml/pm01_edu_hirobot.xml
+  #     hip_p hip_r hip_y knee ank_p ank_r   (left, then right)
+  kp: [110, 70, 70, 110, 30, 30,
+       110, 70, 70, 110, 30, 30,
+       50,                                   # waist yaw
+       50, 50, 50, 50, 50,                   # left arm
+       50, 50, 50, 50, 50,                   # right arm
+       50]                                   # head yaw
+  kd: [5, 3, 3, 5, 0.3, 0.3,
+       5, 3, 3, 5, 0.3, 0.3,
+       3,
+       0.3, 0.3, 0.3, 0.3, 0.3,
+       0.3, 0.3, 0.3, 0.3, 0.3,
+       0.3]
+  home: [-0.06, 0, 0, 0.12, -0.06, 0,
+         -0.06, 0, 0, 0.12, -0.06, 0,
+         0,
+         0, 0.15, 0, -0.25, 0,
+         0, -0.15, 0, -0.25, 0,
+         0]

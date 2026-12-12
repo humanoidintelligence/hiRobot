@@ -1,0 +1,17 @@
+# Mondo Robotics Beni (LZ100 / LZ110) as the real robot exposes it: a self-balancing
+# base with no joints. Its firmware balances it and takes joystick-level commands
+# only; no public interface reads or commands the hip, knee, wheel or gimbal joints.
+# body/mondo/beni.yaml is the 8-joint model for simulation.
+#
+# The driver (mondo_nebi) takes BASE_VELOCITY [vx, 0, wz] and reports pitch and roll,
+# forward speed, gimbal pitch, body height and posture. control_hz is nebi's stick
+# stream rate.
+
+device: body
+control_hz: 50
+floating_base: true
+joints: []
+
+driver:
+  type: mondo_nebi
+  host: 192.168.7.1          # the robot's Wi-Fi access point; 192.168.123.1 over USB-C

@@ -911,7 +911,8 @@ def build_world(spec: Any, layout: Any, options: Mapping[str, Any]) -> TreeWorld
             if options.get("odom") is not None:
                 kw["odom"] = options["odom"]
             for key, arg in (("kp", "default_kp"), ("kd", "default_kd"),
-                             ("armature", "armature"), ("home", "initial_joint_pos")):
+                             ("armature", "armature"), ("home", "initial_joint_pos"),
+                             ("sensors", "sensors")):
                 if model.get(key) is not None:
                     kw[arg] = model[key]
             views[path] = kw

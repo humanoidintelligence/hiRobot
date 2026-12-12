@@ -48,7 +48,7 @@ and layers all have every member below; signatures and behaviour are in
 
 | For | Members | See |
 |---|---|---|
-| What the robot is | `embodiment`, `action_modes`, `motion_spaces`, `direct_joints`, `cartesian_targets`, `accepts_parts`, `simulated` | [Embodiment](#embodiment), [ControlMode](#controlmode) |
+| What the robot is | `embodiment`, `action_modes`, `motion_spaces`, `direct_joints`, `cartesian_targets`, `accepts_parts`, `accepts_joint_velocity`, `simulated` | [Embodiment](#embodiment), [ControlMode](#controlmode) |
 | Attached devices | `cameras`, `microphones`, `speakers` (by name) | [Extension points](#extension-points-cameras-end-effectors-and-audio) |
 | Connect and reset | `connect()`, `reset(seed=None)`, `disconnect()` | [Robot](#robot) |
 | Read | `get_observation() -> Observation`, `get_status() -> RobotStatus`, `now()`, `fault` | [Observation](#observation), [RobotStatus](#robotstatus) |
@@ -394,6 +394,7 @@ which first calls `require_sdk` (below).
 | `ur_rtde` | `URRobot` | `drivers/body/ur/rtde/` | Universal Robots UR5e |
 | `agilex_piper_sdk` | `PiperRobot` | `drivers/body/agilex/piper_sdk/` | AgileX PiPER and its gripper over SocketCAN (`piper_sdk`) |
 | `pollen_dynamixel` | `MicroduckRobot` | `drivers/body/pollen/dynamixel/` | Pollen Robotics microduck, 15 XL330 servos and its IMU board on one Dynamixel bus (`dynamixel_sdk`). Stop the robot's `robotd` first. Not run on hardware |
+| `feetech_sts` | `FeetechArmRobot` | `drivers/body/feetech/sts/` | The Robot Studio SO-101 / SO-100 arm and gripper, six Feetech STS3215 servos on one serial bus (`feetech-servo-sdk`). Reads the calibration lerobot-calibrate stores in the servos; 0 rad is the middle of each joint's calibrated range. Not run on hardware |
 | `pollen_reachy_mini_sdk` | `ReachyMiniRobot` | `drivers/body/pollen/reachy_mini_sdk/` | Pollen Robotics Reachy Mini, 9 motor joints, through its daemon (`reachy_mini`, Python 3.11+). Not run on hardware |
 
 Constructor arguments of each hardware driver are documented in its
@@ -458,6 +459,7 @@ promise that two threads sending at once get any particular order.
 | `cameras`, `microphones`, `speakers` | attributes | Attached devices by name: camera drivers, microphones and speakers. Empty on a bare driver; the assembly `make_robot` builds fills them, and every layer passes them up. See [Extension points](#extension-points-cameras-end-effectors-and-audio) |
 | `camera_info(name)` | method -> `CameraInfo` | Intrinsics and mount (extrinsics) of camera `name`, to turn `images[name]` and `depth[name]` (metres, registered to the colour image) into 3D. Intrinsics come from the first source that has them: the config's `intrinsics:`, the camera driver (after `connect()`; RealSense, Orbbec, ZED read them from the device), else an ideal pinhole from the mount's `fovy`. They are rescaled to the camera's declared `width` / `height`. `mount` is the pose of the optical frame in a robot link; for a head or wrist camera, `hirobot.camera_pose_in_base` composes it with the link's current pose. A child part's camera is named `<part>/<name>`. `KeyError` for an unknown camera |
 | `accepts_parts` | class attribute | Whether `send_action` takes `Action.parts`: `True` on an assembly with child parts, else `False` |
+| `accepts_joint_velocity` | class attribute | Whether `send_action` takes `Action.joint_velocity`: `True` on `mujoco` (the sim PD's `dq*`) and `unitree_sdk2` (LowCmd `dq`), and on an assembly or layer over them without joint end-effectors or child parts; `False` elsewhere, where `check_action` refuses the field |
 | `now()` | optional | The robot's clock in seconds, what `Observation.stamps` times are on: `time.monotonic()` by default, simulated time in `toy` / `mujoco`. Wrappers return the inner robot's |
 | `idle_step()` | concrete | In simulation, let one control period pass under the last command (each layer steps its controller); on a real robot, nothing. For a caller with nothing new to send that wants the simulated world to keep going (a UI with no input, a layer skill playing). Sends no command, so it is not arbitrated: it may be called while another lease (a layer skill) holds the robot. Call it from one thread, at most once per period, not in a period where you send |
 | `hold()` | optional | Keep the robot where it is, e.g. after a policy is stopped. By default sends the current `joint_pos` as a POSITION action when the driver accepts POSITION, otherwise does nothing. A simulator that takes only Cartesian deltas does nothing; Unitree with `builtin_skills` does nothing (the motion service keeps the robot standing). A driver with its own balance loop (a whole-body-controlled humanoid) must override it to command standing still (base velocity `[0, 0, 0]`): sending `joint_pos` freezes the joints and the humanoid falls. Goes through the safety gate |
@@ -502,6 +504,7 @@ path to its joint span and children.
 | `speakers` | `List[AudioDevice]` | `[]` | Speakers |
 | `battery_soc_limit` | `(warn, shutdown)` or `None` | `None` | Battery charge (percent) where a monitor flags it as low (`warn`) and where it is unsafe to keep commanding (`shutdown`). Both within 0-100, `warn >= shutdown`. The gate uses `shutdown` when `safety:` sets no `min_battery_soc` |
 | `model` | `ModelRef` or `None` | `None` | Model file of the robot's one body, from its device file's `model:`. `None` with more than one body or no `model:`. Filled by `load_embodiment` and `make_robot`, real robots included |
+| `action_mode_info` | `Dict[str, ActionModeInfo]` | `{}` | Per action mode (`"cartesian_delta"`, ...), what its values mean on this robot: `range` `[low, high]`, `clipped`, `units`, `frame`, `notes`, all optional. A driver sets it when the numbers are not self-explanatory (normalised inputs, say). MCP `describe_robot` shows it to the agent as it is. A key that is not a `ControlMode` value is an error |
 
 Properties: `joint_names -> List[str]`, `num_dofs -> int`.
 
@@ -518,6 +521,7 @@ an unknown joint, a joint claimed by two end-effectors, or an end-effector with 
 | | `torque_limit` | `float` or `None` | Max absolute torque (Nm) |
 | | `axis` | `(x, y, z)` or `None` | Unit vector the joint turns about, in the frame of the link the joint moves (as URDF `<axis>` and MJCF `axis`), not the world frame |
 | | `parent_link` | `str` or `None` | Link the joint hangs from (URDF `<parent>`) |
+| | `drive` | `"position"` (default) or `"velocity"` | What the joint's command tracks. `velocity`: no position loop; the joint follows the velocity target of `Action.joint_velocity` (a wheel), and a position target means nothing for it. A device file that says `velocity` must give the joint `kp` 0 in `model:`, else loading fails. A joint with `kp` 0 is not a velocity joint unless it says so. Mondo Beni's `LW` and `RW` are the only ones today |
 | | `temperature_limit` | `(warn, shutdown)` or `None` | Motor temperatures (degC): `warn` is where a monitor flags the joint as hot, `shutdown` where it is unsafe to keep commanding it. Both > 0, `warn <= shutdown`. The gate uses `shutdown` when `safety:` sets no `max_joint_temperature` |
 | `EndEffector` | `name` | `str` | Key in `ee_poses` / `ee_targets` / `gripper` |
 | | `has_gripper` | `bool` | Has a gripper commanded through `Action.gripper`. Required for an end-effector driver without `joints` (`opening` interface) and not allowed with `joints` |
@@ -593,7 +597,7 @@ driver's setup guide.
 | `depth` | `Dict[str, HxW float32]` | cameras with `depth: true`: depth in metres registered to `images[name]` (same size, same pixels), 0 where there is no reading |
 | `stamps` | `Dict[str, Stamp]` | every driver sets `stamps["body"]`; a driver that sets `base_position` also sets `stamps["odom"]` (equal to `stamps["body"]` when the odometry is read with the body state, as in simulation); hands, grippers with their own topic and cameras add theirs under their name (`left/body` etc. for a part of an assembly). `Stamp(t, seq)`: `t` is when the reading arrived on `robot.now()`, `seq` counts the source's readings from 1. Age of a source: `robot.now() - obs.stamps[name].t`; a camera frame seen again has the same `seq`. `hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` lists sources older than `max_age` (seconds, or per source) or, by default, 3 nominal periods (`Camera.fps`, `control_hz`) |
 | `instruction` | `str` or `None` | task instruction for a VLA |
-| `extra` | `Dict[str, Any]` | driver-specific signals (tactile, raw state, ...) |
+| `extra` | `Dict[str, Any]` | driver-specific signals (tactile, raw state, ...); in simulation also the sensors the body's `model.sensors` names (`extra["head_angular_velocity"]`: Beni's head gyro, `(3,)` rad/s in the head IMU frame) |
 
 `reset()` does not zero odometry: an `"odom"` pose stays continuous across it, and
 a caller that needs to notice a jump checks for one itself. `Action.base_target`
@@ -608,7 +612,8 @@ floating-base part, `base_frame` stays a top-level field; with several it goes t
 | `mode` | `ControlMode` | `POSITION` | How to interpret the fields |
 | `joint_target` | `(N,)` or `None` | `None` | Per-joint target in the unit of `mode` |
 | `kp`, `kd` | `(N,)` or `None` | `None` | Per-joint gains (`PD`) |
-| `joint_names` | `List[str]` or `None` | `None` | Non-joint modes only: the joints `joint_target` / `kp` / `kd` cover, one value per name. Must be in `Robot.direct_joints` |
+| `joint_velocity` | `(N,)` or `None` | `None` | `POSITION` / `PD`: per-joint velocity target `dq*` (rad/s) of the damping term, `tau = kp (q* - q) + kd (dq* - dq)`; `None` means `dq* = 0`. Same shape as `joint_target` (one value per name with `joint_names`). A joint with `kp = 0` then tracks it as a velocity while the others hold positions (a wheel beside legs). Only robots with `accepts_joint_velocity` take it; the others refuse it (`SafetyError`). The gate refuses a wrong shape or non-finite values |
+| `joint_names` | `List[str]` or `None` | `None` | Non-joint modes only: the joints `joint_target` / `kp` / `kd` / `joint_velocity` cover, one value per name. Must be in `Robot.direct_joints` |
 | `ee_targets` | `Dict[str, (7,) or (6,)]` | `{}` | Pose targets (`CARTESIAN`) or deltas (`CARTESIAN_DELTA`) |
 | `gripper` | `Dict[str, float]` | `{}` | Gripper opening target per end-effector, in [0, 1], 0 closed and 1 open, sent in any mode. Drivers convert to their hardware's range. A gripper with its own end-effector driver refuses values outside [0, 1] (`ValueError`) |
 | `base_velocity` | `(3,)` or `None` | `None` | `[vx, vy, wz]` (`BASE_VELOCITY`, or with `CARTESIAN`) |
@@ -621,7 +626,8 @@ floating-base part, `base_frame` stays a top-level field; with several it goes t
 
 Construction raises `ValueError` for `MOTION_CLIP` without `motion`, `BASE_POSE`
 without `base_target`, `joint_names` with a joint mode, duplicates or no
-`joint_target`, or `parts` beside another command field. (The old name
+`joint_target`, `joint_velocity` with `VELOCITY` / `TORQUE`, without `joint_target`, or in a
+non-joint mode without `joint_names`, or `parts` beside another command field. (The old name
 `members` raises a `ValueError` pointing to `parts`.)
 
 `joint_names` lets a caller command joints that whatever runs the robot leaves
@@ -900,7 +906,8 @@ reaches the driver.
 ```python
 SafetyGate(num_dofs=None, joint_limit=None, clamp=False, gripper_range=None,
            max_joint_step=None, max_joint_error=None,
-           min_battery_soc=None, max_joint_temperature=None, sim_check=None)
+           min_battery_soc=None, max_joint_temperature=None, max_base_velocity=None,
+           sim_check=None)
 SafetyGate.from_embodiment(embodiment, **kwargs)   # num_dofs = embodiment.num_dofs
 gate.check(action, embodiment=None) -> SafetyVerdict   # the checks on the action alone
 ```
@@ -920,6 +927,7 @@ simulation check.
 | `max_joint_error` | Largest distance (rad) of a position target from the measured position, per joint. `None` skips it |
 | `min_battery_soc` | Refuse commands while `get_status().battery.soc` is below this (percent). `None` skips it |
 | `max_joint_temperature` | Refuse commands while a joint in `get_status().joint_temperature` is hotter than this (degC). `None` skips it |
+| `max_base_velocity` | `[vx, vy, wz]`: largest `|vx|`, `|vy|` (m/s) and `|wz|` (rad/s) of `Action.base_velocity`. Faster commands are clipped to it, one axis at a time, whatever `clamp` says. `None` skips it. The `safety:` key of the same name; one value for the whole robot |
 
 `from_embodiment` fills `min_battery_soc` and `max_joint_temperature` from the
 embodiment when they are not given: `Embodiment.battery_soc_limit[1]` and the
@@ -1388,6 +1396,8 @@ config loads, only in `fetch`. `hirobot assets list` / `hirobot assets fetch` ar
 | `fetch(names, *, token=None) -> Path` | Download one name or a list (`snapshot_download`, files already there are kept) and return `assets_dir()`. `ValueError` for an unknown name, `RuntimeError` without `huggingface_hub`. `token` defaults to the saved `hf auth login` or `$HF_TOKEN` |
 | `is_fetched(name) -> bool` | Whether that model's files are in `assets_dir()` |
 | `asset_of(path) -> Optional[str]` | The name whose model files include `path` (under `assets_dir()`), else `None` |
+| `BY_HAND` | `{directory under assets_dir(): how to put it there}` for models the built-in configs read but the dataset does not carry (RoboParty RP1's `roboparty/rp1_description`) |
+| `fetch_hint(path) -> str` | What to tell someone whose model file `path` is missing: the `hirobot assets fetch` command, the `BY_HAND` steps, or the package to install for a `pkg://` path |
 
 ```python
 from hirobot import assets
@@ -1433,7 +1443,7 @@ model:                      # optional: the body's model file (Embodiment.model)
 driver: {type: ur_rtde}     # registered driver name + its constructor kwargs
 ```
 
-`model:` needs `mjcf` or `urdf`; with both, `Embodiment.model` gives the MJCF. Relative paths (also in `package_roots`) are taken from the device file's directory. The simulation, the `mujoco` driver and `mink_ik` need `mjcf`; a body with only a `urdf` is refused there. `kp`, `kd`, `armature`, `home` set the `mujoco` body's gains, armature and start pose. `joint_names` (model joint -> new name) renames MJCF joints before the model compiles, with the actuators that name them.
+`model:` needs `mjcf` or `urdf`; with both, `Embodiment.model` gives the MJCF. Relative paths (also in `package_roots`) are taken from the device file's directory. The simulation, the `mujoco` driver and `mink_ik` need `mjcf`; a body with only a `urdf` is refused there. `kp`, `kd`, `armature`, `home` set the `mujoco` body's gains, armature and start pose. `joint_names` (model joint -> new name) renames MJCF joints before the model compiles, with the actuators that name them. `sensors` (`Observation.extra` key -> MJCF sensor name) puts that sensor's reading into each simulated observation, as MuJoCo reports it (a gyro: rad/s in its site's frame); a name not in the model fails at `connect()`. Mondo Beni's head gyro: `sensors: {head_angular_velocity: head_imu_gyro}` gives `extra["head_angular_velocity"]`, 3 values. In an assembly the key gets the part's prefix (`left/head_angular_velocity`), like every `extra` entry.
 
 | Path form | Example | Resolved to |
 | --- | --- | --- |
@@ -1459,7 +1469,8 @@ assembly:
   placement:               # where each part sits in the node
     left:  {pose: [0, 0.4, 0, 0, 0, 0, 1]}         # fixed: [x, y, z, qx, qy, qz, qw]
     right: {pose: [0, -0.4, 0, 0, 0, 0, 1]}
-    scene: {on: body.wrist_camera, pose: [0, -0.07, 0.03, 0, 0, 0, 1]}  # on a part's mount
+    scene: {pose: [0.6, 0, 0.8, 0, 0, 0, 1]}
+    # a camera on a sibling device's mount: wrist: {on: body.flange, pose: [...]}
     # a part that moves by itself uses origin: instead of pose:
     # rover: {origin: [0, 0, 0, 0, 0, 0, 1]}
   collision: {min_distance: 0.05}                  # optional, see RobotAssembly
@@ -1646,7 +1657,7 @@ everyone who can reach that port command the robot, and logs a warning.
 
 | Category | Tool | What it does |
 |---|---|---|
-| `observe` | `describe_robot` | Name, kind, `control_hz`, joints (names and limits, in the order joint lists use), end effectors, cameras with intrinsics and mount, `action_modes`, the tools that are on, `max_steps` |
+| `observe` | `describe_robot` | Name, kind, `control_hz`, joints (names, limits and `drive`, in the order joint lists use), end effectors, cameras with intrinsics and mount, `action_modes`, `action_mode_info`, the tools that are on, `max_steps` |
 | `observe` | `get_observation` | State as JSON (joint arrays as `{joint: value}`, end-effector poses, grippers, base, stamps) plus one JPEG per camera and each camera's pose at this observation (`camera_poses`). `images: false` for state only; `cameras: [...]` to pick; `depth: true` adds depth as resources (see [Depth and camera poses](#depth-and-camera-poses)) |
 | `observe` | `get_robot_status` | `get_status()` (faults, battery, temperatures, gate counts, command progress) plus `skill_running` and the MCP lease state |
 | `act` | `send_actions` | 1 to `max_steps` actions, one per control tick at `control_hz` (simulators too), then `hold`. A refused step ends the chunk. Returns `sent`, `of`, `stopped` (`done` / `refused` / `stop`), `error`, and the new observation |
@@ -1785,7 +1796,53 @@ on return. `hirobot.mcp.RobotTools(robot, settings=None)` is the same tools
 without the SDK: `tools.call(name, args)` returns a `ToolResult` (`data`,
 `images`). `build_server(tools)` returns the SDK's low-level `Server`, for
 in-process use (`mcp.Client(server)`) or another transport. All robot calls
-run on one thread that `RobotTools` owns.
+run on one thread, one at a time: by default a thread `RobotTools` owns.
+
+### In the background, one server per episode
+
+`start_mcp` runs the same server over streamable HTTP in a background thread
+and returns once it listens. hiBench uses it to give an agent in another
+process one episode of a simulator:
+
+```python
+from hirobot.mcp import CallerThreadExecutor, start_mcp
+
+ex = CallerThreadExecutor()                  # on the thread that created the simulator
+with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # no reset
+    run = agent.start(mcp_url=srv.url)       # e.g. http://127.0.0.1:41733/mcp
+    ex.run_until(run.done)                   # the agent's robot calls run here meanwhile
+```
+
+`start_mcp(robot, *, host="127.0.0.1", port=0, path="/mcp", name=None,
+executor=None, tools=None, max_steps=None, image_max_side=None,
+image_quality=None, depth_keep=None, envelope=None, startup_timeout=10.0)`
+returns an `McpServerHandle`: `url`, `port` (the system picks a free one for
+`port=0`), `tools`, `closed`, `close()`, and `with` support. `close()` stops the
+server and releases the lease; it does not disconnect the robot, and calling it
+twice is fine. Starting raises `ImportError` without `hirobot[mcp]` and
+`OSError` when the port is taken. Leave `"episode"` out of `tools` and the
+client has no `reset`.
+
+**Which thread runs the robot calls.** Without `executor`, a thread of
+`RobotTools`' own. With `CallerThreadExecutor(start_timeout=30.0)`, the thread
+that created it, and only while that thread pumps:
+`ex.run_until(stop=None, timeout=None)` (`stop` a `threading.Event` or a
+callable; ends at `stop`, `timeout` or `ex.close()`), `ex.run_pending()` (what is
+queued now) or `ex.run_forever()`. A simulator whose GL context belongs to the
+thread that created it (LIBERO and robosuite with EGL) must use it, created and
+pumped on that thread: called from another thread it returns wrong images (garbled
+pixels, or the same frame for every camera) and raises nothing.
+
+- `stop` acts at once: a `send_actions` already running or queued stops before
+  its next step, even while the pump is busy with it. The `stop` call itself
+  then queues like any other.
+- A call still queued after `start_timeout` seconds fails with `TIMEOUT` and
+  never runs: nobody pumped. A call that has started is waited for.
+- `srv.close()` (or the tools' `close()`): queued calls fail with
+  `BACKEND_UNAVAILABLE` and never run; a running call finishes. The executor
+  stays open for the next episode. `ex.close()` fails what is queued, ends the
+  pump and refuses new calls.
+- A call made on the owner thread itself runs at once.
 
 ## Writing a driver or a layer (SPI)
 
