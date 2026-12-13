@@ -38,6 +38,9 @@ def world(monkeypatch, tmp_path):
     for kind in list(checks.CHECKS):
         monkeypatch.setitem(checks.CHECKS, kind, fake(kind))
     monkeypatch.setattr(plan, "hiwbc_module", lambda: None)
+    # Every environment marker holds, so the plan is the same on any Python (the sim extra's
+    # mujoco is marked python_version >= '3.10' and would not be auto on 3.9).
+    monkeypatch.setattr(plan, "marker_holds", lambda req: (True, req.partition(";")[2].strip() or None))
     # Models: none on disk.
     monkeypatch.setattr(plan.os.path, "exists", lambda p: False)
     monkeypatch.setattr(apply_mod, "_present", lambda item: True)
