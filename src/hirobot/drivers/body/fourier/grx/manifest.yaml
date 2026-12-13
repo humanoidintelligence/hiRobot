@@ -2,6 +2,10 @@
 sdk:
   - distribution: fourier-grx-client
     module: fourier_grx_client
-    install: pip install fourier-grx-client
+    install: pip install 'hirobot[fourier]'
+    setup: {extra: fourier}
+robot:
+  - "Hang or support the robot; keep the e-stop within reach"
+  - "Start the GRX server on the robot ({server_ip}, port 7447)"
 verified: []
 maintainers: []

@@ -86,6 +86,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--json", action="store_true", help="Print the report as JSON only.")
     scan.add_argument("--no-unitree", action="store_true",
                       help="Do not listen for a Unitree robot (host only).")
+    scan.add_argument("--host", action="append", default=[], metavar="IP",
+                      help="Also ask this address read-only what robot it is (a UR "
+                           "controller's dashboard, a DROID server's ports); repeatable.")
 
     init = sub.add_parser(
         "init", help="Scan, then write a local config for the robot and check it read-only.")
@@ -105,6 +108,12 @@ def build_parser() -> argparse.ArgumentParser:
                       help="Skip the read-only check after writing.")
     init.add_argument("--timeout", type=float, default=2.0,
                       help="Seconds to listen for the robot (scan and check).")
+
+    setup = sub.add_parser(
+        "setup", help="Install and check what a config needs here: SDKs, models, permissions.")
+    from hirobot.setup import add_arguments as setup_arguments
+
+    setup_arguments(setup)
 
     configs = sub.add_parser("configs", help="List the built-in configs.")
     configs.add_argument("group", nargs="?", default=None,
@@ -319,7 +328,8 @@ def _scan(args: argparse.Namespace) -> int:
     if args.timeout <= 0:
         print(f"hirobot scan: --timeout must be > 0, got {args.timeout}", file=sys.stderr)
         return 2
-    report = scan_mod.scan(args.interface, args.timeout, unitree=not args.no_unitree)
+    report = scan_mod.scan(args.interface, args.timeout, unitree=not args.no_unitree,
+                           hosts=args.host)
     if args.json:
         print(json.dumps(report, indent=2))
     else:
@@ -432,6 +442,11 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "init":
         return _init(args)
+
+    if args.command == "setup":
+        from hirobot.setup import main_args
+
+        return main_args(args)
 
     parser.print_help()
     return 0

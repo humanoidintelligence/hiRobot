@@ -38,6 +38,8 @@ Once these three hold, the driver works. It has not been run on a real X1 yet.
 
 ## 1. Prerequisites
 
+`hirobot setup agibot_x1 --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 - A ROS2 (Humble) environment with `rclpy` and `sensor_msgs`.
 - `my_ros2_proto` (from `agibot_x1_infer`) built and sourced.
 - Robot side: build the AimRT stack with `agibot_x1_infer`'s `build.sh`, apply

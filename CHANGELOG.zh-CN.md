@@ -4,6 +4,46 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.16] - 2026-12-13
+
+`hirobot setup` 安装并检查一份机器人配置在这台电脑上需要的东西，`hirobot scan` 能认出摄像头、串口适配器和机械臂控制器，
+MCP 服务器加了做末端移动的 `move_to_pose` 和 `check_reachable`。
+
+### 新增
+
+- `hirobot setup 配置...`：安装并检查一份机器人配置在这台电脑上需要的东西。它读各驱动的 `manifest.yaml`，
+  装进运行它的 Python：hiRobot 的 extras 和 pip 包、要从 git 装的 SDK（按 manifest 的 commit 克隆到
+  `~/.local/share/hirobot/src`，再 `pip install -e`）、仿真模型（`hirobot assets fetch`）。用户组、udev 规则、
+  机器人网段、CAN 接口和 CycloneDDS C 库只检查，打印修法（常常带 `sudo`），从不执行。机器人那一侧的步骤打印成清单。
+  `--check` 只报告，`--dry-run` 再列出命令，`--json` 输出报告；安装前先问，stdin 不是终端又没给 `--yes` 时只检查。
+  配置里有 `wbc` layer、装了 hiWBC 时，把这个 layer 交给 hiWBC 的 setup。库：`hirobot.setup.run()`。见 docs/setup/README.zh-CN.md。
+- 新 extras：`ur`、`piper`、`franka`、`fourier`、`dynamixel`、`realsense`；驱动的 manifest 加了机器可读的
+  `setup`、`system`、`robot`、`probe` 字段。
+- `hirobot scan` 还按驱动 manifest 的 `probe:` 认硬件：已知的 USB 设备（RealSense、Orbbec、ZED 摄像头，
+  Dynamixel 和 Feetech 机械臂的串口适配器），以及只读地问 UR 控制器的 dashboard 或 DROID 服务器的端口。
+  `--host IP`（可以给多次）指定要问的地址。报告多了 `devices` 一部分（`usb`、`network`、`notes`）。
+  见 docs/api.zh-CN.md"`hirobot scan` 和 `hirobot init`"。
+- `docs/` 可以构建成网站（Jekyll + Just the Docs）：English / 中文切换、搜索，以及链接和锚点检查
+  （`docs/_check_links.sh`）。
+- MCP 工具 `move_to_pose`（类别 `act`）：把末端移到基座系里的目标位姿，等到位再返回；速度有上限，可设位置和姿态容差、超时。
+  返回 `reached`、`stopped`（`reached` / `timeout` / `stalled` / `refused` / `stop`）、每个末端停下时的误差（`reached` 时在容差内）和新的观测。
+  只在接受 `cartesian` 的机器人上列出（比如配了 `mink_ik` 层）；`examples/mcp/ur5e_mink_ik_sim.yaml` 是 MuJoCo 里的 UR5e 加这一层。`mcp:` 新增 `move_timeout_max`、`move_max_linear_speed`、
+  `move_max_angular_speed`。见 docs/api.zh-CN.md"移动到目标位姿"。
+- MCP 工具 `check_reachable`（类别 `observe`）：IK 能不能把末端放到目标位姿，不动机器人。返回 `reachable`，
+  以及每个末端的 `reachable`、`position_m` 和 `orientation_rad`（解出的最近位姿的误差）。只检查 IK 是否收敛（不查碰撞、
+  不查路径）。只在带有能检查的 IK 层的机器人上列出；库调用是 `MinkIkLayer.check_reachable()`。见 docs/api.zh-CN.md"检查可达性"。
+- sdist 带上 `examples/`（给人复制的配置和脚本）；wheel 不带。
+
+### 变更
+
+- **Breaking（SPI，驱动包）**：驱动的 `manifest.yaml` 里有 hiRobot 不认识的键（顶层、`sdk`、`system` 或 `probe` 条目）时，
+  现在加载失败，抛出写明文件名的 `ValueError`，不再忽略这个键。
+
+### 修复
+
+- 文档里 `examples/rehearse_in_sim.py` 和 `hirobot view` 写的是 `--body KEY=VALUE`，实际选项是 `--driver KEY=VALUE`。
+- `wav_mic`、`wav_speaker` 和 `video_file` 驱动会展开 `path` 里的 `~`，和 MuJoCo、Feetech 驱动一致；`wav_speaker` 会创建输出目录。
+
 ## [0.0.15] - 2026-12-12
 
 新机器人：Mondo Beni（MuJoCo 仿真，以及当作底盘的真机）、EngineAI PM01 和 T800、RoboParty RPO 和 RP1 的
@@ -498,6 +538,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.16]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13

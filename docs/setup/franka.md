@@ -16,6 +16,8 @@ not start or stop the server's controller. Start the server the DROID way.
 
 ## Configuration
 
+`hirobot setup franka_fr3_droid --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 Configs: `body/franka/fr3_droid` (arm plus gripper on the `ee` frame,
 `control_hz: 15` as in DROID) and `robots/franka_fr3_droid` (that body, a ZED
 Mini `wrist` camera and two ZED 2i, `left` and `right`). Put the server address

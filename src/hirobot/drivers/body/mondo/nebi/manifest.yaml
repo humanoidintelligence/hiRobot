@@ -4,7 +4,11 @@ sdk:
     module: nebi
     minimum: "0.2.0"
     install: pip install 'hirobot[beni]' (nebi-lib, unofficial, Apache-2.0; Python 3.10+)
+    setup: {extra: beni}
 # Checked only against nebi's own simulator (nebi.sim.MockNebiRobot) over localhost;
 # not run on a Beni yet.
+robot:
+  - "Join the robot's Wi-Fi (192.168.7.1) or connect USB-C (192.168.123.1); pair once with nebi's tools"
+  - "Stand the robot up with the Mondo app or nebi; reset() does not stand it up"
 verified: []
 maintainers: []

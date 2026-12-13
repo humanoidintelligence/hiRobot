@@ -30,7 +30,7 @@ robot = make_robot("examples/humanoid.yaml")
 | `g1_ur5e_cell.yaml` | A workcell mixing a G1, a UR5e and a camera; the G1 placed with `origin:` as a moving part |
 | `mobile_ur5e.yaml` | A UR5e on a mobile base (a floating node); uses `devices/mobile_base.yaml` |
 | `devices/mobile_base.yaml` | An example device file referenced by `mobile_ur5e.yaml` (not a robot on its own) |
-| `mcp/` | A simulated UR5e served to an AI agent over MCP: config, Claude Code config, a Python client ([mcp/README.md](mcp/README.md)) |
+| `mcp/` | A simulated UR5e served to an AI agent over MCP: configs (one with `mink_ik`, for `move_to_pose`), Claude Code config, a Python client ([mcp/README.md](mcp/README.md)) |
 
 Values in `<...>` are placeholders for your setup. The `unitree_*` files are
 explained in [docs/setup/unitree.md](../docs/setup/unitree.md).

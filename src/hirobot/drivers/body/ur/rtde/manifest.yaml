@@ -2,7 +2,18 @@
 sdk:
   - distribution: ur_rtde
     module: rtde_control
-    install: pip install ur_rtde
+    install: pip install 'hirobot[ur]'
+    setup: {extra: ur}
+system:
+  - id: same_network
+    what: this computer on the control box's network ({ip})
+    check: {same_subnet: "{ip}"}
+    fix: put a network card on {ip}'s subnet; set driver.ip
+robot:
+  - "On the teach pendant: enable External Control / RTDE and switch to Remote Control"
+  - "control_hz matches the controller (e-Series up to 500 Hz, CB3 125 Hz)"
+probe:
+  network: {}                          # probe.py asks the dashboard (29999); UR has no default address: hirobot scan --host <ip>
 verified:
   - model: UR5 (CB3, 6 DoF) single arm and ur5e_dual, read + CARTESIAN servoL only; reset/estop and POSITION/PD/VELOCITY not yet on hardware
     sdk: {ur_rtde: "1.6.5"}

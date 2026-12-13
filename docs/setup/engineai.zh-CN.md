@@ -27,6 +27,8 @@ MuJoCo 里跑这两台，用的是 EngineAI 自己 SDK 里的模型。真机没�
 
 ## 1. 准备
 
+`hirobot setup engineai_pm01 --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 ```bash
 pip install 'hirobot[sim,assets]'
 hirobot assets fetch engineai_pm01   # SDK 里 PM01 的 MJCF、URDF 和网格，174 MB

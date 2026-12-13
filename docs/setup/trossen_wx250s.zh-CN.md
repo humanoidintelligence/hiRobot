@@ -34,6 +34,8 @@ RealSense 经 `intel_realsense` driver 出了彩色和对齐深度。
 
 ## 1. 前置条件
 
+`hirobot setup trossen_wx250s --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 ```bash
 pip install dynamixel_sdk       # 已验证 4.1.0
 ```

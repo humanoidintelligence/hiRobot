@@ -1,0 +1,4 @@
+# The sdist carries examples/ (configs and scripts to copy, loaded by path);
+# the wheel holds only src/hirobot.
+graft examples
+global-exclude __pycache__ *.py[cod] .DS_Store

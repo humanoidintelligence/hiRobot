@@ -69,6 +69,7 @@ def _manifest(tmp_path, monkeypatch, text, name="fake_driver_pkg"):
     (pkg / "__init__.py").write_text("")
     (pkg / "manifest.yaml").write_text(text)
     monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, name, raising=False)  # imported from another tmp_path
     sdk.load_manifest.cache_clear()
     sdk._warned.clear()
     return name
@@ -201,5 +202,59 @@ def test_every_sdk_driver_has_a_valid_manifest(package):
     assert m.sdk, f"{package}/manifest.yaml names no SDK"
     for entry in m.verified:
         assert {"model", "sdk", "date"} <= set(entry), entry
+    assert all("setup" in item for item in m.raw["sdk"]), \
+        f"{package}/manifest.yaml: every sdk entry says how hirobot setup installs it"
+
+
+def _extras():
+    import pathlib
+
+    try:
+        import tomllib
+    except ImportError:  # pragma: no cover - py310
+        tomllib = pytest.importorskip("tomli")
+    pyproject = pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml"
+    return tomllib.loads(pyproject.read_text())["project"]["optional-dependencies"]
+
+
+def test_every_manifest_extra_is_in_pyproject():
+    extras = _extras()
+    named = {req.setup["extra"]
+             for d in _driver_dirs() if d not in NO_SDK
+             for req in sdk.load_manifest("hirobot.drivers." + d.replace("/", ".")).sdk
+             if req.setup_kind == "extra"}
+    assert named <= set(extras), sorted(named - set(extras))
+
+
+@pytest.mark.parametrize("text, message", [
+    ("sdk: [{distribution: a, setup: {extra: x, pip: y}}]", "exactly one of"),
+    ("sdk: [{distribution: a, setup: {brew: x}}]", "exactly one of"),
+    ("sdk: [{distribution: a, setup: {git: {url: u}}}]", "url and commit"),
+    ("sdk: [{distribution: a, needs: [nope]}]", "no system entry"),
+    ("sdk: [{distribution: a, setupp: {extra: x}}]", "unknown key"),
+    ("sdk: []\nsystem: [{id: s, what: w, check: {ping: x}}]", "exactly one of"),
+    ("sdk: []\nsystem: [{id: s, what: w, check: {any: []}}]", "non-empty list"),
+    ("sdk: []\nsystem: [{id: s, what: w, check: {group: g}}, {id: s, what: w, check: {env: E}}]",
+     "share an id"),
+    ("sdk: []\nrobot: [1]", "list of lines"),
+    ("sdk: []\nprobe: {bluetooth: x}", "unknown key"),
+    ("sdk: []\nprobe: {usb: []}", "non-empty list"),
+    ("sdk: []\nprobe: {usb: [{vid: '8086'}]}", "needs vid and what"),
+    ("sdk: []\nprobe: {usb: [{vid: 0403, what: x}]}", "quoted 4-digit"),
+    ("sdk: []\nprobe: {usb: [{vid: '8086', pid: 0B3A, what: x}]}", "quoted 4-digit"),
+    ("sdk: []\nprobe: {network: {hosts: [1]}}", "list of addresses"),
+    ("sdk: []\nprobe: {network: {port: 1}}", "unknown key"),
+])
+def test_manifest_schema_errors_name_the_file(tmp_path, monkeypatch, text, message):
+    pkg = _manifest(tmp_path, monkeypatch, text)
+    with pytest.raises(ValueError, match=message) as info:
+        sdk.load_manifest(pkg)
+    assert f"{pkg}/manifest.yaml" in str(info.value)
+
+
+def test_manifest_without_setup_is_manual_with_its_install_text(tmp_path, monkeypatch):
+    pkg = _manifest(tmp_path, monkeypatch, MANIFEST)
+    (req,) = sdk.load_manifest(pkg).sdk
+    assert req.setup == {"manual": "pip install acme_sdk"} and req.setup_kind == "manual"
 
 

@@ -1,0 +1,20 @@
+# The UR5e in MuJoCo with the mink_ik layer, served over MCP with move_to_pose.
+#
+# The mink_ik layer takes CARTESIAN end-effector targets and solves them into
+# joint positions, so describe_robot lists move_to_pose next to send_actions.
+# The end effector is `tcp`, the arm's flange (the model's attachment_site).
+# Needs Python 3.11+ (mink), the sim, ik and mcp extras, and the UR5e model:
+#
+#     pip install -e '.[sim,ik,mcp,assets]'
+#     hirobot assets fetch menagerie_universal_robots_ur5e
+#     hirobot mcp examples/mcp/ur5e_mink_ik_sim.yaml
+#
+# Or try it without an LLM: python examples/mcp/client.py examples/mcp/ur5e_mink_ik_sim.yaml
+
+defaults: [ur_ur5e_mujoco]
+layers:
+  - type: mink_ik
+    frames: {tcp: {name: attachment_site, type: site}}   # the config names no IK frame
+mcp:
+  tools: [observe, act]
+  max_steps: 10

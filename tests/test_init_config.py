@@ -549,7 +549,7 @@ def test_cli_scan_json_and_summary(monkeypatch, capsys):
     import hirobot.scan as scan_mod
 
     seen = []
-    monkeypatch.setattr(scan_mod, "scan", lambda i=None, t=2.0, unitree=True:
+    monkeypatch.setattr(scan_mod, "scan", lambda i=None, t=2.0, unitree=True, hosts=():
                         seen.append((i, t, unitree)) or _report())
     monkeypatch.setattr(scan_mod, "summary", lambda r: "SUMMARY " + r["unitree"]["status"])
     assert main(["scan", "--json", "--interface", "eth0", "--timeout", "0.5"]) == 0

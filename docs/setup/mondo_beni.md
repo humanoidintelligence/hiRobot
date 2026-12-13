@@ -26,6 +26,8 @@ drives the real robot as a base with no joints.
 
 ## 1. Prerequisites
 
+`hirobot setup mondo_beni_real --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 ```bash
 pip install 'hirobot[sim,assets]'
 hirobot assets fetch mondo_beni      # Open-Beni's MJCF, meshes and textures, 22 MB

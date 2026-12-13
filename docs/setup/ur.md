@@ -26,6 +26,8 @@ e-Series controller runs up to 500 Hz. Not yet exercised on hardware: the
 
 ## 1. Prerequisites
 
+`hirobot setup ur_ur5e_robotiq --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 ```bash
 pip install ur_rtde
 ```

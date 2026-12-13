@@ -75,7 +75,8 @@ def test_no_estop_and_schema_max_items():
     specs = tool_specs(McpSettings(tools=ALL, max_steps=7))
     names = [s.name for s in specs]
     assert "estop" not in names and "finish" not in names
-    assert len(names) == len(set(names)) == 10
+    # move_to_pose and check_reachable too (RobotTools drops them where they do not apply)
+    assert len(names) == len(set(names)) == 12
     chunk = next(s for s in specs if s.name == "send_actions")
     assert chunk.schema["properties"]["actions"]["maxItems"] == 7
 

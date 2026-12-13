@@ -348,6 +348,24 @@ _ACTION_SCHEMA: Dict[str, Any] = {
 }
 
 
+#: ``move_to_pose`` defaults (metres, radians, m/s, rad/s, seconds).
+DEFAULT_POSITION_TOL = 0.01
+DEFAULT_ORIENTATION_TOL = 0.1
+DEFAULT_LINEAR_SPEED = 0.1
+DEFAULT_ANGULAR_SPEED = 0.5
+DEFAULT_MOVE_TIMEOUT = 5.0
+#: ``move_to_pose`` is stalled when, after the interpolated path has ended, the
+#: error has not shrunk by more than ``STALL_POSITION_STEP`` (m) or
+#: ``STALL_ORIENTATION_STEP`` (rad) for ``STALL_TIME`` seconds. 0.1 mm and about
+#: 0.06 deg: above the jitter of a held arm, far below what a converging one moves
+#: in half a second.
+STALL_TIME = 0.5
+STALL_POSITION_STEP = 1e-4
+STALL_ORIENTATION_STEP = 1e-3
+#: The tick period of ``move_to_pose`` on a robot that declares no control rate.
+FALLBACK_PERIOD = 0.02
+
+
 def _out(**props: Any) -> Dict[str, Any]:
     """The JSON Schema of a result's ``data`` (more fields may come)."""
     return {"type": "object", "properties": props}
@@ -386,6 +404,39 @@ def tool_specs(settings: McpSettings) -> List[ToolSpec]:
                  "command in progress, whether a skill is running.", _NO_ARGS,
                  _out(skill_running=_BOOL, mcp_lease={"enum": ["held", "preempted", "none"]}),
                  read_only=True, idempotent=True),
+        ToolSpec("check_reachable", "observe",
+                 "Check whether the robot's IK can put end effectors at target poses, without "
+                 "moving the robot. Only on a robot whose IK layer can check (describe_robot: "
+                 "tools). Solves from the current joint positions, within the joint limits, and "
+                 "returns per end effector whether the solved pose is within tolerance and how "
+                 "far off it is. It checks IK convergence only: not collisions, not the path, not "
+                 "whether the robot can track it, so reachable does not mean move_to_pose will "
+                 "succeed; unreachable means the IK found no solution from the current joints, "
+                 "so move_to_pose from here will most likely stall. End "
+                 "effectors not named are kept where they are. Use it to pick an arm or to drop a "
+                 "grasp or place pose before moving.",
+                 {"type": "object", "properties": {
+                     "targets": {"type": "object", "minProperties": 1,
+                                 "additionalProperties": {"type": "array",
+                                                          "items": {"type": "number"},
+                                                          "minItems": 7, "maxItems": 7},
+                                 "description": "{end effector: [x, y, z, qx, qy, qz, qw]}: "
+                                                "metres, in the robot's base frame (the frame "
+                                                "of observation.ee_poses)."},
+                     "position_tolerance": {"type": "number", "default": DEFAULT_POSITION_TOL,
+                                            "description": "Metres."},
+                     "orientation_tolerance": {
+                         "type": ["number", "null"], "default": DEFAULT_ORIENTATION_TOL,
+                         "description": "Radians; null: orientation does not count for "
+                                        "reachable (errors still report it)."}},
+                  "required": ["targets"], "additionalProperties": False},
+                 _out(reachable=_BOOL,
+                      end_effectors={"type": "object", "additionalProperties": {
+                          "type": "object", "properties": {"reachable": _BOOL,
+                                                           "position_m": {"type": "number"},
+                                                           "orientation_rad": {"type": "number"}}}},
+                      iterations=_INT),
+                 read_only=True, idempotent=True),
         ToolSpec("send_actions", "act",
                  f"Send 1 to {n} actions, one per control tick at the robot's control rate, then "
                  "hold still. Returns how many were sent, why it stopped, and the new observation. "
@@ -398,6 +449,55 @@ def tool_specs(settings: McpSettings) -> List[ToolSpec]:
                   "required": ["actions"], "additionalProperties": False},
                  _out(sent=_INT, of=_INT, stopped={"enum": ["done", "refused", "stop"]},
                       error=_STR, execution_uncertain=_BOOL, **_OBS_OUT)),
+        ToolSpec("move_to_pose", "act",
+                 "Move end effectors to target poses and wait until they get there. Only on a "
+                 "robot that takes the cartesian mode (describe_robot: action_modes). Each tick "
+                 "at the robot's control rate sends one cartesian action, interpolated from the "
+                 "measured start pose at no more than max_linear_speed / max_angular_speed "
+                 "(position along a straight line, orientation by slerp), then keeps sending the "
+                 "target until every named end effector is within tolerance (reached), timeout "
+                 "passes (timeout: not an error, nothing uncertain; call again to keep going), "
+                 "the error has stopped shrinking for 0.5 s after the path ended (stalled: "
+                 "out of reach, at a joint limit, or blocked), a step is refused, or stop is "
+                 "called. End effectors not named keep their pose. gripper goes into every "
+                 "tick's action from the first one, not interpolated: the gripper moves at its "
+                 "own speed, and reached does not wait for it. Then the robot holds still and "
+                 "the tool returns errors (measured pose against target, per end effector, when "
+                 "it stopped; within tolerance if reached) and the new observation (read after "
+                 "the hold, so it can be a few mm off). Every step goes through the robot's safety checks.",
+                 {"type": "object", "properties": {
+                     "targets": {"type": "object", "minProperties": 1,
+                                 "additionalProperties": {"type": "array",
+                                                          "items": {"type": "number"},
+                                                          "minItems": 7, "maxItems": 7},
+                                 "description": "{end effector: [x, y, z, qx, qy, qz, qw]}: "
+                                                "metres, in the robot's base frame (the frame "
+                                                "of observation.ee_poses)."},
+                     "gripper": {"type": "object", "additionalProperties": {"type": "number"},
+                                 "description": "{end effector: opening 0 (closed) .. 1 (open)}."},
+                     "position_tolerance": {"type": "number", "default": DEFAULT_POSITION_TOL,
+                                            "description": "Metres."},
+                     "orientation_tolerance": {
+                         "type": ["number", "null"], "default": DEFAULT_ORIENTATION_TOL,
+                         "description": "Radians; null: orientation does not count for "
+                                        "reached (errors still report it)."},
+                     "max_linear_speed": {"type": "number", "default": DEFAULT_LINEAR_SPEED,
+                                          "description": f"m/s, at most "
+                                                         f"{settings.move_max_linear_speed}."},
+                     "max_angular_speed": {"type": "number", "default": DEFAULT_ANGULAR_SPEED,
+                                           "description": f"rad/s, at most "
+                                                          f"{settings.move_max_angular_speed}."},
+                     "timeout": {"type": "number", "default": DEFAULT_MOVE_TIMEOUT,
+                                 "description": f"Seconds, at most {settings.move_timeout_max}."},
+                     **_IMAGES_ARGS},
+                  "required": ["targets"], "additionalProperties": False},
+                 _out(reached=_BOOL,
+                      stopped={"enum": ["reached", "timeout", "stalled", "refused", "stop"]},
+                      errors={"type": "object", "additionalProperties": {
+                          "type": "object", "properties": {"position_m": {"type": "number"},
+                                                           "orientation_rad": {"type": "number"}}}},
+                      elapsed_s={"type": "number"}, ticks=_INT, error=_STR,
+                      execution_uncertain=_BOOL, **_OBS_OUT)),
         ToolSpec("hold", "act", "Hold the robot still where it is.", _NO_ARGS, _out(held=_BOOL),
                  idempotent=True),
         ToolSpec("stop", "act",
@@ -449,7 +549,13 @@ class RobotTools:
         self.robot = robot
         self.settings = settings if settings is not None else parse_mcp_config(
             getattr(robot, "mcp_config", None))
-        self.specs = tool_specs(self.settings)
+        self._cartesian = _takes_cartesian(robot)
+        self._reach = _reach_checker(robot)
+        # move_to_pose only on a robot that takes CARTESIAN poses; check_reachable
+        # only on one with a layer that can check (mink_ik).
+        self.specs = [t for t in tool_specs(self.settings)
+                      if (t.name != "move_to_pose" or self._cartesian)
+                      and (t.name != "check_reachable" or self._reach is not None)]
         self._by_name = {t.name: t for t in self.specs}
         self._sleep = sleep
         self._clock = clock
@@ -486,6 +592,16 @@ class RobotTools:
         if self._closed:
             raise ToolError("the robot tools are closed", "BACKEND_UNAVAILABLE")
         spec = self._by_name.get(name)
+        if (spec is None and name == "move_to_pose" and not self._cartesian
+                and "act" in self.settings.tools):
+            modes = [m.value for m in self.robot.action_modes]
+            raise ToolError(f"move_to_pose: this robot takes no cartesian pose targets "
+                            f"(action_modes: {modes}); add an IK layer (layers: - type: "
+                            "mink_ik) or use send_actions")
+        if (spec is None and name == "check_reachable" and self._reach is None
+                and "observe" in self.settings.tools):
+            raise ToolError("check_reachable: this robot has no IK layer that can check "
+                            "reachability (layers: - type: mink_ik)")
         if spec is None:
             off = [t.name for t in tool_specs(McpSettings(tools=tuple(_all_categories())))
                    if t.name == name]
@@ -496,7 +612,7 @@ class RobotTools:
         if name == "stop":
             with self._stops_lock:
                 self._stops += 1  # seen by any send_actions submitted before this
-        elif name == "send_actions":
+        elif name in ("send_actions", "move_to_pose"):
             args["_stops_at_submit"] = self._stops
         if self._caller is None:
             return self._executor.submit(self._run, name, args).result()
@@ -749,6 +865,42 @@ class RobotTools:
 
     # ------------------------------------------------------------------ act
 
+    def _tool_check_reachable(self, targets: Mapping[str, Any],
+                              position_tolerance: Any = DEFAULT_POSITION_TOL,
+                              orientation_tolerance: Any = DEFAULT_ORIENTATION_TOL) -> ToolResult:
+        import numpy as np
+
+        if not targets:
+            raise ToolError("check_reachable: targets: give at least one end effector")
+        known = list(self._reach.cartesian_targets)
+        poses: Dict[str, Any] = {}
+        for ee, pose in targets.items():
+            if ee not in known:
+                raise ToolError(f"check_reachable: targets: unknown end effector {ee!r}; the IK "
+                                f"layer has {known}")
+            try:
+                arr = np.asarray(pose, dtype=float)
+            except (TypeError, ValueError):
+                arr = np.zeros(0)
+            if arr.shape != (7,) or not np.all(np.isfinite(arr)):
+                raise ToolError(f"check_reachable: targets.{ee}: must be 7 finite numbers "
+                                "[x, y, z, qx, qy, qz, qw]")
+            if float(np.linalg.norm(arr[3:])) < 1e-6:
+                raise ToolError(f"check_reachable: targets.{ee}: the quaternion is (close to) zero")
+            poses[ee] = arr
+
+        def positive(name: str, val: Any) -> float:
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not val > 0 \
+                    or not np.isfinite(val):
+                raise ToolError(f"check_reachable: {name}: must be a number > 0, got {val!r}")
+            return float(val)
+        pos_tol = positive("position_tolerance", position_tolerance)
+        ori_tol = None if orientation_tolerance is None \
+            else positive("orientation_tolerance", orientation_tolerance)
+        result = self._reach.check_reachable(poses, position_tolerance=pos_tol,
+                                             orientation_tolerance=ori_tol)
+        return ToolResult(jsonable(result))
+
     def _tool_send_actions(self, actions: Sequence[Any], images: bool = True,
                            cameras: Optional[Sequence[str]] = None, depth: bool = False,
                            _stops_at_submit: int = 0) -> ToolResult:
@@ -807,6 +959,176 @@ class RobotTools:
             result.message = f"{error} ({sent} of {len(parsed)} sent)"
         return result
 
+    def _move_args(self, targets: Mapping[str, Any], gripper: Optional[Mapping[str, Any]],
+                   position_tolerance: Any, orientation_tolerance: Any, max_linear_speed: Any,
+                   max_angular_speed: Any, timeout: Any) -> Tuple[Dict[str, Any], ...]:
+        """Check and normalise the ``move_to_pose`` arguments; raises ``INVALID_INPUT``."""
+        import numpy as np
+
+        if not targets:
+            raise ToolError("move_to_pose: targets: give at least one end effector")
+        known = list(self.robot.cartesian_targets)
+        poses: Dict[str, Any] = {}
+        for ee, pose in targets.items():
+            if ee not in known:
+                raise ToolError(f"move_to_pose: targets: unknown end effector {ee!r}; this robot "
+                                f"takes cartesian targets for {known}")
+            try:
+                arr = np.asarray(pose, dtype=float)
+            except (TypeError, ValueError):
+                raise ToolError(f"move_to_pose: targets.{ee}: must be 7 numbers "
+                                "[x, y, z, qx, qy, qz, qw]") from None
+            if arr.shape != (7,) or not np.all(np.isfinite(arr)):
+                raise ToolError(f"move_to_pose: targets.{ee}: must be 7 finite numbers "
+                                f"[x, y, z, qx, qy, qz, qw], got {jsonable(arr)}")
+            norm = float(np.linalg.norm(arr[3:]))
+            if norm < 1e-6:
+                raise ToolError(f"move_to_pose: targets.{ee}: the quaternion is (close to) zero")
+            arr[3:] /= norm
+            poses[ee] = arr
+        grip: Dict[str, float] = {}
+        for ee, val in dict(gripper or {}).items():
+            names = [e.name for e in self.robot.embodiment.end_effectors]
+            if ee not in names:
+                raise ToolError(f"move_to_pose: gripper: unknown end effector {ee!r}; "
+                                f"they are {names}")
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                raise ToolError(f"move_to_pose: gripper.{ee}: must be a number 0 .. 1")
+            grip[ee] = float(val)
+        s = self.settings
+
+        def positive(name: str, val: Any, cap: Optional[float] = None) -> float:
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not val > 0 \
+                    or not np.isfinite(val):
+                raise ToolError(f"move_to_pose: {name}: must be a number > 0, got {val!r}")
+            if cap is not None and val > cap:
+                raise ToolError(f"move_to_pose: {name} {val} is above this server's limit {cap} "
+                                f"(mcp: move_{'timeout_max' if name == 'timeout' else 'max_' + name[4:]})")
+            return float(val)
+        limits = {
+            "pos_tol": positive("position_tolerance", position_tolerance),
+            "ori_tol": None if orientation_tolerance is None
+            else positive("orientation_tolerance", orientation_tolerance),
+            "lin": positive("max_linear_speed", max_linear_speed, s.move_max_linear_speed),
+            "ang": positive("max_angular_speed", max_angular_speed, s.move_max_angular_speed),
+            "timeout": positive("timeout", timeout, s.move_timeout_max),
+        }
+        return poses, grip, limits
+
+    def _tool_move_to_pose(self, targets: Mapping[str, Any],
+                           gripper: Optional[Mapping[str, Any]] = None,
+                           position_tolerance: Any = DEFAULT_POSITION_TOL,
+                           orientation_tolerance: Any = DEFAULT_ORIENTATION_TOL,
+                           max_linear_speed: Any = DEFAULT_LINEAR_SPEED,
+                           max_angular_speed: Any = DEFAULT_ANGULAR_SPEED,
+                           timeout: Any = DEFAULT_MOVE_TIMEOUT, images: bool = True,
+                           cameras: Optional[Sequence[str]] = None, depth: bool = False,
+                           _stops_at_submit: int = 0) -> ToolResult:
+        from hirobot.core.types import Action, ControlMode
+
+        goals, grip, lim = self._move_args(targets, gripper, position_tolerance,
+                                           orientation_tolerance, max_linear_speed,
+                                           max_angular_speed, timeout)
+
+        def stop_asked() -> bool:
+            return self._stops != _stops_at_submit
+
+        period = self._period or FALLBACK_PERIOD
+        data: Dict[str, Any] = {"reached": False, "stopped": "stop", "ticks": 0, "elapsed_s": 0.0}
+        if stop_asked():
+            return self._move_result(data, goals, None, images, cameras, depth)
+        commander = self._commander()
+        start = self.robot.get_observation().ee_poses
+        missing = [ee for ee in goals if ee not in start]
+        if missing:
+            raise ToolError(f"move_to_pose: the robot reports no pose for {missing} "
+                            "(observation.ee_poses), so there is no start to move from")
+        paths = {ee: _PosePath(start[ee], goal, lim["lin"], lim["ang"])
+                 for ee, goal in goals.items()}
+        path_time = max(p.duration for p in paths.values())
+        t0 = self._clock()
+        next_t = t0
+        ticks, stopped, error, code, uncertain = 0, "timeout", None, "OK", False
+        best = {ee: (float("inf"), float("inf")) for ee in goals}
+        best_at = t0
+        errors = None
+        try:
+            while True:
+                errors = _pose_errors(self.robot.get_observation().ee_poses, goals)
+                now = self._clock()
+                if all(_within(errors[ee], lim) for ee in goals):
+                    stopped = "reached"
+                    break
+                if stop_asked():
+                    stopped = "stop"
+                    break
+                if now - t0 >= lim["timeout"]:
+                    stopped = "timeout"
+                    break
+                # Stalled: the path has ended and the error stopped shrinking.
+                if now - t0 < path_time or _improved(errors, best):
+                    best = {ee: (min(best[ee][0], e["position_m"]),
+                                 min(best[ee][1], e["orientation_rad"]))
+                            for ee, e in errors.items()}
+                    best_at = now
+                elif now - best_at >= STALL_TIME:
+                    stopped = "stalled"
+                    break
+                wait = next_t - now
+                if wait > 0:
+                    self._sleep(wait)
+                if stop_asked():
+                    stopped = "stop"
+                    break
+                action = Action(mode=ControlMode.CARTESIAN,
+                                ee_targets={ee: p.at((ticks + 1) * period)
+                                            for ee, p in paths.items()},
+                                gripper=dict(grip))
+                try:
+                    commander.send_action(action)
+                except Exception as exc:  # noqa: BLE001 - reported, then hold
+                    stopped, error, code = "refused", f"{type(exc).__name__}: {exc}", error_code(exc)
+                    uncertain = code == "INTERNAL"  # the step may have reached the robot
+                    break
+                ticks += 1
+                next_t += period
+        finally:
+            try:
+                commander.hold()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("hold after move_to_pose failed: %s", exc)
+                uncertain = True  # it may still be moving
+                if error is None:
+                    stopped, error = "refused", f"hold failed: {type(exc).__name__}: {exc}"
+                    code = error_code(exc)
+        data.update(reached=stopped == "reached", stopped=stopped, ticks=ticks,
+                    elapsed_s=round(self._clock() - t0, 4))
+        if error is not None:
+            data["error"] = error
+        if uncertain:
+            data["execution_uncertain"] = True
+        result = self._move_result(data, goals, errors, images, cameras, depth)
+        if code != "OK":
+            result.code = code
+            result.message = f"{error} (after {ticks} ticks)"
+        return result
+
+    def _move_result(self, data: Dict[str, Any], goals: Mapping[str, Any], errors: Any,
+                     images: bool, cameras: Optional[Sequence[str]], depth: bool) -> ToolResult:
+        """The observation after a move, with ``errors``: the ones the loop decided
+        ``stopped`` on, so ``reached`` and ``errors`` always agree. The returned
+        observation is read after the hold, when the robot may still be settling,
+        so its ``ee_poses`` can differ slightly. Only when the loop measured nothing
+        (a ``stop`` before the first tick) are they measured on the returned one."""
+        result = self._observation(data, images, cameras, depth)
+        if errors is None:
+            poses = result.data["observation"].get("ee_poses") or {}
+            if all(ee in poses for ee in goals):
+                errors = _pose_errors(poses, goals)
+        if errors is not None:
+            result.data["errors"] = jsonable(errors)
+        return result
+
     def _tool_hold(self) -> ToolResult:
         self._commander().hold()
         return ToolResult({"held": True})
@@ -852,6 +1174,108 @@ class RobotTools:
         return self._observation({"reset": True}, images, cameras, depth)
 
 
+def _takes_cartesian(robot: Any) -> bool:
+    """Whether ``robot`` takes ``CARTESIAN`` pose targets for at least one end effector."""
+    from hirobot.core.types import ControlMode
+
+    try:
+        return ControlMode.CARTESIAN in tuple(robot.action_modes) and bool(robot.cartesian_targets)
+    except Exception:  # noqa: BLE001 - a robot that cannot say takes none
+        return False
+
+
+def _reach_checker(robot: Any) -> Any:
+    """The outermost layer of ``robot`` that has ``check_reachable`` (``mink_ik``), or
+    ``None``. Layers on parts are not searched."""
+    from hirobot.control.layer import Layer
+
+    while isinstance(robot, Layer):
+        if callable(getattr(type(robot), "check_reachable", None)):
+            return robot
+        robot = robot._inner
+    return None
+
+
+class _PosePath:
+    """A straight-line, constant-speed path from ``start`` to ``goal`` (poses
+    ``[x, y, z, qx, qy, qz, qw]``): position linear, orientation by slerp, both
+    finishing together, in the time the slower of the two speed limits needs."""
+
+    def __init__(self, start: Any, goal: Any, linear_speed: float, angular_speed: float) -> None:
+        import numpy as np
+
+        from hirobot.geometry.transforms import quat_normalize
+
+        self.start = np.asarray(start, dtype=float).copy()
+        self.goal = np.asarray(goal, dtype=float).copy()
+        q0, q1 = quat_normalize(self.start[3:]), quat_normalize(self.goal[3:])
+        if float(np.dot(q0, q1)) < 0.0:
+            q1 = -q1  # the short way round
+        self._q0, self._q1 = q0, q1
+        dist = float(np.linalg.norm(self.goal[:3] - self.start[:3]))
+        angle = _quat_angle(q0, q1)
+        self.duration = max(dist / linear_speed, angle / angular_speed)
+
+    def at(self, t: float) -> Any:
+        """The pose ``t`` seconds after the start (the goal from ``duration`` on)."""
+        import numpy as np
+
+        u = 1.0 if self.duration <= 0 else min(1.0, max(0.0, t / self.duration))
+        pos = self.start[:3] + u * (self.goal[:3] - self.start[:3])
+        return np.concatenate([pos, _slerp(self._q0, self._q1, u)])
+
+
+def _slerp(q0: Any, q1: Any, u: float) -> Any:
+    """Spherical interpolation of unit quaternions ``q0`` (u = 0) to ``q1`` (u = 1)."""
+    import numpy as np
+
+    dot = float(np.clip(np.dot(q0, q1), -1.0, 1.0))
+    if dot > 0.9995:  # nearly the same: linear, then normalise
+        q = q0 + u * (q1 - q0)
+        return q / np.linalg.norm(q)
+    theta = np.arccos(dot)
+    return (np.sin((1 - u) * theta) * q0 + np.sin(u * theta) * q1) / np.sin(theta)
+
+
+def _quat_angle(a: Any, b: Any) -> float:
+    """The rotation angle (rad, 0 .. pi) between unit quaternions ``a`` and ``b``."""
+    import numpy as np
+
+    return float(2.0 * np.arccos(min(1.0, abs(float(np.dot(a, b))))))
+
+
+def _pose_errors(poses: Mapping[str, Any], goals: Mapping[str, Any]) -> Dict[str, Dict[str, float]]:
+    """Per end effector: the distance (m) and rotation angle (rad) from its measured pose
+    in ``poses`` to its goal."""
+    import numpy as np
+
+    from hirobot.geometry.transforms import quat_normalize
+
+    out = {}
+    for ee, goal in goals.items():
+        pose = np.asarray(poses[ee], dtype=float)
+        out[ee] = {"position_m": float(np.linalg.norm(pose[:3] - goal[:3])),
+                   "orientation_rad": _quat_angle(quat_normalize(pose[3:]), goal[3:])}
+    return out
+
+
+def _within(err: Mapping[str, float], lim: Mapping[str, Any]) -> bool:
+    """Whether one end effector's error is within the tolerances (orientation only
+    when it has one)."""
+    if err["position_m"] > lim["pos_tol"]:
+        return False
+    return lim["ori_tol"] is None or err["orientation_rad"] <= lim["ori_tol"]
+
+
+def _improved(errors: Mapping[str, Mapping[str, float]],
+              best: Mapping[str, Tuple[float, float]]) -> bool:
+    """Whether any end effector got closer than its best so far by more than the
+    stall thresholds (:data:`STALL_POSITION_STEP`, :data:`STALL_ORIENTATION_STEP`)."""
+    return any(e["position_m"] < best[ee][0] - STALL_POSITION_STEP
+               or e["orientation_rad"] < best[ee][1] - STALL_ORIENTATION_STEP
+               for ee, e in errors.items())
+
+
 def _all_categories() -> Tuple[str, ...]:
     from hirobot.mcp.config import CATEGORIES
 
@@ -867,13 +1291,14 @@ def _check_args(spec: ToolSpec, args: Mapping[str, Any]) -> None:
     missing = [k for k in spec.schema.get("required", []) if k not in args]
     if missing:
         raise ToolError(f"{spec.name}: missing argument(s) {missing}")
-    py = {"boolean": bool, "integer": int, "string": str, "array": (list, tuple), "object": Mapping}
+    py = {"boolean": bool, "integer": int, "number": (int, float), "string": str,
+          "array": (list, tuple), "object": Mapping}
     for key, val in args.items():
         want = props[key].get("type")
         if val is None or want is None:
             continue
         kinds = want if isinstance(want, list) else [want]
-        ok = any(isinstance(val, py[k]) and not (k == "integer" and isinstance(val, bool))
+        ok = any(isinstance(val, py[k]) and not (k in ("integer", "number") and isinstance(val, bool))
                  for k in kinds if k in py)
         if not ok:
             raise ToolError(f"{spec.name}: {key} must be {' or '.join(kinds)}, "

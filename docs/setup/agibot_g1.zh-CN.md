@@ -16,6 +16,8 @@ hiRobot **在机器人自带的电脑上**运行，与厂商的运动控制器�
 
 ## 1. 前置条件
 
+`hirobot setup agibot_g1 --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 在机器人的电脑上（Ubuntu 22.04，系统 Python 3.10，`/usr/bin/python3`）：
 
 | 包 | 来源 |

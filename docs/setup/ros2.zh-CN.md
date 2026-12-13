@@ -12,6 +12,8 @@
 
 ## 1. 前置条件
 
+`hirobot setup my_arm.yaml --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 - 运行 hiRobot 的 shell 里 source 了 ROS 2（测过 Humble）：`source /opt/ros/humble/setup.bash`。
   rclpy 随 ROS 2 安装，pip 上没有。[RoboStack](https://robostack.github.io/) 可以把 ROS 2 装进 conda 环境。
 - 自定义消息所在的 workspace 也编译好并 source（`source <ws>/install/setup.bash`）。

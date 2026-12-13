@@ -2,5 +2,11 @@
 sdk:
   - distribution: rclpy
     install: source a ROS 2 install (rclpy comes with it), plus the workspace of any custom message
+    setup: {manual: "install ROS 2 and source it (source /opt/ros/<distro>/setup.bash), plus the workspace of any custom message"}
+system:
+  - id: ros_sourced
+    what: a sourced ROS 2 environment
+    check: {env: ROS_DISTRO}
+    fix: source /opt/ros/<distro>/setup.bash
 verified: []
 maintainers: []

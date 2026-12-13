@@ -33,7 +33,7 @@ python scripts/unitree_estop.py --iface eth0     # 第二个终端：软件急�
 
 ```bash
 python examples/rehearse_in_sim.py my_g1.yaml unitree_g1_mujoco \
-    --body network_interface=eth0 --joint right_elbow --target 0.0
+    --driver network_interface=eth0 --joint right_elbow --target 0.0
 ```
 
 **5. 在机器人上运行。** 把机器人吊起来，双脚离地，急停握在手里。前几次运行用低增益；

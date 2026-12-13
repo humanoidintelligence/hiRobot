@@ -216,6 +216,29 @@ claude mcp add hirobot-g1 -- hirobot mcp unitree_g1_mujoco
 每次结果还带头部相机在那一刻的位姿（`camera_poses`）。头部相机也有深度：`depth: true` 时多一个指向 `.npy` 深度图的链接，
 客户端用 `resources/read` 读取（见[深度和相机位姿](./api.zh-CN.md#深度和相机位姿)）。
 
+### 移动到目标位姿（`move_to_pose`）
+
+`move_to_pose` 接收末端的目标位姿，一次调用移动过去：按速度上限插值，等位姿进入容差，返回 `reached`、`stopped` 和
+`errors`（见[移动到目标位姿](./api.zh-CN.md#移动到目标位姿)）。只有接受 `cartesian` 目标的机器人才列出它，所以上面的
+`ur5e_sim.yaml` 不列。[`examples/mcp/ur5e_mink_ik_sim.yaml`](../examples/mcp/ur5e_mink_ik_sim.yaml) 是 MuJoCo 里的
+UR5e 加 `mink_ik` 层，接受这种目标。需要 Python 3.11+ 和 UR5e 模型：
+
+```bash
+pip install -e '.[sim,ik,mcp,assets]'
+hirobot assets fetch menagerie_universal_robots_ur5e
+claude mcp add hirobot-ik -- hirobot mcp examples/mcp/ur5e_mink_ik_sim.yaml
+```
+
+这时客户端列出八个工具，即上面六个加 `check_reachable` 和 `move_to_pose`。末端叫 `tcp`，位姿在 `observation.ee_poses.tcp`。
+把它往前移 5 cm 的调用：
+
+```json
+{"targets": {"tcp": [0.184, -0.494, 0.478, 0.0, 1.0, 0.012, 0.0]}, "images": false}
+```
+
+`check_reachable` 接收同样的 `targets`，不动机器人，回答 IK 能不能解到这个位姿：`reachable`，以及每个末端解出的位姿和目标的差。
+它只查 IK 收不收敛，不查碰撞和路径（见[检查可达性](./api.zh-CN.md#检查可达性)）。它属于 `observe`，只开 `observe` 时也有。
+
 ## 在真机上开放运动
 
 MCP 服务器不增加通往硬件的新路径：agent 的动作和其他程序的动作一样被检查。变的是由谁决定发什么，

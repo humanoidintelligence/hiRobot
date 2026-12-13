@@ -4,5 +4,6 @@ sdk:
     module: mujoco
     minimum: "3.16"
     install: pip install 'hirobot[sim]' (Python 3.10+)
+    setup: {extra: sim}
 verified: []
 maintainers: []

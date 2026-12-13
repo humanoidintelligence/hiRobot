@@ -23,6 +23,8 @@ arm. hiRobot runs it in MuJoCo; it has no driver for the real robot.
 
 ## 1. Prerequisites
 
+`hirobot setup roboparty_rpo_mujoco --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 ```bash
 pip install 'hirobot[sim,assets]'
 hirobot assets fetch roboparty_rpo    # rpo_description's MJCF, URDF and meshes, 31 MB

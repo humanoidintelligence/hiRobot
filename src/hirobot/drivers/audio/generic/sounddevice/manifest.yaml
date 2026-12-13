@@ -4,5 +4,11 @@ sdk:
     module: sounddevice
     minimum: "0.4"
     install: pip install 'hirobot[audio]'
+    setup: {extra: audio}
+system:
+  - id: portaudio
+    what: the PortAudio library sounddevice loads
+    check: {library: portaudio}
+    fix: sudo apt install libportaudio2
 verified: []
 maintainers: []

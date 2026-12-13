@@ -29,6 +29,8 @@
 
 ## 1. 前置条件
 
+`hirobot setup agibot_x1 --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 - 带 `rclpy` 和 `sensor_msgs` 的 ROS2（Humble）环境。
 - 已编译并 source 的 `my_ros2_proto`（来自 `agibot_x1_infer`）。
 - 机器人侧：用 `agibot_x1_infer` 的 `build.sh` 编译 AimRT 软件栈，按上面的 bridge 前置条件修改，然后用

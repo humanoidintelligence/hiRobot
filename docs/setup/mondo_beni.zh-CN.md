@@ -19,6 +19,8 @@ Beni（LZ100 / LZ110，Mondo Robotics）是两轮自平衡的轮腿相机机器�
 
 ## 1. 准备
 
+`hirobot setup mondo_beni_real --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 ```bash
 pip install 'hirobot[sim,assets]'
 hirobot assets fetch mondo_beni      # Open-Beni 的 MJCF、网格和贴图，22 MB

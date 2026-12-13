@@ -30,8 +30,9 @@
 
 - [简介](#简介)
 - [架构](#架构)
-- [仓库结构](#仓库结构)
+- [统一接口](#统一接口)
 - [支持的机器人](#支持的机器人)
+- [仓库结构](#仓库结构)
 - [快速开始](#快速开始)
 - [下一步](#下一步)
 - [联系方式](#联系方式)
@@ -47,18 +48,17 @@
 hiRobot 为模型和 agent 提供一种统一的方式来观测和控制机器人（**人形或机械臂，仿真或真机**），
 不论底层是哪家厂商的 SDK。控制代码写一次，就能在任何有驱动的机器人上运行。
 
-- **一个接口，多种机器人**：关节按名字、可选的浮动基座、末端执行器和摄像头都在配置里描述。
-  不同厂商的几台机器人可以当作一个 `Robot` 来驱动。
-- **仿真与真机对称**：改配置里的一个字段，就从 MuJoCo 机器人换成真机。仿真模型放在 Hugging Face
-  （[hirobot-assets](https://huggingface.co/datasets/humanoidintelligence/hirobot-assets)），一条命令下载。
-- **原生 Agent 友好**：自带 MCP 服务器，`hirobot mcp <config>` 不用写胶水代码，就能把任何机器人提供给 Claude Code 这样的 LLM agent。
-  默认只开观测；agent 的命令同样经过 `SafetyGate` 和一个可被遥操作接管的租约。
-- **与 VLA 解耦**：VLA 读 `Observation`、出 `ActionChunk`；把一个模型换成另一个，只改部署它的
-  [hiVLA](https://github.com/humanoidintelligence/hiVLA) 服务，不改机器人代码。
-- **文档详细**：每台支持的机器人都有设置指南（SDK 安装、网络、上电与安全、第一个动作、常见的坑），
-  每个调用都写明了参数和出错情况。
-- **解耦合与层次化设计**：每类部件（本体、末端执行器、摄像头、音频）有自己的接口约定和驱动目录；机器人配置是一棵设备文件树，
+- **一个接口，多种机器人**：关节按名字、可选的浮动基座、末端执行器和摄像头都在配置里描述；
+  不同厂商的几台机器人可以当作一个 `Robot` 一起驱动。
+- **仿真与真机对称**：改配置里的一个字段，就从 MuJoCo 机器人换成真机；仿真模型放在 Hugging Face
+  （[hirobot-assets](https://huggingface.co/datasets/humanoidintelligence/hirobot-assets)）。
+- **原生 Agent 友好**：`hirobot mcp <config>` 把任何机器人提供给 Claude Code 这样的 LLM agent，
+  默认只开观测，命令同样经过 `SafetyGate` 和一个可被遥操作接管的租约。
+- **与 VLA 解耦**：VLA 读 `Observation`、出 `ActionChunk`；换模型只改
+  [hiVLA](https://github.com/humanoidintelligence/hiVLA) 服务。
+- **层次化设计**：每类部件（本体、末端执行器、摄像头、音频）有自己的接口约定和驱动；
   全身控制等控制器以 layer 的形式叠在上面。在已支持的 SDK 上加新型号只需要配置。
+- **文档详细**：每台机器人都有设置指南（SDK、网络、上电与安全、第一个动作、常见的坑），每个调用都写明了出错情况。
 
 > [!WARNING]
 > **状态：早期开发中。** API 尚不稳定，随时可能变动。
@@ -73,8 +73,42 @@ hiRobot 为模型和 agent 提供一种统一的方式来观测和控制机器�
 ![hiRobot 架构。顶部、hiRobot 之外：中间是 MCP 客户端（hiAgent、Claude Code、Claude Desktop，以及任何 MCP 客户端），它们通过 MCP 调用左边的 hiTool（感知和规划工具，只读，从不驱动机器人）和右边的 hiVLA（VLA 模型部署）。MCP 客户端通过 stdio 或 HTTP 连到 hirobot.mcp，这是 hiRobot 自带的可选 MCP 服务器，它把一台机器人的工具暴露出去（默认只开 observe；act、skill、episode 需要显式打开），并通过一个名为 "mcp"、优先级最低的租约下发命令，所以遥操作接管可以抢占它。hiVLA 也可以自己驱动机器人：它的 run_episode 在同进程内调用 Robot，读入 Observation，把 ActionChunk 交给 send_action。hiRobot 内部：make_robot 把配置读成 Embodiment，并构建一个栈，从外到内依次是：Robot 接口约定（connect、reset、get_observation、send_action、hold、part(path)、skill）、命令仲裁器（claim 取得租约，TAKEOVER > LAYER_SKILL > CALLER，按部件的租约、包络、审计）、可选的 layer（hiWBC 或你自己的，用 register_layer 注册，可作用于整棵树或某一个部件）、layer 下面的 SafetyGate（一个安全门，按关节的限位沿树向下合并，仿真检查），再到 RobotAssembly 根节点（拆分动作、合并观测、坐标系）直到驱动（body、sim、end_effector、camera、audio，每类设备一个目录）。左侧的 RobotAssembly 树面板给出一个例子：my_lab 下挂一台 g1（本体、两只手、头部摄像头）、一个 arms 节点（两条 UR5e 机械臂）、一个 scene 摄像头和一个麦克风，每一项都标出设备文件和放置方式。右侧：configs 到 Embodiment 到 make_robot，由它构建这个栈，旁边是工具（DofMap、Kinematics、collision）。驱动下方：通过厂商 SDK 连接的真机，以及共用同一套 Robot 约定的仿真器。所有配套项目都是可选的。](assets/architecture.png)
 
 驱动和厂商 SDK 或仿真器通信；`RobotAssembly` 把本体和它的手、摄像头、音频合成一台；`SafetyGate` 挂在这个 assembly 上，
-在所有 layer（例如 [hiWBC](https://github.com/humanoidintelligence/hiWBC) 全身控制）下面；最上面的命令仲裁器决定谁能发命令。
-每个 layer 本身也是一个 `Robot`。整个栈、核心概念和仓库目录树见 [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md)。
+在所有 layer（例如 [hiWBC](https://github.com/humanoidintelligence/hiWBC)）下面；最上面的命令仲裁器决定谁能发命令。
+每个 layer 本身也是一个 `Robot`。详见 [docs/architecture.zh-CN.md](docs/architecture.zh-CN.md)。
+
+## 统一接口
+
+每台机器人，不论真机还是仿真、来自哪家厂商，都是从配置构建的一个 `Robot`。控制代码读 `Observation`、发 `Action`；
+换机器人只改配置名。
+
+| 名字 | 是什么 |
+| --- | --- |
+| `make_robot(config)` | 从内置配置（`hirobot configs`）或 YAML 文件构建 `Robot`；`sim=True` 在 MuJoCo 中运行 |
+| `Robot` | `connect`、`reset`、`get_observation`、`send_action`、`hold`、`estop`、`disconnect`；`embodiment` 和 `action_modes` 说明机器人有什么、接受什么；`part(path)` 是多机组装中的一个部件 |
+| `Observation` | 关节状态、基座 IMU 和里程计、末端位姿、夹爪开度、相机图像和深度 |
+| `Action` | 一个 `mode` 加上它的目标：关节（`POSITION`、`VELOCITY`、`TORQUE`、`PD`）、末端位姿（`CARTESIAN`、`CARTESIAN_DELTA`）、基座运动（`BASE_VELOCITY`、`BASE_POSE`）、全身动作（`MOTION_LATENT`、`MOTION_CLIP`）；`gripper` 任何模式下都可以发 |
+| `ActionChunk` | VLA 一次推理给出的 `T` 个动作 |
+| 技能 | `list_robot_skills`、`run_robot_skill`：机器人自带的技能和各 layer 的技能在同一个列表里 |
+| `SafetyGate` | 每个动作交给驱动之前都要经过它的检查（限位、步长、仿真检查） |
+| MCP | `hirobot mcp <config>` 把同一套接口以工具的形式提供给 LLM agent（[docs/mcp.zh-CN.md](docs/mcp.zh-CN.md)） |
+
+签名和出错情况见 [API 参考](docs/api.zh-CN.md)。
+
+## 支持的机器人
+
+仿真 / 真机：✅ 已支持并验证 · ⌛ 还没支持，或已支持但还没验证。
+
+| 类别 | 机器人（仿真 / 真机） |
+| --- | --- |
+| 人形 | Unitree G1 ✅/✅、H1 ⌛/✅、H1-2 ⌛/⌛、H2 ⌛/⌛；Fourier GR1 ⌛/⌛、GR2 ⌛/⌛；AgiBot X1 ⌛/⌛；EngineAI PM01 ✅/⌛、T800 ✅/⌛；RoboParty RPO ✅/⌛、RP1 ✅/⌛ |
+| 轮式双臂 | AgiBot G1 ⌛/✅、G2 ⌛/⌛；AgileX ALOHA ⌛/⌛ |
+| 机械臂 | Franka FR3 ⌛/✅；UR5e ✅/✅（也可双臂）；AgileX PiPER ✅/✅；Trossen WidowX 250S ✅/✅；SO-101、SO-100 ✅/⌛ |
+| 小型机器人 | Mondo Beni ✅/⌛；Pollen microduck ✅/⌛、Reachy Mini ✅/⌛ |
+| 灵巧手、夹爪 | Unitree Dex3-1 ✅/✅；Inspire RH56DFX ⌛/✅；Robotiq 2F-85、AgiBot OmniPicker、PiPER 和 WidowX 的夹爪 ⌛/✅ |
+| 摄像头 | Intel RealSense D435i、D405、D457、L515 ⌛/✅；Stereolabs ZED 2i、ZED Mini ⌛/✅；Orbbec Dabai DC1 ⌛/✅ |
+
+任何 ROS 2 机器人都可以用通用的 [`ros2` 驱动](docs/setup/ros2.zh-CN.md)；每台机器人的配置、驱动、设置指南和照片见
+[docs/supported_robots.zh-CN.md](docs/supported_robots.zh-CN.md)。
 
 ## 仓库结构
 
@@ -85,7 +119,7 @@ hiRobot 为模型和 agent 提供一种统一的方式来观测和控制机器�
 hiRobot/
 ├── src/hirobot/
 │   ├── __init__.py          # 公开 API：make_robot、Robot、Observation、Action……
-│   ├── cli.py               # `hirobot info`、`configs`、`sim`、`view`、`check`、`assets`、`scan`、`init`、`mcp`
+│   ├── cli.py               # `hirobot info`、`configs`、`sim`、`view`、`check`、`assets`、`scan`、`init`、`setup`、`mcp`
 │   ├── assets.py            # `hirobot assets`：下载仿真模型
 │   ├── testing.py           # assert_layer_uses_public_api，给 layer 包用
 │   ├── core/                # embodiment、types、robot + robot_skills、dof、stamps
@@ -98,12 +132,13 @@ hiRobot/
 │   ├── layers/              # mink_ik：用 IK 把末端目标变成关节位置
 │   ├── record/              # Recorder：把回合录成 LeRobot v3.0 数据集
 │   ├── mcp/                 # MCP 服务器：把机器人的工具交给 AI 智能体
-│   ├── scan/                # `hirobot scan` / `init`：只读地扫描本机和机器人网络
+│   ├── scan/                # `hirobot scan` / `init`：只读地扫描本机、USB 设备和机器人网络
+│   ├── setup/               # `hirobot setup`：安装并检查一份配置需要的东西（读驱动的 manifest）
 │   ├── configs/             # 内置配置（随包安装）
 │   │   ├── body/ end_effector/ camera/ microphone/ speaker/   # 每个型号一份设备文件，按厂商分目录
 │   │   └── robots/          # 整台机器人和多机 assembly（franka_ur5e_dual）；*_mujoco 加 sim: 段
 │   └── drivers/             # <part>/<SDK vendor>/<SDK or protocol>/{driver.py, manifest.yaml}
-│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, generic/ros2
+│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, feetech/sts, pollen/{dynamixel,reachy_mini_sdk}, mondo/nebi, generic/ros2
 │       ├── end_effector/    # 手：unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap
 │       ├── camera/          # unitree/{sdk2_videohub,image_server}, intel/realsense, orbbec/pyorbbecsdk, stereolabs/zed, agibot/cosine; generic/{video_file,array}
 │       ├── audio/           # unitree/sdk2_voice; generic/{wav,sounddevice}
@@ -134,15 +169,9 @@ hiRobot/
 
 </details>
 
-## 支持的机器人
-
-真机（本体、移动底盘、末端执行器、摄像头）及其配置、驱动、厂商 SDK、设置指南和真机验证情况，
-以及仿真机器人，见 [docs/supported_robots.zh-CN.md](docs/supported_robots.zh-CN.md)。
-
 ## 快速开始
 
-`.[all]` 装上所有可选功能（约 1 GB，不含 GPU 库）。想装得小一些，就只装核心（numpy、pydantic、pyyaml，约 70 MB），
-再加需要的 extras：
+**安装。** `.[all]` 装上所有可选功能（约 1 GB，不含 GPU 库）；只装核心（numpy、pydantic、pyyaml）约 70 MB：
 
 ```bash
 git clone https://github.com/humanoidintelligence/hiRobot.git && cd hiRobot
@@ -150,17 +179,12 @@ pip install -e '.[all]'          # 下面列的全部
 # 或者：pip install -e .         # 核心：接口、toy 驱动、安全门
 # extras：sim（MuJoCo 机器人）· assets（仿真模型）· record（LeRobot 数据集）· ik（mink_ik 层）
 #         · camera · video · audio · mcp（MCP 服务器）· dev
+hirobot info --config unitree_g1  # 一份配置描述的 embodiment（不需要机器人，不需要 GPU）
+hirobot setup unitree_g1 --check  # 这台机器还缺什么（SDK、权限、网络）；去掉 --check 就安装
 ```
 
-查看一份配置描述的 embodiment（不需要机器人，不需要 GPU）：
-
-```bash
-hirobot info --config unitree_g1   # 人形机器人
-hirobot info --config ur_ur5e      # 固定基座机械臂
-```
-
-**仿真。** 先在 MuJoCo G1 上调试控制代码（需要 Python 3.10+，mujoco 3.16 的要求）。安装 extra 并获取 G1 模型
-（[命令](docs/setup/unitree.zh-CN.md#5-mujocog1可选)），然后在查看器中打开：
+**仿真。** 先在 MuJoCo G1 上调试控制代码（需要 Python 3.10+）。获取模型（[详情](docs/setup/unitree.zh-CN.md#5-mujocog1可选)），
+然后在查看器中打开：
 
 ```bash
 pip install -e '.[sim,assets]'
@@ -188,13 +212,10 @@ robot.disconnect()
 ```
 
 仿真器每次 `send_action` 推进一步，所以循环不需要计时器；在真机上，要按 `robot.embodiment.control_hz`
-控制节奏。只要换掉配置，同样的代码就能在真实的 G1 上运行。
+控制节奏。其他 `*_mujoco` 配置（UR5e、PiPER、WidowX 250S 等）见[仿真机器人](docs/supported_robots.zh-CN.md#仿真机器人)。
 
-UR5e、AgileX PiPER 和 WidowX 250 S 机械臂也有 MuJoCo 配置（`ur_ur5e_mujoco`、`agilex_piper_mujoco`、
-`trossen_wx250s_mujoco`）；每款机器人有哪些模型，见[仿真机器人](docs/supported_robots.zh-CN.md#仿真机器人)。
-
-**在浏览器里查看。** hi 栈的网页界面 [hiApp](https://github.com/humanoidintelligence/hiApp) 能显示任何 hiRobot 配置，仿真和真机都行：
-3D 模型、相机、关节曲线和健康状态。它用来查看和调试；控制代码走 Python 接口或 MCP。它的滑条、技能和停止按钮和你自己的代码一样经过命令租约和安全门。
+**在浏览器里查看。** [hiApp](https://github.com/humanoidintelligence/hiApp) 能显示任何配置，仿真和真机都行：
+3D 模型、相机、关节曲线和健康状态。它的滑条、技能和停止按钮和你自己的代码一样经过命令租约和安全门。
 
 ```bash
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
@@ -202,7 +223,7 @@ pip install -e '.[camera]'
 hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
 ```
 
-界面操作，以及从内网、外网访问的方法，见 hiApp 的 README。
+远程访问的方法见 hiApp 的 README。
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-zh-dark.png"><img src="assets/hiapp/overview-zh-light.png" alt="hiApp 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
 
@@ -210,7 +231,7 @@ hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
 
 | 想要 | 看 |
 |---|---|
-| 看统一接口是什么：`Robot`、`Observation`、`Action` 和每个调用 | [API 参考](docs/api.zh-CN.md#robot-一览) |
+| 接口的每个调用 | [API 参考](docs/api.zh-CN.md#robot-一览) |
 | 运行真机 | [入门](docs/getting_started.zh-CN.md#真机unitree-g1)、[设置指南](docs/setup/README.zh-CN.md) |
 | 把几台机器人当作一台来驱动 | [入门](docs/getting_started.zh-CN.md#多台机器人作为一个) |
 | 把机器人交给 AI agent | [入门](docs/getting_started.zh-CN.md#ai-agentmcp)、[MCP](docs/mcp.zh-CN.md) |
@@ -236,4 +257,4 @@ hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
 
 ## 许可证
 
-[Apache License 2.0](LICENSE)。完整条款见 [LICENSE](LICENSE)。
+[Apache License 2.0](LICENSE)。

@@ -13,6 +13,8 @@
 
 ## 1. 前置条件
 
+`hirobot setup unitree_g1 --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 安装 Python SDK（[unitree_sdk2_python](https://github.com/unitreerobotics/unitree_sdk2_python)）：
 
 ```bash
@@ -572,7 +574,7 @@ assembly:
 
 ```bash
 python examples/rehearse_in_sim.py my_g1.yaml unitree_g1_mujoco \
-    --body network_interface=eth0 --joint right_elbow --target 0.0
+    --driver network_interface=eth0 --joint right_elbow --target 0.0
 ```
 
 不向真机发送任何内容，正在运行的内置服务也不会被动到。仿真使用 MuJoCo 配置的增益；
@@ -653,7 +655,7 @@ python scripts/unitree_estop.py --iface eth0
 
 ```bash
 python examples/rehearse_in_sim.py my_g1.yaml unitree_g1_mujoco \
-    --body network_interface=eth0 --joint right_elbow --target 0.0
+    --driver network_interface=eth0 --joint right_elbow --target 0.0
 ```
 
 真机只被读取。仿真 G1 从实测姿态开始，升起增益，在 3 s（`--seconds`）内把肘关节移到目标。

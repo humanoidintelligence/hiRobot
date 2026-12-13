@@ -2,7 +2,23 @@
 sdk:
   - distribution: dynamixel_sdk
     module: dynamixel_sdk
-    install: pip install dynamixel_sdk
+    install: pip install 'hirobot[dynamixel]'
+    setup: {extra: dynamixel}
+system:
+  - id: serial_port
+    what: the U2D2 at {port}
+    check: {path: "{port}"}
+    fix: install Interbotix's udev rules (/dev/ttyDXL) or set driver.port to /dev/ttyUSB<n>
+  - id: dialout
+    what: access to serial ports (the dialout group)
+    check: {group: dialout}
+    fix: sudo usermod -aG dialout $USER  (then log out and back in)
+robot:
+  - "Stop the Interbotix xs_sdk / teleop stack that holds {port}"
+  - "Support the arm: it is limp until the first command enables torque"
+probe:
+  usb:
+    - {vid: "0403", pid: "6014", what: "FTDI FT232H USB-serial (a U2D2?)", generic: true}
 verified:
   - model: Trossen WidowX 250S with its gripper (follower arm, U2D2 on /dev/ttyDXL), read, POSITION (single joints) and gripper; estop not yet on hardware
     sdk: {dynamixel_sdk: "4.1.0"}

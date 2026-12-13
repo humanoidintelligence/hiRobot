@@ -4,9 +4,18 @@ sdk:
     module: zmq
     minimum: "22.0"
     install: pip install 'hirobot[camera]'
+    setup: {extra: camera}
   - distribution: opencv-python
     module: cv2
     install: pip install 'hirobot[camera]'
+    setup: {extra: camera}
+system:
+  - id: robot_network
+    what: a network card on the robot's network (192.168.123.0/24)
+    check: {subnet: 192.168.123.0/24}
+    fix: sudo ip addr add 192.168.123.222/24 dev <the NIC wired to the robot>  (hirobot scan names it)
+robot:
+  - "Start the image server on the robot's PC2 (avp_teleoperate's image_server)"
 verified:
   - model: Unitree H1 head D435i, scripts/camera_image_server.py on a Jetson Orin, 640x480
     sdk: {pyzmq: "27.3.0"}

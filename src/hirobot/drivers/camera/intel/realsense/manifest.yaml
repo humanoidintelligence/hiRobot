@@ -2,7 +2,22 @@
 sdk:
   - distribution: pyrealsense2
     module: pyrealsense2
-    install: pip install pyrealsense2
+    install: pip install 'hirobot[realsense]' (for an L515, pyrealsense2==2.54.2.5684)
+    setup: {extra: realsense}
+system:
+  - id: realsense_udev
+    what: librealsense's udev rules, to open the camera without root
+    check: {path: /etc/udev/rules.d/*realsense*.rules}
+    fix: install 99-realsense-libusb.rules from librealsense (config/) into /etc/udev/rules.d, then sudo udevadm control --reload-rules
+    optional: true
+probe:
+  usb:                                 # librealsense's product IDs
+    - {vid: "8086", pid: "0ad3", what: Intel RealSense D415}
+    - {vid: "8086", pid: "0b07", what: Intel RealSense D435}
+    - {vid: "8086", pid: "0b3a", what: Intel RealSense D435i}
+    - {vid: "8086", pid: "0b5c", what: Intel RealSense D455}
+    - {vid: "8086", pid: "0b5b", what: Intel RealSense D405}
+    - {vid: "8086", pid: "0b64", what: Intel RealSense L515}
 verified:
   - model: Intel RealSense D435i, colour + aligned depth 640x480, through make_robot("ur_ur5e")
     sdk: {pyrealsense2: "2.59.1.11053"}

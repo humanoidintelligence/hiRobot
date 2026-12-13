@@ -2,6 +2,16 @@
 sdk:
   - distribution: dynamixel_sdk
     module: dynamixel_sdk
-    install: pip install dynamixel_sdk
+    install: pip install 'hirobot[dynamixel]'
+    setup: {extra: dynamixel}
+system:
+  - id: serial_port
+    what: the servo bus at {port}
+    check: {path: "{port}"}
+    fix: run on the robot's own computer, or set driver.port to the bus adapter
+  - id: dialout
+    what: access to serial ports (the dialout group)
+    check: {group: dialout}
+    fix: sudo usermod -aG dialout $USER  (then log out and back in)
 verified: []
 maintainers: []

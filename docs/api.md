@@ -360,6 +360,15 @@ layers:
   the requested `CARTESIAN` action). After a solver failure it keeps the resent
   previous target. It is `None` before the first IK command and after `reset()`,
   `hold()` or a passed-through command. It returns a copy.
+- **Reachability.** `layer.check_reachable({ee: pose}, position_tolerance=0.01,
+  orientation_tolerance=0.1, max_iterations=300)` solves for the poses from the
+  measured joints on a configuration of its own, without sending anything or
+  changing the layer's targets, and returns `{"reachable", "iterations",
+  "end_effectors": {ee: {"reachable", "position_m", "orientation_rad"}}}`.
+  Joint limits apply, the velocity limit does not, and each step changes a
+  joint by at most 0.2 rad. It stops when every pose is within tolerance, when
+  the error has not shrunk for 20 steps, or at `max_iterations`. Not checked:
+  collisions, the path, tracking. The MCP tool `check_reachable` calls it.
 
 ### Registry
 
@@ -1513,9 +1522,10 @@ Installed as `hirobot`.
 | `hirobot sim CONFIG [--seconds N] [--viewer] [--fast]` | Run a simulated robot: connect, hold the start pose for N s (default 3), print the joint error left, the base height, the rendered images and `get_observation` time. Says when a free base fell. Exit 2 for a real body; `--viewer` needs a MuJoCo body |
 | `hirobot check --sim CONFIG [--against-real] [--driver PART:KEY=VALUE ...] [--tolerance 0.02]` | Build the world the simulation check uses, without stepping it: every body needs a `model:`, every joint must be in its MJCF with an actuator, every end-effector frame a body of it; joint limits that differ from the MJCF's range by more than 0.1 rad are printed as warnings. `--against-real` also opens every body's real driver `read_only: true` (refused without that mode), reads one observation and prints each end effector's measured vs model position at those joint angles. Exit 1 on an error or an error above `--tolerance` m. Library: `hirobot.sim.check_sim` |
 | `hirobot mcp CONFIG [--transport stdio\|http] [--host H] [--port P] [--path /mcp] [--tools CATEGORY ...] [--max-steps N] [--no-reset]` | Serve the robot as an MCP server (see [MCP server](#mcp-server)); needs `hirobot[mcp]`. Exit 1 without the `mcp` package or on a bad config |
-| `hirobot view CONFIG [--model MUJOCO_CONFIG] [--body KEY=VALUE ...] [--hz 30] [--seconds N]` | Show a real robot's pose in a MuJoCo viewer. Opens CONFIG with `read_only: true` (a driver without a `read_only` mode is refused), copies the measured joints (by name) and base orientation into the model each frame, and never sends a command. `--model` defaults to the built-in `<config>_mujoco`. Exit 2 for a simulated robot or no model. Library: `hirobot.sim.view` |
-| `hirobot scan [--interface NIC] [--timeout 2] [--no-unitree] [--json]` | Look at this computer and the robot network, read-only, and print a summary (`--json`: the report only). Sends no command and changes no setting. Exit 0 even when nothing is found. See [`hirobot scan` and `hirobot init`](#hirobot-scan-and-hirobot-init). Library: `hirobot.scan` |
+| `hirobot view CONFIG [--model MUJOCO_CONFIG] [--driver KEY=VALUE ...] [--hz 30] [--seconds N]` | Show a real robot's pose in a MuJoCo viewer. Opens CONFIG with `read_only: true` (a driver without a `read_only` mode is refused), copies the measured joints (by name) and base orientation into the model each frame, and never sends a command. `--model` defaults to the built-in `<config>_mujoco`. Exit 2 for a simulated robot or no model. Library: `hirobot.sim.view` |
+| `hirobot scan [--interface NIC] [--host IP ...] [--timeout 2] [--no-unitree] [--json]` | Look at this computer, its USB devices and the robot network, read-only, and print a summary (`--json`: the report only). Sends no command and changes no setting. Exit 0 even when nothing is found. See [`hirobot scan` and `hirobot init`](#hirobot-scan-and-hirobot-init). Library: `hirobot.scan` |
 | `hirobot init -o FILE [--model NAME] [--interface NIC] [--answers FILE] [--yes] [--force] [--no-verify] [--timeout 2]` | Scan, pick the model and network card, write a local config to FILE, then open it read-only and say which parts sent data. Exit 0 written (and checked), 1 nothing written, 2 written but the check failed. Library: `hirobot.scan.init_config` |
+| `hirobot setup CONFIG... [--check \| --dry-run] [--yes] [--json] [--only real\|sim \| --all] [--src-dir DIR] [--init FILE]` | Install and check what each config needs on this computer: the drivers' SDKs (hiRobot extras, pip, a git clone at a fixed commit), the sim models, read-only system checks (groups, udev, network, CAN; prints the fix, never runs sudo) and the robot-side steps. A `wbc` layer is handed to `hiwbc.setup.run` when hiWBC is installed. Asks before installing; without a terminal and `--yes` it only checks. Exit 0 ready, 1 something required missing, 2 bad arguments. See [Robot setup](setup/README.md#general-workflow). Library: `hirobot.setup.run` |
 
 ### `hirobot scan` and `hirobot init`
 
@@ -1585,6 +1595,28 @@ that is off the bus shows as `null`.
 | `unitree.motion_service` | `CheckMode` result: `mode` is the running built-in service (`""` when none); `owns_lowcmd` is true while one runs. `checked: false` when the query got no answer |
 | `unitree.hands` | `true` when that Dex3 state topic sent data, `null` when not seen |
 | `unitree.candidates` | Built-in robot configs that fit, highest `confidence` first, each with `why` |
+
+The report also has a `devices` part: hardware the driver manifests say how to
+recognise (each driver directory's `manifest.yaml`, `probe:`). It is read-only too.
+
+- **USB** (`devices.usb[]`): every USB device in `/sys/bus/usb/devices` whose vendor and
+  product ID a manifest names (RealSense, Orbbec and ZED cameras; the serial adapters
+  Feetech and Dynamixel buses use). Only sysfs is read. Each entry has `vid`, `pid`,
+  `serial`, `ports` (its `/dev/ttyACM*`, `/dev/ttyUSB*`, `/dev/video*`), `what`,
+  `drivers`, and `match`: `likely`, or `maybe` for a USB-serial chip that many other
+  adapters use too.
+- **Network** (`devices.network[]`): `--host IP` (repeatable) asks each address what it
+  is; a driver's default address is also tried when a network card is on its /24
+  (`franka_droid`: 172.16.0.2). `ur_rtde` connects to the Dashboard Server (TCP 29999)
+  and sends only `get robot model`, `PolyscopeVersion`, `robotmode` and `is in remote
+  control`. `franka_droid` opens a connection to 4242 (the DROID server) and 443
+  (Franka Desk) and closes it, sending nothing. Each entry has `host`, `drivers`,
+  `status` (`found`, `not_seen`, `other`: something else answered, `error`), `model`,
+  `details`, `candidates` and `notes`.
+
+```bash
+hirobot scan --no-unitree --host 192.168.1.102
+```
 
 `hirobot init` runs the scan, then:
 
@@ -1660,9 +1692,11 @@ everyone who can reach that port command the robot, and logs a warning.
 | `observe` | `describe_robot` | Name, kind, `control_hz`, joints (names, limits and `drive`, in the order joint lists use), end effectors, cameras with intrinsics and mount, `action_modes`, `action_mode_info`, the tools that are on, `max_steps` |
 | `observe` | `get_observation` | State as JSON (joint arrays as `{joint: value}`, end-effector poses, grippers, base, stamps) plus one JPEG per camera and each camera's pose at this observation (`camera_poses`). `images: false` for state only; `cameras: [...]` to pick; `depth: true` adds depth as resources (see [Depth and camera poses](#depth-and-camera-poses)) |
 | `observe` | `get_robot_status` | `get_status()` (faults, battery, temperatures, gate counts, command progress) plus `skill_running` and the MCP lease state |
+| `observe` | `check_reachable` | Whether the IK can put end effectors at target poses, without moving the robot. Only on a robot with an IK layer that can check (`mink_ik`); see [Checking reachability](#checking-reachability) |
 | `act` | `send_actions` | 1 to `max_steps` actions, one per control tick at `control_hz` (simulators too), then `hold`. A refused step ends the chunk. Returns `sent`, `of`, `stopped` (`done` / `refused` / `stop`), `error`, and the new observation |
+| `act` | `move_to_pose` | Moves end effectors to target poses and waits until they are there, then `hold`. Only on a robot that takes `cartesian` (an IK layer such as `mink_ik`, or a driver that takes poses); see [Moving to a pose](#moving-to-a-pose) |
 | `act` | `hold` | `hold()` |
-| `act` | `stop` | Interrupts a `send_actions` in progress before its next step, stops a running skill, holds. Not an emergency stop |
+| `act` | `stop` | Interrupts a `send_actions` or `move_to_pose` in progress before its next step, stops a running skill, holds. Not an emergency stop |
 | `skill` | `list_skills` | `list_robot_skills()` with each skill's argument schema |
 | `skill` | `run_skill` | `run_robot_skill(name, args)`; returns once it has started |
 | `skill` | `stop_skill` | `stop_robot_skill()` |
@@ -1680,10 +1714,84 @@ take a list in `describe_robot` order or `{joint name: value}`; a mapping that
 names only some joints sets `joint_names` (for the non-joint modes). `parts`
 takes `{part: action}` on a robot with parts.
 
+#### Moving to a pose
+
+`move_to_pose` is for an agent that wants "go there and tell me whether you
+got there" in one call, instead of a chunk of `send_actions` it then has to
+check. It is listed (in `describe_robot.tools`) only when the robot's
+`action_modes` include `cartesian`; on any other robot a call returns
+`INVALID_INPUT`.
+
+| Argument | Default | What it is |
+|---|---|---|
+| `targets` | required | `{end effector: [x, y, z, qx, qy, qz, qw]}`, metres, in the robot's base frame (the frame of `observation.ee_poses`). One or more end effectors; one not named keeps its pose. The quaternion is normalised |
+| `gripper` | none | `{end effector: opening 0 .. 1}`, as in an action |
+| `position_tolerance` | `0.01` | Metres |
+| `orientation_tolerance` | `0.1` | Radians; `null` leaves orientation out of `reached` (`errors` still reports it) |
+| `max_linear_speed` | `0.1` | m/s; at most `mcp: move_max_linear_speed` |
+| `max_angular_speed` | `0.5` | rad/s; at most `mcp: move_max_angular_speed` |
+| `timeout` | `5` | Seconds; at most `mcp: move_timeout_max` |
+| `images`, `cameras`, `depth` | | As in `get_observation` |
+
+Every control tick (`control_hz`) sends one `cartesian` action. Its pose
+moves from the measured start pose to the target at no more than the two
+speeds: position along a straight line, orientation by slerp, both arriving
+together. When the path has ended it keeps sending the target. `gripper` goes
+into every tick's action from the first one; it is not interpolated, the
+gripper moves at its own speed, and `reached` does not wait for it. The move
+ends at the first of:
+
+| `stopped` | When | `ok` |
+|---|---|---|
+| `reached` | Every named end effector is within both tolerances | yes |
+| `timeout` | `timeout` passed. Not an error and nothing uncertain: call again with the same target to keep going | yes |
+| `stalled` | After the path has ended, the error has not shrunk (by 0.1 mm or 0.001 rad) for 0.5 s: out of reach, at a joint limit, or blocked | yes |
+| `refused` | A step was refused; `code` is the step's code (`SAFETY_REFUSED`, `FAULT`, ...) and `error` says why | no |
+| `stop` | `stop` was called, or the call came after a `stop` it was queued behind | yes |
+
+Then the robot holds, and `data` has `reached`, `stopped`, `errors`
+(`{end effector: {position_m, orientation_rad}}`, measured pose against
+target at the moment `stopped` was decided, so a `reached` move's errors are
+within the tolerances), `elapsed_s`, `ticks` (actions sent),
+`error` when there is one, `execution_uncertain` (as for `send_actions`:
+only for an `INTERNAL` failure or a failed hold), and the observation fields.
+A preempted lease shows as `refused` with `code` `LEASE_PREEMPTED`.
+The observation is read after the hold, and a real or simulated arm may still
+be settling then, so its `ee_poses` can be a few millimetres off `errors`.
+
 The first command claims a lease named `mcp` (see [Command arbiter](#command-arbiter)),
 with the config's `envelope` if it sets one. If someone with a higher priority
 takes the robot (`Priority.TAKEOVER`), the next command reports the
 preemption and is refused; it does not claim again.
+
+#### Checking reachability
+
+`check_reachable` asks the IK layer whether end effectors can be put at
+target poses, before anything moves: to pick an arm, or to drop a grasp or
+place pose that cannot be reached. It is in `observe` and does not move the
+robot or claim the lease. It is listed only when the robot has a layer with
+`check_reachable` (the built-in [`mink_ik`](#mink_ik-built-in-ik-layer));
+a robot whose driver takes poses itself has no IK here to ask, and a call on
+it returns `INVALID_INPUT`.
+
+| Argument | Default | What it is |
+|---|---|---|
+| `targets` | required | `{end effector: [x, y, z, qx, qy, qz, qw]}`, as in `move_to_pose`. End effectors not named are kept at their measured pose |
+| `position_tolerance` | `0.01` | Metres |
+| `orientation_tolerance` | `0.1` | Radians; `null` leaves orientation out of `reachable` |
+
+`data` is `reachable` (every named end effector is), `end_effectors`
+(`{end effector: {reachable, position_m, orientation_rad}}`: the closest
+solved pose against the target) and `iterations` (QP steps run).
+
+It checks IK convergence only. Collisions, the path there and whether the
+robot can track the solution are not checked, so `reachable` does not promise
+that `move_to_pose` gets there. It solves from the current joint positions,
+within the joint limits, so it lands where a move from here would most likely
+land, the local minimum included: `unreachable` means `move_to_pose` from here
+will most likely stall. It is one solve from one start; another arm pose may
+reach a target this one does not. See `MinkIkLayer.check_reachable` for the
+solver.
 
 ### Results and error codes
 
@@ -1776,7 +1884,13 @@ mcp:
   image_quality: 80              # JPEG quality 1-100 (default 80)
   depth_keep: 8                  # depth images kept for resources/read, 1-256 (default 8)
   envelope: {max_joint_step: 0.05}   # the mcp lease's limits; same keys as claim(envelope=...)
+  move_timeout_max: 15           # move_to_pose: largest timeout, s, up to 600 (default 15)
+  move_max_linear_speed: 0.25    # move_to_pose: fastest max_linear_speed, m/s, up to 2 (default 0.25)
+  move_max_angular_speed: 1.0    # move_to_pose: fastest max_angular_speed, rad/s, up to 2 pi (default 1)
 ```
+
+A `move_to_pose` call that asks for more than a `move_*` limit is refused
+with `INVALID_INPUT`, not slowed down.
 
 ### From Python
 

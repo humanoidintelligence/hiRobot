@@ -2,7 +2,18 @@
 sdk:
   - distribution: zerorpc
     module: zerorpc
-    install: pip install zerorpc
+    install: pip install 'hirobot[franka]'
+    setup: {extra: franka}
+system:
+  - id: same_network
+    what: this computer on the DROID control computer's network ({ip})
+    check: {same_subnet: "{ip}"}
+    fix: put a network card on {ip}'s subnet; set driver.ip
+robot:
+  - "Start DROID's robot server on the control computer (scripts/server/run_server.py, port 4242)"
+  - "Unlock the joints and enable FCI in Franka Desk"
+probe:
+  network: {hosts: ["172.16.0.2"]}     # probe.py checks ports 4242 (DROID server) and 443 (Desk)
 verified:
   - model: Franka FR3 + Robotiq 2F-85 on a DROID station, read, CARTESIAN (10 cm up and back) and gripper; POSITION, reset(home_q) and estop not yet on hardware
     sdk: {zerorpc: "0.6.3"}

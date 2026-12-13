@@ -5,6 +5,68 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.16] - 2026-12-13
+
+`hirobot setup` installs and checks what a robot config needs on this computer,
+`hirobot scan` recognises cameras, serial adapters and arm controllers, and the
+MCP server gains `move_to_pose` and `check_reachable` for end-effector moves.
+
+### Added
+
+- `hirobot setup CONFIG...`: install and check what a robot config needs on this
+  computer. It reads each driver's `manifest.yaml` and installs into the running
+  Python: hiRobot extras and pip packages, SDKs that are a git checkout (cloned
+  at the manifest's commit into `~/.local/share/hirobot/src`, then
+  `pip install -e`), and sim models (`hirobot assets fetch`). Groups, udev rules,
+  the robot network, CAN interfaces and the CycloneDDS C library are only
+  checked; the fix is printed (often with `sudo`) and never run. Robot-side
+  steps are printed as a checklist. `--check` reports only, `--dry-run` also
+  lists the commands, `--json` prints the report; it asks before installing and
+  only checks when stdin is not a terminal and `--yes` is not given. A config
+  with a `wbc` layer hands that layer to hiWBC's setup when hiWBC is installed.
+  Library: `hirobot.setup.run()`. See docs/setup/README.md.
+- New extras `ur`, `piper`, `franka`, `fourier`, `dynamixel`, `realsense`;
+  driver manifests gain machine-readable `setup`, `system`, `robot` and `probe`
+  fields.
+- `hirobot scan` also recognises hardware from the driver manifests' `probe:`:
+  known USB devices (RealSense, Orbbec and ZED cameras, serial adapters of
+  Dynamixel and Feetech arms) and, read-only, a UR controller's dashboard or a
+  DROID server's ports. `--host IP` (repeatable) names addresses to ask. The
+  report gains a `devices` part (`usb`, `network`, `notes`). See docs/api.md,
+  "`hirobot scan` and `hirobot init`".
+- `docs/` builds as a website (Jekyll + Just the Docs) with an English / 中文
+  switch, search, and a link and anchor check (`docs/_check_links.sh`).
+- MCP tool `move_to_pose` (category `act`): move end effectors to target poses
+  in the base frame and wait until they are there, at a capped speed, with
+  position and orientation tolerances and a timeout. Returns `reached`,
+  `stopped` (`reached` / `timeout` / `stalled` / `refused` / `stop`), the
+  error per end effector when it stopped (within tolerance when `reached`),
+  and the new observation. Listed only on a robot that takes `cartesian` (e.g.
+  with the `mink_ik` layer); `examples/mcp/ur5e_mink_ik_sim.yaml` is the MuJoCo
+  UR5e with that layer. New `mcp:` keys `move_timeout_max`,
+  `move_max_linear_speed`, `move_max_angular_speed`. See docs/api.md, "Moving
+  to a pose".
+- MCP tool `check_reachable` (category `observe`): whether the IK can put end
+  effectors at target poses, without moving the robot. Returns `reachable` and,
+  per end effector, `reachable`, `position_m` and `orientation_rad` of the
+  closest solved pose. It checks IK convergence only (no collisions, no path).
+  Listed only on a robot with an IK layer that can check; the library call is
+  `MinkIkLayer.check_reachable()`. See docs/api.md, "Checking reachability".
+- The sdist includes `examples/` (configs and scripts to copy); the wheel does not.
+
+### Changed
+
+- **Breaking (SPI, driver packages)**: a driver's `manifest.yaml` with a key
+  hiRobot does not know (top level, `sdk`, `system` or `probe` entries) now fails
+  to load with a `ValueError` naming the file, instead of the key being ignored.
+
+### Fixed
+
+- The docs gave `--body KEY=VALUE` for `examples/rehearse_in_sim.py` and
+  `hirobot view`; the option is `--driver KEY=VALUE`.
+- The `wav_mic`, `wav_speaker` and `video_file` drivers expand `~` in `path`, like the
+  MuJoCo and Feetech drivers; `wav_speaker` creates the output directory.
+
 ## [0.0.15] - 2026-12-12
 
 New robots: Mondo Beni (in MuJoCo, and the real robot as a base), EngineAI PM01
@@ -773,6 +835,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.16]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14
 [0.0.13]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.12...v0.0.13

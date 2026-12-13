@@ -2,7 +2,20 @@
 sdk:
   - distribution: piper_sdk
     module: piper_sdk
-    install: pip install piper_sdk
+    install: pip install 'hirobot[piper]'
+    setup: {extra: piper}
+system:
+  - id: can_up
+    what: the arm's SocketCAN interface {can} up at 1 Mbit/s (after every boot or replug)
+    check: {netif_up: "{can}"}
+    fix: sudo ip link set {can} up type can bitrate 1000000
+  - id: can_utils
+    what: candump, to check the bus
+    check: {executable: candump}
+    fix: sudo apt install can-utils
+    optional: true
+robot:
+  - "Power the arm and wait for its controller to boot (candump {can} shows frames 0x2A1..0x2A8)"
 verified:
   - model: AgileX PiPER with its gripper (SocketCAN), read, POSITION (10 cm lift and back) and gripper; estop not yet on hardware
     sdk: {piper_sdk: "0.6.1"}

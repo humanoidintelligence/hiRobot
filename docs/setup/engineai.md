@@ -33,6 +33,8 @@ EngineAI's own SDK. It has no driver for the real robots.
 
 ## 1. Prerequisites
 
+`hirobot setup engineai_pm01 --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 ```bash
 pip install 'hirobot[sim,assets]'
 hirobot assets fetch engineai_pm01   # the SDK's PM01 MJCF, URDF and meshes, 174 MB

@@ -83,6 +83,10 @@ jobs:
           python-version: "3.12"
       - run: pip install build
       - run: python -m build
+      - name: examples/ is in the sdist, not in the wheel
+        run: |
+          tar tzf dist/*.tar.gz | grep -q '/examples/README.md$'
+          ! python -m zipfile -l dist/*.whl | grep -q 'examples/'
       - name: Install the wheel and load every built-in config
         working-directory: /tmp
         run: |

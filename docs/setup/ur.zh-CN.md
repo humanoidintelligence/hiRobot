@@ -21,6 +21,8 @@ e-Series 控制器最高到 500 Hz。尚未在真机上验证：`reset()` / `mov
 
 ## 1. 前置条件
 
+`hirobot setup ur_ur5e_robotiq --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 ```bash
 pip install ur_rtde
 ```

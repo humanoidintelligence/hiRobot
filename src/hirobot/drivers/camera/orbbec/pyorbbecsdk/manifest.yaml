@@ -5,6 +5,16 @@ sdk:
   - distribution: pyorbbecsdk
     module: pyorbbecsdk
     install: build https://github.com/orbbec/pyorbbecsdk (v1 branch) and add its install/lib to PYTHONPATH
+    setup: {manual: "build https://github.com/orbbec/pyorbbecsdk (v1 branch) and add its install/lib to PYTHONPATH"}
+system:
+  - id: orbbec_udev
+    what: Orbbec's udev rules, to open the camera without root
+    check: {path: /etc/udev/rules.d/*obsensor*.rules}
+    fix: run pyorbbecsdk's scripts/install_udev_rules.sh
+    optional: true
+probe:
+  usb:
+    - {vid: "2bc5", what: Orbbec camera}   # Orbbec's vendor ID; it makes only cameras
 verified:
   - model: Orbbec Dabai DC1, colour + aligned depth at 640x480 (hw align) and 1280x720 (sw align), 30 fps
     sdk: {pyorbbecsdk: "1.x (OrbbecSDK 1.10.5), numpy 1.26"}

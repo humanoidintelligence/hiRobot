@@ -2,9 +2,24 @@
 sdk:
   - distribution: unitree_sdk2py
     minimum: "1.0.1"
-    install: pip install -e <clone of https://github.com/unitreerobotics/unitree_sdk2_python>
+    install: hirobot setup (clones unitree_sdk2_python at a035ade and pip install -e it)
+    setup: {git: {url: "https://github.com/unitreerobotics/unitree_sdk2_python", commit: a035adeaa6f8ea171bef9a43e8477abb87a0b35e}}
+    needs: [cyclonedds_c]
   - distribution: cyclonedds
     minimum: "0.10.2"
+    setup: {pip: "cyclonedds==0.10.2"}
+    needs: [cyclonedds_c]
+system:
+  - id: cyclonedds_c
+    what: cyclonedds 0.10.2 installable (on Python 3.11+ it builds against the CycloneDDS C library; its wheels stop at 3.10)
+    check: {any: [{module: cyclonedds}, {python_below: "3.11"}, {env: CYCLONEDDS_HOME}]}
+    fix: "build CycloneDDS 0.10.x (git clone -b releases/0.10.x https://github.com/eclipse-cyclonedds/cyclonedds; cmake -DCMAKE_INSTALL_PREFIX=$HOME/.local/cyclonedds .. && make install) and export CYCLONEDDS_HOME=$HOME/.local/cyclonedds (docs/setup/unitree.md)"
+  - id: robot_network
+    what: a network card on the robot's network (192.168.123.0/24)
+    check: {subnet: 192.168.123.0/24}
+    fix: sudo ip addr add 192.168.123.222/24 dev <the NIC wired to the robot>  (hirobot scan names it)
+robot:
+  - "Start the inspire_sdkpy bridge on PC2 (docs/setup/unitree.md, Inspire hands)"
 verified:
   - model: Inspire RH56DFX on H1, inspire_sdkpy bridge
     sdk: {unitree_sdk2py: "1.0.1"}

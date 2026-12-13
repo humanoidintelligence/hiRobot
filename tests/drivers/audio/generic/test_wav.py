@@ -175,3 +175,17 @@ def test_null_speaker_times_without_output():
     spk = NullSpeaker("n", realtime=True)
     threading.Timer(0.1, spk.stop).start()
     assert spk.play(_tone(2.0)) < 0.5
+
+
+def test_wav_paths_expand_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    pcm = _tone(0.1)
+    _write_wav(tmp_path / "in.wav", pcm)
+    mic = WavMicrophone("m", "~/in.wav", realtime=False, tail_silence=0.0)
+    assert mic.path == str(tmp_path / "in.wav")
+    # The output directory does not exist yet: close() creates it.
+    spk = WavSpeaker("s", "~/out/sub/reply.wav", realtime=False)
+    spk.open()
+    spk.play(pcm)
+    spk.close()
+    assert read_wav(str(tmp_path / "out" / "sub" / "reply.wav"))[0] == pcm

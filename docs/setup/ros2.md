@@ -17,6 +17,8 @@ are), and whether something else on the robot also publishes commands.
 
 ## 1. Prerequisites
 
+`hirobot setup my_arm.yaml --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 - ROS 2 (tested with Humble) sourced in the shell that runs hiRobot:
   `source /opt/ros/humble/setup.bash`. rclpy comes with it; it is not on pip.
   [RoboStack](https://robostack.github.io/) installs ROS 2 into a conda env.

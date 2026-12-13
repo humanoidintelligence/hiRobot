@@ -3,6 +3,23 @@
 sdk:
   - distribution: feetech-servo-sdk
     module: scservo_sdk
-    install: pip install feetech-servo-sdk
+    install: pip install 'hirobot[feetech]'
+    setup: {extra: feetech}
+system:
+  - id: serial_port
+    what: the servo bus adapter at {port}
+    check: {path: "{port}"}
+    fix: plug in the bus adapter; lerobot-find-port names it; set driver.port
+  - id: dialout
+    what: access to serial ports (the dialout group)
+    check: {group: dialout}
+    fix: sudo usermod -aG dialout $USER  (then log out and back in)
+robot:
+  - "Calibrate once with lerobot-calibrate and stop any lerobot process holding {port}"
+  - "Power the servo bus (the 5 V / 12 V supply)"
+probe:
+  usb:                                 # the bus adapters sold with SO-101 / SO-100 kits
+    - {vid: "1a86", pid: "55d3", what: "CH343 USB-serial (a Feetech bus adapter?)", generic: true}
+    - {vid: "1a86", pid: "7523", what: "CH340 USB-serial (a Feetech bus adapter?)", generic: true}
 verified: []
 maintainers: []

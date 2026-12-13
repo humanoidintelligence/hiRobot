@@ -68,6 +68,22 @@ FRAME_TYPES = ("body", "site", "geom")
 _IDENTITY = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
 _INSTALL = "pip install 'hirobot[ik]'"
 
+#: :meth:`MinkIkLayer.check_reachable` defaults: the tolerances (metres, radians;
+#: the same as the MCP tool ``move_to_pose``), the most QP steps, and how many
+#: steps without the error shrinking by ``CHECK_MIN_STEP`` (m or rad) end it.
+CHECK_POSITION_TOL = 0.01
+CHECK_ORIENTATION_TOL = 0.1
+CHECK_MAX_ITERATIONS = 300
+CHECK_PATIENCE = 20
+CHECK_MIN_STEP = 1e-5
+#: The check's posture weight: weak, so the redundant joints may move as far as
+#: reaching needs, but enough to keep the QP well posed.
+CHECK_POSTURE_COST = 1e-4
+#: The largest joint change of one check step (rad or m). With no velocity limit a
+#: far target would make a full Gauss-Newton step overshoot; a longer step is
+#: scaled down (towards zero, so it stays inside the joint limits).
+CHECK_MAX_STEP = 0.2
+
 
 def _import_ik() -> Tuple[Any, Any]:
     try:
@@ -102,6 +118,11 @@ def resolve_model(model: Any) -> str:
 
 def _wxyz(q: np.ndarray) -> np.ndarray:
     return np.array([q[3], q[0], q[1], q[2]])
+
+
+def _quat_angle(a: np.ndarray, b: np.ndarray) -> float:
+    """The rotation angle (rad, 0 .. pi) between unit quaternions ``a`` and ``b``."""
+    return float(2.0 * np.arccos(min(1.0, abs(float(np.dot(a, b))))))
 
 
 def _xyzw(q: np.ndarray) -> np.ndarray:
@@ -275,6 +296,17 @@ class MinkIkLayer(Layer):
             "limits": limits,
             "constraints": [mink.DofFreezingTask(model, dof_indices=frozen)] if frozen else [],
             "solve": mink.Configuration(model), "fk": mink.Configuration(model),
+            # check_reachable's own configuration and tasks: it never touches the ones
+            # above, so a check between two commands changes nothing they use.
+            "check": {
+                "cfg": mink.Configuration(model),
+                "tasks": {ee: mink.FrameTask(fname, kind, position_cost=pos_cost,
+                                             orientation_cost=ori_cost,
+                                             lm_damping=self._lm_damping)
+                          for ee, (fname, kind, _) in self._frames.items()},
+                "posture": mink.PostureTask(model, cost=CHECK_POSTURE_COST),
+                "limits": [mink.ConfigurationLimit(model)] if self._joint_limits else [],
+            },
         }
 
     def _need_ik(self) -> Dict[str, Any]:
@@ -345,6 +377,139 @@ class MinkIkLayer(Layer):
                 return None
             return {name: float(v)
                     for name, v in zip(self.embodiment.joint_names, self._sent_cmd)}
+
+    # ----------------------------------------------------------------- checks
+
+    def check_reachable(self, targets: Mapping[str, Any], *,
+                        position_tolerance: float = CHECK_POSITION_TOL,
+                        orientation_tolerance: Optional[float] = CHECK_ORIENTATION_TOL,
+                        max_iterations: int = CHECK_MAX_ITERATIONS) -> Dict[str, Any]:
+        """Whether the IK can put end effectors at ``targets``, without moving the robot.
+
+        Solves from the measured joint positions on a configuration of its own,
+        until every named end effector is within the tolerances, the error stops
+        shrinking (:data:`CHECK_PATIENCE` steps without :data:`CHECK_MIN_STEP`), or
+        ``max_iterations``. Joint limits apply (if the layer has them); the velocity
+        limit does not, and the posture pull is weak. End effectors not named keep
+        their measured pose, as with a ``CARTESIAN`` command. Nothing is sent to the
+        robot and the layer's own targets do not change.
+
+        It checks IK convergence only: not collisions, not the path there, not
+        whether the robot can track it. ``reachable`` does not promise the motion
+        succeeds. It starts from the current joints, so it finds the solution (or
+        the local minimum) that a move from here would.
+
+        Args:
+            targets: End effector -> pose ``[x, y, z, qx, qy, qz, qw]`` in the base
+                frame (as ``CARTESIAN``).
+            position_tolerance: Metres.
+            orientation_tolerance: Radians; ``None`` leaves orientation out of
+                ``reachable`` (the error is still reported).
+            max_iterations: QP steps at most.
+
+        Returns:
+            ``{"reachable": bool, "iterations": int, "end_effectors": {ee:
+            {"reachable", "position_m", "orientation_rad"}}}``: ``reachable`` is
+            whether every named end effector is; the errors are the solved pose
+            against the target.
+
+        Raises:
+            ValueError: an unknown end effector, a pose that is not 7 finite
+                numbers, a zero quaternion, or a bad tolerance.
+            RuntimeError: no IK model yet (before :meth:`connect`).
+        """
+        goals = self._check_targets(targets)
+        pos_tol = float(position_tolerance)
+        ori_tol = None if orientation_tolerance is None else float(orientation_tolerance)
+        if not pos_tol > 0 or (ori_tol is not None and not ori_tol > 0) or int(max_iterations) < 1:
+            raise ValueError("mink_ik: check_reachable: tolerances must be > 0 and "
+                             "max_iterations >= 1")
+        obs = self.inner.get_observation()
+        with self._ik_lock:
+            ik = self._need_ik()
+            chk = ik["check"]
+            mink = self._mink
+            q = self._qpos(obs.joint_pos)
+            lo, hi = ik["range"]
+            q[ik["qadr"]] = np.clip(q[ik["qadr"]], lo, hi)
+            cfg = chk["cfg"]
+            cfg.update(q)
+            root = self._root_pose(cfg)
+            # Every frame gets a target: the named ones theirs, the others where they are.
+            wanted = {**self._poses(cfg), **goals}
+            tasks = [chk["posture"]]
+            chk["posture"].set_target(q)
+            for ee, pose in wanted.items():
+                world = pose_compose(pose_compose(root, pose), pose_inverse(self._frames[ee][2]))
+                task = chk["tasks"][ee]
+                task.set_target(mink.SE3.from_rotation_and_translation(
+                    mink.SO3(_wxyz(world[3:])), world[:3]))
+                tasks.append(task)
+
+            def errors() -> Dict[str, Tuple[float, float]]:
+                poses = self._poses(cfg)
+                return {ee: (float(np.linalg.norm(poses[ee][:3] - g[:3])),
+                             _quat_angle(quat_normalize(poses[ee][3:]), g[3:]))
+                        for ee, g in goals.items()}
+
+            def within(err: Dict[str, Tuple[float, float]]) -> Dict[str, bool]:
+                return {ee: p <= pos_tol and (ori_tol is None or o <= ori_tol)
+                        for ee, (p, o) in err.items()}
+
+            # Report the closest configuration seen, not the last one.
+            err = best_err = errors()
+            best = sum(p + o for p, o in err.values())
+            iterations = idle = 0
+            while not all(within(err).values()) and iterations < int(max_iterations) \
+                    and idle < CHECK_PATIENCE:
+                try:
+                    v = mink.solve_ik(cfg, tasks, self._dt, self._solver,
+                                      damping=self._damping, limits=chk["limits"] or None,
+                                      constraints=ik["constraints"] or None)
+                except Exception as exc:  # noqa: BLE001 - report the best so far
+                    logger.warning("mink_ik: check_reachable: IK step failed (%s: %s)",
+                                   type(exc).__name__, exc)
+                    break
+                if not np.all(np.isfinite(v)):
+                    break
+                biggest = float(np.max(np.abs(v))) * self._dt
+                if biggest > CHECK_MAX_STEP:
+                    v = v * (CHECK_MAX_STEP / biggest)
+                cfg.integrate_inplace(v, self._dt)
+                iterations += 1
+                err = errors()
+                total = sum(p + o for p, o in err.values())
+                if total < best - CHECK_MIN_STEP:
+                    idle = 0
+                else:
+                    idle += 1
+                if total < best:
+                    best, best_err = total, err
+        err = best_err
+        ok = within(err)
+        return {"reachable": all(ok.values()), "iterations": iterations,
+                "end_effectors": {ee: {"reachable": ok[ee], "position_m": p, "orientation_rad": o}
+                                  for ee, (p, o) in err.items()}}
+
+    def _check_targets(self, targets: Mapping[str, Any]) -> Dict[str, np.ndarray]:
+        if not isinstance(targets, Mapping) or not targets:
+            raise ValueError("mink_ik: check_reachable: give at least one end effector")
+        out = {}
+        for ee, value in targets.items():
+            if ee not in self._frames:
+                raise ValueError(f"mink_ik: check_reachable: unknown end effector {ee!r}; "
+                                 f"cartesian_targets: {list(self._frames)}")
+            try:
+                v = np.asarray(value, dtype=float).reshape(-1)
+            except (TypeError, ValueError):
+                v = np.zeros(0)
+            if v.shape != (7,) or not np.all(np.isfinite(v)):
+                raise ValueError(f"mink_ik: check_reachable: {ee} must be 7 finite numbers "
+                                 "[x, y, z, qx, qy, qz, qw]")
+            if np.linalg.norm(v[3:]) < 1e-6:
+                raise ValueError(f"mink_ik: check_reachable: {ee}: the quaternion is (close to) zero")
+            out[ee] = np.concatenate([v[:3], quat_normalize(v[3:])])
+        return out
 
     # ---------------------------------------------------------------- sensing
 
@@ -488,4 +653,5 @@ class MinkIkLayer(Layer):
         s["max_ms"] = max(s["max_ms"], ms)
 
 
-__all__ = ["FRAME_TYPES", "IK_MODES", "MinkIkLayer", "resolve_model"]
+__all__ = ["CHECK_ORIENTATION_TOL", "CHECK_POSITION_TOL", "FRAME_TYPES", "IK_MODES",
+           "MinkIkLayer", "resolve_model"]

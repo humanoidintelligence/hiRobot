@@ -13,6 +13,8 @@ interface: publishes `rt/lowcmd` and subscribes to `rt/lowstate`.
 
 ## 1. Prerequisites
 
+`hirobot setup unitree_g1 --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 Install the Python SDK ([unitree_sdk2_python](https://github.com/unitreerobotics/unitree_sdk2_python)):
 
 ```bash
@@ -595,7 +597,7 @@ does this with two separate robots:
 
 ```bash
 python examples/rehearse_in_sim.py my_g1.yaml unitree_g1_mujoco \
-    --body network_interface=eth0 --joint right_elbow --target 0.0
+    --driver network_interface=eth0 --joint right_elbow --target 0.0
 ```
 
 Nothing is sent to the real robot, and a running built-in service is left
@@ -679,7 +681,7 @@ from section 5.
 
 ```bash
 python examples/rehearse_in_sim.py my_g1.yaml unitree_g1_mujoco \
-    --body network_interface=eth0 --joint right_elbow --target 0.0
+    --driver network_interface=eth0 --joint right_elbow --target 0.0
 ```
 
 The real robot is only read. The simulated G1 starts from the measured pose,

@@ -45,6 +45,8 @@ aligned depth through the `intel_realsense` driver.
 
 ## 1. Prerequisites
 
+`hirobot setup trossen_wx250s --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 ```bash
 pip install dynamixel_sdk       # 4.1.0 verified
 ```

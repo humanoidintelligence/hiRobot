@@ -12,6 +12,8 @@
 
 ## 配置
 
+`hirobot setup franka_fr3_droid --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 配置：`body/franka/fr3_droid`（机械臂，夹爪在 `ee` 坐标系上，和 DROID 一样 `control_hz: 15`）和
 `robots/franka_fr3_droid`（这个本体，加一台 ZED Mini `wrist` 相机和两台 ZED 2i `left`、`right`）。
 服务地址和相机序列号写进本地配置：

@@ -4,7 +4,10 @@ sdk:
     module: reachy_mini
     minimum: "1.16.0"
     install: pip install 'hirobot[reachy_mini]'  (Python 3.11+)
+    setup: {extra: reachy_mini}
 # Not run on hardware yet. The driver calls the SDK's private
 # ReachyMini._set_joint_positions; driver.SDK_BELOW is the first version it refuses.
+robot:
+  - "Start the Reachy Mini daemon (reachy-mini-daemon) and wake the robot"
 verified: []
 maintainers: []

@@ -20,6 +20,8 @@ CAN 总线上。驱动封装了松灵（AgileX）的 [`piper_sdk`](https://githu
 
 ## 1. 前置条件
 
+`hirobot setup agilex_piper --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 ```bash
 pip install piper_sdk            # 已验证 0.6.1
 sudo apt install can-utils       # candump，用来看总线

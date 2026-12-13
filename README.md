@@ -30,8 +30,9 @@
 
 - [Introduction](#introduction)
 - [Architecture](#architecture)
-- [Repository structure](#repository-structure)
+- [Unified interface](#unified-interface)
 - [Supported robots](#supported-robots)
+- [Repository structure](#repository-structure)
 - [Quick start](#quick-start)
 - [Next steps](#next-steps)
 - [Contact](#contact)
@@ -49,25 +50,22 @@ hiRobot gives models and agents one way to observe and command a robot,
 underneath. Control code written once runs on every robot that has a driver.
 
 - **One interface, many robots**: joints by name, an optional floating base,
-  end-effectors and cameras, all described in config. Several robots from
-  different vendors can be driven as one `Robot`.
+  end-effectors and cameras, all described in config; robots from different
+  vendors can be driven together as one `Robot`.
 - **Sim and real are symmetric**: one config field swaps a MuJoCo robot for the
-  real one. Simulation models are on Hugging Face
-  ([hirobot-assets](https://huggingface.co/datasets/humanoidintelligence/hirobot-assets)), one command to fetch.
-- **Natively agent friendly**: the built-in MCP server, `hirobot mcp <config>`,
-  serves any robot to an LLM agent such as Claude Code with no glue code. It
-  starts observe-only, and the agent's commands pass the same `SafetyGate` and
-  a lease that teleop can take over.
+  real one; the simulation models are on Hugging Face
+  ([hirobot-assets](https://huggingface.co/datasets/humanoidintelligence/hirobot-assets)).
+- **Natively agent friendly**: `hirobot mcp <config>` serves any robot to an LLM
+  agent such as Claude Code, observe-only by default, through the same
+  `SafetyGate` and a lease that teleop can take over.
 - **Decoupled from the VLA**: a VLA reads `Observation` and returns
-  `ActionChunk`; swapping one model for another changes only the
-  [hiVLA](https://github.com/humanoidintelligence/hiVLA) server, not the robot code.
-- **Detailed docs**: each supported robot has a setup guide (SDK install,
-  network, power-on and safety, first motion, common pitfalls), and every call
-  is documented with its arguments and failure modes.
-- **Decoupled and layered by design**: each part (body, end-effector, camera,
-  audio) has its own contract and driver directory; a robot config is a tree of
-  device files, and controllers such as whole-body control stack on top as
-  layers. A new model on a supported SDK is configs only.
+  `ActionChunk`; swapping models changes only the
+  [hiVLA](https://github.com/humanoidintelligence/hiVLA) server.
+- **Layered by design**: each part (body, end-effector, camera, audio) has its
+  own contract and driver; controllers such as whole-body control stack on top
+  as layers. A new model on a supported SDK is configs only.
+- **Detailed docs**: a setup guide per robot (SDK, network, power-on and safety,
+  first motion, pitfalls) and every call documented with its failure modes.
 
 > [!WARNING]
 > **Status — early development.** APIs are unstable and subject to change.
@@ -85,9 +83,44 @@ underneath. Control code written once runs on every robot that has a driver.
 
 A driver talks to the vendor SDK or simulator; a `RobotAssembly` joins the body
 with its hands, cameras and audio; the `SafetyGate` sits on that assembly, under
-any layers (such as [hiWBC](https://github.com/humanoidintelligence/hiWBC) whole-body control); a command arbiter
-on top decides who may command. Every layer is itself a `Robot`. The stack, the
-core concepts and the repository tree are in [docs/architecture.md](docs/architecture.md).
+any layers (such as [hiWBC](https://github.com/humanoidintelligence/hiWBC)); a
+command arbiter on top decides who may command. Every layer is itself a `Robot`.
+Details are in [docs/architecture.md](docs/architecture.md).
+
+## Unified interface
+
+Every robot, real or simulated and from any vendor, is a `Robot` built from a
+config. Control code reads an `Observation` and sends an `Action`; switching
+robots changes only the config name.
+
+| Name | What it is |
+| --- | --- |
+| `make_robot(config)` | Builds a `Robot` from a built-in config (`hirobot configs`) or a YAML file; `sim=True` runs it in MuJoCo |
+| `Robot` | `connect`, `reset`, `get_observation`, `send_action`, `hold`, `estop`, `disconnect`; `embodiment` and `action_modes` say what the robot has and takes; `part(path)` is one part of a multi-robot assembly |
+| `Observation` | Joint state, base IMU and odometry, end-effector poses, gripper openings, camera images and depth |
+| `Action` | A `mode` and its targets: joints (`POSITION`, `VELOCITY`, `TORQUE`, `PD`), end-effector poses (`CARTESIAN`, `CARTESIAN_DELTA`), base motion (`BASE_VELOCITY`, `BASE_POSE`), whole-body motion (`MOTION_LATENT`, `MOTION_CLIP`); `gripper` in any mode |
+| `ActionChunk` | `T` actions from one VLA call |
+| Skills | `list_robot_skills`, `run_robot_skill`: the robot's onboard skills and its layers' skills in one list |
+| `SafetyGate` | Checks every action (limits, step size, simulation check) before a driver sends it |
+| MCP | `hirobot mcp <config>` serves the same interface to LLM agents as tools ([docs/mcp.md](docs/mcp.md)) |
+
+Signatures and failure modes are in the [API reference](docs/api.md).
+
+## Supported robots
+
+Sim / Real: ✅ supported and verified · ⌛ not yet supported, or supported but not yet verified.
+
+| Kind | Robots (sim / real) |
+| --- | --- |
+| Humanoids | Unitree G1 ✅/✅, H1 ⌛/✅, H1-2 ⌛/⌛, H2 ⌛/⌛; Fourier GR1 ⌛/⌛, GR2 ⌛/⌛; AgiBot X1 ⌛/⌛; EngineAI PM01 ✅/⌛, T800 ✅/⌛; RoboParty RPO ✅/⌛, RP1 ✅/⌛ |
+| Wheeled dual-arm | AgiBot G1 ⌛/✅, G2 ⌛/⌛; AgileX ALOHA ⌛/⌛ |
+| Arms | Franka FR3 ⌛/✅; UR5e ✅/✅ (also dual); AgileX PiPER ✅/✅; Trossen WidowX 250S ✅/✅; SO-101, SO-100 ✅/⌛ |
+| Small robots | Mondo Beni ✅/⌛; Pollen microduck ✅/⌛, Reachy Mini ✅/⌛ |
+| Hands, grippers | Unitree Dex3-1 ✅/✅; Inspire RH56DFX ⌛/✅; Robotiq 2F-85, AgiBot OmniPicker, PiPER and WidowX grippers ⌛/✅ |
+| Cameras | Intel RealSense D435i, D405, D457, L515 ⌛/✅; Stereolabs ZED 2i, ZED Mini ⌛/✅; Orbbec Dabai DC1 ⌛/✅ |
+
+Any ROS 2 robot can use the generic [`ros2` driver](docs/setup/ros2.md); configs,
+drivers, setup guides and photos for each robot are in [docs/supported_robots.md](docs/supported_robots.md).
 
 ## Repository structure
 
@@ -98,7 +131,7 @@ core concepts and the repository tree are in [docs/architecture.md](docs/archite
 hiRobot/
 ├── src/hirobot/
 │   ├── __init__.py          # the public API: make_robot, Robot, Observation, Action, ...
-│   ├── cli.py               # `hirobot info`, `configs`, `sim`, `view`, `check`, `assets`, `scan`, `init`, `mcp`
+│   ├── cli.py               # `hirobot info`, `configs`, `sim`, `view`, `check`, `assets`, `scan`, `init`, `setup`, `mcp`
 │   ├── assets.py            # `hirobot assets`: download the simulation models
 │   ├── testing.py           # assert_layer_uses_public_api, for layer packages
 │   ├── core/                # embodiment, types, robot + robot_skills, dof, stamps
@@ -111,12 +144,13 @@ hiRobot/
 │   ├── layers/              # mink_ik: end-effector targets to joint positions by IK
 │   ├── record/              # Recorder: episodes as LeRobot v3.0 datasets
 │   ├── mcp/                 # MCP server: a robot's tools for AI agents
-│   ├── scan/                # `hirobot scan` / `init`: read-only host and robot-network scan
+│   ├── scan/                # `hirobot scan` / `init`: read-only scan of the host, USB devices and robot network
+│   ├── setup/               # `hirobot setup`: install and check what a config needs (from driver manifests)
 │   ├── configs/             # built-in configs (installed with the package)
 │   │   ├── body/ end_effector/ camera/ microphone/ speaker/   # one device file per model, by vendor
 │   │   └── robots/          # whole robots and multi-robot assemblies (franka_ur5e_dual); *_mujoco add sim:
 │   └── drivers/             # <part>/<SDK vendor>/<SDK or protocol>/{driver.py, manifest.yaml}
-│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, generic/ros2
+│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, feetech/sts, pollen/{dynamixel,reachy_mini_sdk}, mondo/nebi, generic/ros2
 │       ├── end_effector/    # hands: unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap
 │       ├── camera/          # unitree/{sdk2_videohub,image_server}, intel/realsense, orbbec/pyorbbecsdk, stereolabs/zed, agibot/cosine; generic/{video_file,array}
 │       ├── audio/           # unitree/sdk2_voice; generic/{wav,sounddevice}
@@ -147,17 +181,10 @@ hiRobot/
 
 </details>
 
-## Supported robots
-
-The real robots (bodies, mobile bases, end effectors, cameras), with their
-configs, drivers, vendor SDKs, setup guides and hardware checks, and the sim
-robots are listed in [docs/supported_robots.md](docs/supported_robots.md).
-
 ## Quick start
 
-`.[all]` installs every optional feature (about 1 GB, no GPU libraries). For a
-smaller install, take the core (numpy, pydantic, pyyaml; about 70 MB) and only
-the extras you need:
+**Setup.** `.[all]` installs every optional feature (about 1 GB, no GPU
+libraries); the core alone (numpy, pydantic, pyyaml) is about 70 MB:
 
 ```bash
 git clone https://github.com/humanoidintelligence/hiRobot.git && cd hiRobot
@@ -165,18 +192,12 @@ pip install -e '.[all]'          # everything below
 # or: pip install -e .           # core: interface, toy driver, safety gate
 # extras: sim (MuJoCo robot) · assets (sim models) · record (LeRobot datasets) · ik (mink_ik layer)
 #         · camera · video · audio · mcp (MCP server) · dev
+hirobot info --config unitree_g1  # the embodiment a config describes (no robot, no GPU)
+hirobot setup unitree_g1 --check  # what a robot needs here (SDKs, permissions, network); drop --check to install
 ```
 
-Inspect the embodiment a config describes (no robot, no GPU):
-
-```bash
-hirobot info --config unitree_g1   # a humanoid
-hirobot info --config ur_ur5e      # a fixed-base arm
-```
-
-**Simulation.** Debug control code on a MuJoCo G1 first (Python 3.10+, which mujoco 3.16 needs).
-Install the extra and fetch the G1 model ([commands](docs/setup/unitree.md#5-mujoco-g1-optional)), then open it in
-the viewer:
+**Simulation.** Debug control code on a MuJoCo G1 first (Python 3.10+). Fetch
+the model ([details](docs/setup/unitree.md#5-mujoco-g1-optional)) and open it in the viewer:
 
 ```bash
 pip install -e '.[sim,assets]'
@@ -205,17 +226,12 @@ robot.disconnect()
 ```
 
 A simulator steps once per `send_action`, so the loop needs no timer; on a real
-robot, pace it at `robot.embodiment.control_hz`. The same code runs on the real
-G1 once the config changes.
+robot, pace it at `robot.embodiment.control_hz`. Other `*_mujoco` configs (UR5e,
+PiPER, WidowX 250S, ...) are listed under [Sim robots](docs/supported_robots.md#sim-robots).
 
-The UR5e, AgileX PiPER and WidowX 250 S arms have MuJoCo configs too
-(`ur_ur5e_mujoco`, `agilex_piper_mujoco`, `trossen_wx250s_mujoco`); see
-[Sim robots](docs/supported_robots.md#sim-robots) for which models each robot has.
-
-**Watch it in a browser.** [hiApp](https://github.com/humanoidintelligence/hiApp), the web UI of the hi stack,
-shows any hiRobot config, in simulation or on the real robot: 3D model, cameras, joint charts
-and health. It is for watching and debugging; control code uses the Python API or MCP. Its
-sliders, skills and stop button go through the same lease and safety gate as your own code.
+**Watch it in a browser.** [hiApp](https://github.com/humanoidintelligence/hiApp) shows any
+config, sim or real: 3D model, cameras, joint charts and health. Its sliders, skills and stop
+button go through the same lease and safety gate as your own code.
 
 ```bash
 git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
@@ -223,7 +239,7 @@ pip install -e '.[camera]'
 hiapp --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
 ```
 
-hiApp's README covers the interface and access from the local network or the internet.
+Remote access is covered in hiApp's README.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-en-dark.png"><img src="assets/hiapp/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
 
@@ -231,7 +247,7 @@ hiApp's README covers the interface and access from the local network or the int
 
 | To | Read |
 |---|---|
-| See the interface: `Robot`, `Observation`, `Action` and every call | [API reference](docs/api.md#robot-at-a-glance) |
+| Every call of the interface | [API reference](docs/api.md#robot-at-a-glance) |
 | Run a real robot | [Getting started](docs/getting_started.md#real-robot-unitree-g1), [Setup guides](docs/setup/README.md) |
 | Drive several robots as one | [Getting started](docs/getting_started.md#several-robots-as-one) |
 | Give a robot to an AI agent | [Getting started](docs/getting_started.md#ai-agents-mcp), [MCP](docs/mcp.md) |
@@ -257,4 +273,4 @@ If you use hiRobot in your research, please cite it:
 
 ## License
 
-[Apache License 2.0](LICENSE). See [LICENSE](LICENSE) for the full terms.
+[Apache License 2.0](LICENSE).

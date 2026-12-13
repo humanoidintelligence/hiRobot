@@ -15,6 +15,7 @@ recorded question goes in through ``wav_mic``, the answer is recorded by
 from __future__ import annotations
 
 import io
+import os
 import threading
 import time
 import wave
@@ -64,7 +65,7 @@ class WavMicrophone(QueuedMicrophone):
 
     Args:
         name: Microphone name.
-        path: 16-bit WAV file. Its sample rate becomes the microphone's.
+        path: 16-bit WAV file; ``~`` is expanded. Its sample rate becomes the microphone's.
         chunk_ms: Length of each queued chunk.
         realtime: Deliver chunks at speaking speed (what barge-in needs).
             Off queues the whole file at once, so tests do not wait.
@@ -85,6 +86,7 @@ class WavMicrophone(QueuedMicrophone):
         realtime: bool = True,
         tail_silence: float = 1.0,
     ) -> None:
+        path = os.path.expanduser(path)
         pcm, rate = read_wav(path)
         self.sample_rate = rate
         pcm += b"\x00" * (SAMPLE_WIDTH * int(tail_silence * rate))
@@ -153,7 +155,8 @@ class WavSpeaker(_TimedSpeaker):
 
     Args:
         name: Speaker name.
-        path: Output WAV path.
+        path: Output WAV path; ``~`` is expanded and missing parent directories
+            are created when the file is written.
         realtime: Take as long as the audio lasts, so :meth:`stop` cuts a
             sentence partway (what barge-in tests check). Off returns at once.
         sample_rate: Rate of the recording; played audio is resampled to it.
@@ -161,7 +164,7 @@ class WavSpeaker(_TimedSpeaker):
 
     def __init__(self, name: str, path: str, realtime: bool = True, sample_rate: int = 16000) -> None:
         super().__init__(name, realtime=realtime, sample_rate=sample_rate)
-        self.path = path
+        self.path = os.path.expanduser(path)
         self._pcm: List[bytes] = []
 
     def play(self, pcm: bytes, sample_rate: Optional[int] = None) -> float:
@@ -176,6 +179,7 @@ class WavSpeaker(_TimedSpeaker):
         super().close()
         if not self._pcm:
             return
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
         with open(self.path, "wb") as f:
             f.write(wav_bytes(b"".join(self._pcm), self.sample_rate))
         self._pcm = []

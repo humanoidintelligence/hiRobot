@@ -15,6 +15,7 @@ deliver them. Decoded with PyAV (``video`` extra, imported on ``start()``)::
 
 from __future__ import annotations
 
+import os
 import time
 from typing import Any, Iterator, Optional, Tuple
 
@@ -30,7 +31,7 @@ class VideoFileCamera(PollingCameraDriver):
 
     Args:
         name: Camera name.
-        path: Video file (anything PyAV decodes).
+        path: Video file (anything PyAV decodes); ``~`` is expanded.
         fps: Frames taken per second of video.
         loop: Start over at the end. Without it the last frame stays as the
             latest one once the file ends.
@@ -44,7 +45,7 @@ class VideoFileCamera(PollingCameraDriver):
             raise ValueError(f"fps must be positive, got {fps}")
         # Poll a bit faster than the frame rate; _grab sleeps until each frame is due.
         super().__init__(name, poll_hz=max(2.0 * fps, 1.0))
-        self.path = path
+        self.path = os.path.expanduser(path)
         self.fps = float(fps)
         self.loop = loop
         self.ended = False

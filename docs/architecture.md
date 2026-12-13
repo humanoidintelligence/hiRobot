@@ -77,7 +77,7 @@ Core concepts:
 hiRobot/
 ├── src/hirobot/
 │   ├── __init__.py          # the public API: make_robot, Robot, Observation, Action, ...
-│   ├── cli.py               # `hirobot info`, `configs`, `sim`, `view`, `check`, `assets`, `scan`, `init`, `mcp`
+│   ├── cli.py               # `hirobot info`, `configs`, `sim`, `view`, `check`, `assets`, `scan`, `init`, `setup`, `mcp`
 │   ├── assets.py            # `hirobot assets`: download the simulation models
 │   ├── testing.py           # assert_layer_uses_public_api, for layer packages
 │   ├── core/                # embodiment, types, robot + robot_skills, dof, stamps
@@ -90,12 +90,13 @@ hiRobot/
 │   ├── layers/              # mink_ik: end-effector targets to joint positions by IK
 │   ├── record/              # Recorder: episodes as LeRobot v3.0 datasets
 │   ├── mcp/                 # MCP server: a robot's tools for AI agents
-│   ├── scan/                # `hirobot scan` / `init`: read-only host and robot-network scan
+│   ├── scan/                # `hirobot scan` / `init`: read-only scan of the host, USB devices and robot network
+│   ├── setup/               # `hirobot setup`: install and check what a config needs (from driver manifests)
 │   ├── configs/             # built-in configs (installed with the package)
 │   │   ├── body/ end_effector/ camera/ microphone/ speaker/   # one device file per model, by vendor
 │   │   └── robots/          # whole robots and multi-robot assemblies (franka_ur5e_dual); *_mujoco add sim:
 │   └── drivers/             # <part>/<SDK vendor>/<SDK or protocol>/{driver.py, manifest.yaml}
-│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, generic/ros2
+│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, feetech/sts, pollen/{dynamixel,reachy_mini_sdk}, mondo/nebi, generic/ros2
 │       ├── end_effector/    # hands: unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap
 │       ├── camera/          # unitree/{sdk2_videohub,image_server}, intel/realsense, orbbec/pyorbbecsdk, stereolabs/zed, agibot/cosine; generic/{video_file,array}
 │       ├── audio/           # unitree/sdk2_voice; generic/{wav,sounddevice}

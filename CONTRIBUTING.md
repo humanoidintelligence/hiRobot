@@ -60,6 +60,17 @@ e-stops the hardware first). Add `hirobot.testing.assert_layer_uses_public_api(M
 to its tests: it fails if the layer touched `_`-prefixed methods or the
 assembly's parts.
 
+A config goes in `src/hirobot/configs/` when it describes a robot or a device:
+one model, or a whole robot made of them (`robots/`). These are installed with
+the package and loaded by name (`make_robot("ur_ur5e_mujoco")`,
+`defaults: [ur_ur5e]`). They hold no site details such as IP addresses or
+network cards, and they default to the toy driver or MuJoCo; hardware is an
+`overrides` away. A config goes in `examples/` when it shows how to use or
+combine robots: it usually takes a built-in robot with `defaults:` and adds what
+the use needs (a driver's address, `layers:`, an `mcp:` section). Examples are
+not installed; they are loaded by path and meant to be copied. Each one gets a
+row in `examples/README.md`.
+
 ## Tests
 
 - A new driver passes the shared contract checks in `tests/drivers/contract.py`

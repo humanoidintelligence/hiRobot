@@ -21,6 +21,8 @@ RPO（Roboto Origin，[RoboParty](https://github.com/Roboparty)）是一台 23 �
 
 ## 1. 准备
 
+`hirobot setup roboparty_rpo_mujoco --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 ```bash
 pip install 'hirobot[sim,assets]'
 hirobot assets fetch roboparty_rpo    # rpo_description 的 MJCF、URDF 和网格，31 MB

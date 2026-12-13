@@ -8,6 +8,8 @@ GR1T1 和 GR1T2 共用同一套 32 关节 API；只有 embodiment 配置不同�
 
 ## 1. 前置条件
 
+`hirobot setup fourier_gr1t2 --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 安装客户端（[fourier-grx-client](https://github.com/FFTAI/fourier-grx-client)）：
 
 ```bash

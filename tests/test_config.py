@@ -119,17 +119,26 @@ def test_every_builtin_config_loads(name):
         load_embodiment(cfg)
 
 
-EXAMPLES = sorted((Path(__file__).parents[1] / "examples").glob("*.yaml"))
+EXAMPLES_DIR = Path(__file__).parents[1] / "examples"
+EXAMPLES = sorted(EXAMPLES_DIR.rglob("*.yaml"))
 
 
 def test_examples_exist():
     assert len(EXAMPLES) >= 2
 
 
-@pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.name)
+@pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: str(p.relative_to(EXAMPLES_DIR)))
 def test_every_example_loads(path):
     # Examples are loaded by path; their defaults: mix built-in names and sibling files.
-    assert load_embodiment(path).num_dofs > 0
+    # A device file (devices/) may have no joints: a mobile base takes BASE_VELOCITY only.
+    emb = load_embodiment(path)
+    if path.parent.name != "devices":
+        assert emb.num_dofs > 0
+    mcp = load_config(path).get("mcp")
+    if mcp is not None:
+        from hirobot.mcp.config import parse_mcp_config
+
+        parse_mcp_config(mcp)
 
 
 def test_cli_lists_and_resolves(capsys):

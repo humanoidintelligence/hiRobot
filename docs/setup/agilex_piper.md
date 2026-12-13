@@ -27,6 +27,8 @@ is still in progress (`JointCtrl` replaces the arm's target as it goes).
 
 ## 1. Prerequisites
 
+`hirobot setup agilex_piper --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 ```bash
 pip install piper_sdk            # 0.6.1 verified
 sudo apt install can-utils       # candump, to check the bus

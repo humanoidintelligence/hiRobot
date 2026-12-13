@@ -19,6 +19,8 @@ Python ships. The driver subscribes and publishes on the same topics directly.
 
 ## 1. Prerequisites
 
+`hirobot setup agibot_g1 --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 On the robot's computer (Ubuntu 22.04, system Python 3.10, `/usr/bin/python3`):
 
 | Package | Where it comes from |

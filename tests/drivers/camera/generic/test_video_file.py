@@ -67,3 +67,15 @@ def test_video_file_camera_is_paced(tmp_path):
         assert cam.frames <= 6  # ~0.3 s of a 10 fps video, not all ten frames
     finally:
         cam.stop()
+
+
+def test_video_file_camera_expands_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _make_video(tmp_path / "v.mp4", n=2, fps=10)
+    cam = VideoFileCamera("v", "~/v.mp4", fps=10)
+    assert cam.path == str(tmp_path / "v.mp4")
+    cam.start()
+    try:
+        assert cam.wait_for_frame(2.0)[0].shape == (32, 32, 3)
+    finally:
+        cam.stop()

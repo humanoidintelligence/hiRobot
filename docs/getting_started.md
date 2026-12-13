@@ -39,7 +39,7 @@ that pose. Nothing is sent to the robot:
 
 ```bash
 python examples/rehearse_in_sim.py my_g1.yaml unitree_g1_mujoco \
-    --body network_interface=eth0 --joint right_elbow --target 0.0
+    --driver network_interface=eth0 --joint right_elbow --target 0.0
 ```
 
 **5. Run it on the robot.** Hang the robot with its feet off the ground and keep

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hirobot"
-version = "0.0.15"
+version = "0.0.16"
 description = "A unified interface layer for controlling diverse robots."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -68,7 +68,26 @@ feetech = ["feetech-servo-sdk>=1.0"]
 # Mondo Beni: nebi-lib, the unofficial Beni SDK of drivers/body/mondo/nebi/ (Python
 # 3.10+). Not in all: only for that robot.
 beni = ["nebi-lib>=0.2,<0.3; python_version >= '3.10'"]
-# Every extra above (not dev): what the README's install line uses. About 1 GB
+# Vendor SDKs of one robot each, so `hirobot setup` and the setup guides can name an
+# extra; none is in all. The lower bounds are the versions run on hardware
+# (each driver's manifest.yaml, verified).
+# Universal Robots arms: ur_rtde (drivers/body/ur/rtde/; 1.6.5 verified).
+ur = ["ur_rtde>=1.6"]
+# AgileX PiPER: piper_sdk over SocketCAN (drivers/body/agilex/piper_sdk/; 0.6.1 verified).
+piper = ["piper_sdk>=0.6.1"]
+# Franka through a DROID robot server: its zerorpc client (drivers/body/franka/droid/).
+franka = ["zerorpc>=0.6.3"]
+# Fourier GR-1: the GRX client (drivers/body/fourier/grx/). The driver is written for
+# 0.2.0's radians, still a pre-release on PyPI (0.2.0a8); not run on hardware.
+fourier = ["fourier-grx-client>=0.2.0a8"]
+# Dynamixel arms and servos: Trossen WX250s, Open Duck Mini (drivers/body/*/dynamixel/;
+# 4.1.0 verified).
+dynamixel = ["dynamixel_sdk>=4.1"]
+# Intel RealSense cameras (drivers/camera/intel/realsense/). An L515 needs 2.54.2, the
+# last release that supports it: pin pyrealsense2==2.54.2.5684 for one (Python <= 3.11).
+realsense = ["pyrealsense2>=2.54"]
+# The extras that are not one robot's SDK (not reachy_mini, feetech, beni, ur, piper,
+# franka, fourier, dynamixel, realsense; not dev): what the README's install line uses. About 1 GB
 # installed (opencv, pyarrow, PyAV and scipy are most of it); pick single extras
 # for a smaller install.
 all = ["hirobot[sim,camera,video,audio,mcp,ik,record,assets]"]

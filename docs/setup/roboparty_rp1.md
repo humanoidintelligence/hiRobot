@@ -20,6 +20,8 @@ yaw joint and 7 joints per arm. It has no driver for the real robot.
 
 ## 1. Prerequisites: the model, by hand
 
+`hirobot setup roboparty_rp1_mujoco --check` lists what this page asks for and what is still missing here; without `--check` it installs the Python parts ([Robot setup](README.md#general-workflow)).
+
 The model is not in the hirobot-assets dataset, and `hirobot assets fetch` does not
 download it. rp1_description has no LICENSE file and GitHub reports no license for it.
 RoboParty's `roboparty_description`, which includes it, says GPL-3.0 in its

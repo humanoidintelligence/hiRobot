@@ -76,7 +76,7 @@ from hirobot.core.types import (
     RobotStatus,
 )
 
-__version__ = "0.0.15"
+__version__ = "0.0.16"
 
 __all__ = [
     "Observation",

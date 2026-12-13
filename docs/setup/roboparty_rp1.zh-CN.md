@@ -18,6 +18,8 @@ hiRobot 在 MuJoCo 里运行它的 28 关节版本：每条腿 6 个关节，腰
 
 ## 1. 准备：手动放好模型
 
+`hirobot setup roboparty_rp1_mujoco --check` 列出本页要的东西和这台电脑还缺什么；去掉 `--check` 就装 Python 那部分（[机器人设置](README.zh-CN.md#通用流程)）。
+
 模型不在 hirobot-assets 数据集里，`hirobot assets fetch` 不会下载它。rp1_description
 没有 LICENSE 文件，GitHub 也没有识别出许可证。包含它的 RoboParty `roboparty_description`
 在 `debian/copyright` 里写的是 GPL-3.0。RoboParty 自己的说明（`roboto_origin/LICENSES.md`）

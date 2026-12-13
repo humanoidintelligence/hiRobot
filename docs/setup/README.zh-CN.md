@@ -30,6 +30,23 @@
 
 ## 通用流程
 
+`hirobot setup <配置>` 替你做第 1 步、检查第 2 步，内置机器人配置和自己的 YAML 都行：
+
+```bash
+hirobot setup unitree_g1 --check      # 只报告；缺必需的东西时退出码 1
+hirobot setup unitree_g1 --dry-run    # 再列出安装会执行的命令
+hirobot setup unitree_g1              # 安装（先问一句；--yes 跳过）
+hirobot setup unitree_g1_mujoco       # 仿真配置：mujoco 和模型文件
+hirobot setup unitree_g1 --all        # 两半都要：真机 SDK 和仿真
+```
+
+它读各驱动的 `manifest.yaml`，装进运行它的这个 Python：hiRobot 的 extras 和 pip 包、要从 git 装的 SDK
+（固定 commit 克隆到 `~/.local/share/hirobot/src`，可用 `--src-dir` 改，再 `pip install -e`）、模型（`hirobot assets fetch`）。
+Python 之外的东西（`dialout` 组、udev 规则、机器人网段上的 IP、CAN 接口、CycloneDDS C 库）只检查：
+打印要执行的命令（常常带 `sudo`），自己从不执行。机器人那一侧要做的事（急停、示教器、标定）打印成清单。
+配置里有 `wbc` layer、并且装了 hiWBC 时，顺带跑 hiWBC 的 setup。`--json` 输出 JSON 报告（`hirobot.setup.run()` 返回同一个 dict）。
+Unitree 机器人可以加 `--init FILE`，接着像 `hirobot init` 那样写本地配置。
+
 1. **安装 SDK**。每个驱动都**延迟**导入厂商 SDK：没有 SDK 也能构造驱动并在仿真中运行，只有
    `connect()` 与硬件通信时才需要它。按各指南列出的 SDK 安装。`connect()` 会先对照驱动的
    `manifest.yaml`（`src/hirobot/drivers/<part>/<vendor>/<sdk>/`）检查 SDK：缺少 SDK，或版本低于

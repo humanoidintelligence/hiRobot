@@ -58,7 +58,7 @@ hiTool 从不驱动机器人。
 hiRobot/
 ├── src/hirobot/
 │   ├── __init__.py          # 公开 API：make_robot、Robot、Observation、Action……
-│   ├── cli.py               # `hirobot info`、`configs`、`sim`、`view`、`check`、`assets`、`scan`、`init`、`mcp`
+│   ├── cli.py               # `hirobot info`、`configs`、`sim`、`view`、`check`、`assets`、`scan`、`init`、`setup`、`mcp`
 │   ├── assets.py            # `hirobot assets`：下载仿真模型
 │   ├── testing.py           # assert_layer_uses_public_api，给 layer 包用
 │   ├── core/                # embodiment、types、robot + robot_skills、dof、stamps
@@ -71,12 +71,13 @@ hiRobot/
 │   ├── layers/              # mink_ik：用 IK 把末端目标变成关节位置
 │   ├── record/              # Recorder：把回合录成 LeRobot v3.0 数据集
 │   ├── mcp/                 # MCP 服务器：把机器人的工具交给 AI 智能体
-│   ├── scan/                # `hirobot scan` / `init`：只读地扫描本机和机器人网络
+│   ├── scan/                # `hirobot scan` / `init`：只读地扫描本机、USB 设备和机器人网络
+│   ├── setup/               # `hirobot setup`：安装并检查一份配置需要的东西（读驱动的 manifest）
 │   ├── configs/             # 内置配置（随包安装）
 │   │   ├── body/ end_effector/ camera/ microphone/ speaker/   # 每个型号一份设备文件，按厂商分目录
 │   │   └── robots/          # 整台机器人和多机 assembly（franka_ur5e_dual）；*_mujoco 加 sim: 段
 │   └── drivers/             # <part>/<SDK vendor>/<SDK or protocol>/{driver.py, manifest.yaml}
-│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, generic/ros2
+│       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, feetech/sts, pollen/{dynamixel,reachy_mini_sdk}, mondo/nebi, generic/ros2
 │       ├── end_effector/    # 手：unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap
 │       ├── camera/          # unitree/{sdk2_videohub,image_server}, intel/realsense, orbbec/pyorbbecsdk, stereolabs/zed, agibot/cosine; generic/{video_file,array}
 │       ├── audio/           # unitree/sdk2_voice; generic/{wav,sounddevice}

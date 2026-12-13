@@ -33,6 +33,29 @@ safety, connection parameters, the minimal hiRobot loop, and common pitfalls.
 
 ## General workflow
 
+`hirobot setup <config>` does step 1 and checks step 2 for any built-in robot
+config or your own YAML:
+
+```bash
+hirobot setup unitree_g1 --check      # report only; exit 1 if something required is missing
+hirobot setup unitree_g1 --dry-run    # also list the commands an install would run
+hirobot setup unitree_g1              # install (asks first; --yes to skip the question)
+hirobot setup unitree_g1_mujoco       # a sim config: mujoco and the model files
+hirobot setup unitree_g1 --all        # both: the real robot's SDKs and the simulation's
+```
+
+It reads each driver's `manifest.yaml` and installs into the Python that runs it:
+hiRobot's extras and pip packages, SDKs that are a git checkout (cloned at a fixed
+commit into `~/.local/share/hirobot/src`, `--src-dir` to change, then
+`pip install -e`), and models (`hirobot assets fetch`). Things outside Python
+(the `dialout` group, udev rules, an IP address on the robot's network, a CAN
+interface, the CycloneDDS C library) are only checked: it prints the command to
+run, often with `sudo`, and never runs it. The steps on the robot's side
+(e-stop, teach pendant, calibration) are printed as a checklist. A config with a
+`wbc` layer also runs hiWBC's setup when hiWBC is installed. `--json` prints the
+report as JSON (`hirobot.setup.run()` returns the same dict). For a Unitree robot,
+`--init FILE` then writes the local config like `hirobot init`.
+
 1. **Install the SDK.** Every driver imports its vendor SDK **lazily**: the
    driver can be constructed and run in sim without it, and the SDK is only
    needed when `connect()` talks to hardware. Install the SDK listed in each

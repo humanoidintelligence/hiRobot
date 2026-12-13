@@ -316,6 +316,90 @@ def test_bad_targets_are_refused(tmp_path, mink):
         layer.send_action(_delta(np.zeros(7)))
 
 
+# The shoulder (j2) is at (0, 0, 0.15) in the base frame; the arm reaches 0.65 m
+# from it. Reachable targets (tool pointing along +x), some far from the start pose.
+REACHABLE = {"near": None, "side": [0.0, 0.4, 0.4], "behind": [-0.3, 0.2, 0.4],
+             "low": [0.2, -0.3, -0.1], "up": [0.0, 0.0, 0.7]}
+
+
+@pytest.mark.parametrize("name", sorted(REACHABLE))
+def test_check_reachable_reachable(tmp_path, mink, name):
+    layer = _layer(tmp_path)
+    goal = layer.get_observation().ee_poses["tcp"].copy()
+    if REACHABLE[name] is None:
+        goal[:3] += [-0.08, 0.10, 0.06]
+    else:
+        goal[:3] = REACHABLE[name]
+    out = layer.check_reachable({"tcp": goal}, orientation_tolerance=None)
+    assert out["reachable"], out
+    tcp = out["end_effectors"]["tcp"]
+    assert tcp["reachable"] and tcp["position_m"] <= 0.01
+    assert out["iterations"] >= 1
+
+
+def test_check_reachable_with_orientation(tmp_path, mink):
+    from hirobot.geometry.transforms import axis_angle_to_quat, quat_multiply
+
+    layer = _layer(tmp_path)
+    goal = layer.get_observation().ee_poses["tcp"].copy()
+    goal[:3] += [0.0, 0.05, 0.0]
+    goal[3:] = quat_multiply(axis_angle_to_quat(np.array([0.0, 0.0, 1.0])), goal[3:])  # 1 rad
+    out = layer.check_reachable({"tcp": goal})
+    assert out["reachable"], out
+    assert out["end_effectors"]["tcp"]["orientation_rad"] <= 0.1
+
+
+@pytest.mark.parametrize("xyz", [[2.6, 0.0, 0.15], [0.0, 0.6, 0.55], [0.0, 0.0, 0.85]])
+def test_check_reachable_out_of_reach(tmp_path, mink, xyz):
+    layer = _layer(tmp_path)
+    goal = layer.get_observation().ee_poses["tcp"].copy()
+    goal[:3] = xyz  # 2.6 m, 0.72 m and 0.7 m from the shoulder
+    out = layer.check_reachable({"tcp": goal}, orientation_tolerance=None)
+    assert not out["reachable"] and not out["end_effectors"]["tcp"]["reachable"]
+    assert out["end_effectors"]["tcp"]["position_m"] > 0.04
+    # A looser tolerance than the miss makes it reachable: the error is the real one.
+    miss = out["end_effectors"]["tcp"]["position_m"]
+    assert layer.check_reachable({"tcp": goal}, position_tolerance=miss + 0.05,
+                                 orientation_tolerance=None)["reachable"]
+
+
+def test_check_reachable_changes_nothing(tmp_path, mink):
+    layer = _layer(tmp_path)
+    start = layer.get_observation()
+    goal = start.ee_poses["tcp"].copy()
+    goal[:3] += [-0.1, 0.1, 0.1]
+    # Before any command: the layer stays unseeded, nothing is sent.
+    sent = []
+    inner = layer._inner
+    orig = inner._send_action
+    inner._send_action = lambda a: (sent.append(a), orig(a))[1]
+    layer.check_reachable({"tcp": goal})
+    assert sent == [] and layer._q is None and layer._targets is None
+    # Between commands: the targets and the next command are as without the check.
+    _run(layer, _cart(start.ee_poses["tcp"]), 5)
+    q, targets, cmd = layer._q.copy(), dict(layer._targets), layer.commanded_joint_targets
+    layer.check_reachable({"tcp": goal})
+    np.testing.assert_array_equal(layer._q, q)
+    assert set(layer._targets) == set(targets)
+    for ee in targets:
+        np.testing.assert_array_equal(layer._targets[ee], targets[ee])
+    assert layer.commanded_joint_targets == cmd
+    assert len(sent) == 5
+    np.testing.assert_allclose(layer.get_observation().joint_pos, inner.get_observation().joint_pos)
+
+
+def test_check_reachable_bad_input(tmp_path, mink):
+    layer = _layer(tmp_path)
+    pose = layer.get_observation().ee_poses["tcp"]
+    for targets, match in (({}, "at least one"), ({"nope": pose}, "unknown end effector"),
+                           ({"tcp": pose[:6]}, "7 finite"), ({"tcp": [np.nan] * 7}, "7 finite"),
+                           ({"tcp": [0.4, 0, 0.3, 0, 0, 0, 0]}, "quaternion")):
+        with pytest.raises(ValueError, match=match):
+            layer.check_reachable(targets)
+    with pytest.raises(ValueError, match="tolerances"):
+        layer.check_reachable({"tcp": pose}, position_tolerance=0)
+
+
 def test_floating_base_is_frozen(tmp_path, mink):
     layer = _layer(tmp_path, free=True)
     q0 = layer._ik["model"].qpos0[:7].copy()

@@ -252,6 +252,37 @@ The head camera has depth too: `depth: true` adds a link to a `.npy` depth
 image, which the client reads with `resources/read` (see
 [Depth and camera poses](./api.md#depth-and-camera-poses)).
 
+### Moving to a pose (`move_to_pose`)
+
+`move_to_pose` takes an end effector's target pose and moves there in one call:
+it interpolates at a speed limit, waits until the pose is within tolerance, and
+returns `reached`, `stopped` and `errors` (see
+[Moving to a pose](./api.md#moving-to-a-pose)). It is listed only on a robot that
+takes `cartesian` targets, so `ur5e_sim.yaml` above does not list it.
+[`examples/mcp/ur5e_mink_ik_sim.yaml`](../examples/mcp/ur5e_mink_ik_sim.yaml)
+is the UR5e in MuJoCo with the `mink_ik` layer, which takes them. It needs
+Python 3.11+ and the UR5e model:
+
+```bash
+pip install -e '.[sim,ik,mcp,assets]'
+hirobot assets fetch menagerie_universal_robots_ur5e
+claude mcp add hirobot-ik -- hirobot mcp examples/mcp/ur5e_mink_ik_sim.yaml
+```
+
+The client then lists eight tools, the six above plus `check_reachable` and
+`move_to_pose`. The end effector is `tcp`; its pose is
+`observation.ee_poses.tcp`. A call that moves it 5 cm forward:
+
+```json
+{"targets": {"tcp": [0.184, -0.494, 0.478, 0.0, 1.0, 0.012, 0.0]}, "images": false}
+```
+
+`check_reachable` takes the same `targets` and, without moving the robot,
+answers whether the IK can solve for them: `reachable`, and per end effector
+how far the solved pose is from the target. It checks IK convergence only, not
+collisions or the path (see [Checking reachability](./api.md#checking-reachability)).
+It is in `observe`, so an observe-only server has it too.
+
 ## Allowing motion on a real robot
 
 The MCP server adds no new path to the hardware: an action from the agent is

@@ -290,6 +290,11 @@ layers:
 - **关节目标。** `layer.commanded_joint_targets` 是关节名 -> 最近一次 IK 命令下发的 `POSITION` 目标，含该动作的全部关节
   （录制器每条命令后读它，把 IK 解出的关节目标和请求的 `CARTESIAN` 动作存在一起）。求解失败时保留重发的那个上一个目标。
   第一次 IK 命令之前、`reset()`、`hold()` 或透传过一条命令之后为 `None`。返回的是副本。
+- **可达性。** `layer.check_reachable({ee: pose}, position_tolerance=0.01, orientation_tolerance=0.1, max_iterations=300)`
+  从测得的关节位置出发，在自己的一份配置上解这些位姿，不下发任何东西，也不改层的目标；返回
+  `{"reachable", "iterations", "end_effectors": {ee: {"reachable", "position_m", "orientation_rad"}}}`。关节限位照用，
+  速度限制不用，每一步每个关节最多变 0.2 rad。每个位姿都进了容差、误差 20 步没有再减小、或到了 `max_iterations` 就停。
+  不检查碰撞、路径和跟踪。MCP 工具 `check_reachable` 调的就是它。
 
 ### 注册表
 
@@ -1280,9 +1285,10 @@ policy 设置（模型服务器、chunk 长度）不属于机器人配置。
 | `hirobot sim CONFIG [--seconds N] [--viewer] [--fast]` | 运行一台仿真机器人：连接，保持起始姿态 N 秒（默认 3），打印剩余的关节误差、基座高度、渲染出的图像和 `get_observation` 耗时。自由基座摔倒时会提示。对真机本体以退出码 2 退出；`--viewer` 需要 MuJoCo 本体 |
 | `hirobot check --sim CONFIG [--against-real] [--driver PART:KEY=VALUE ...] [--tolerance 0.02]` | 建仿真检查用的世界，不推进：每个本体要有 `model:`，每个关节要在它的 MJCF 里且有执行器，每个末端 frame 是 MJCF 里的 body；关节限位和 MJCF 的 range 差超过 0.1 rad 打印 warning。`--against-real` 再以 `read_only: true` 打开每个本体的真机驱动（没有这个模式就拒绝），读一次观测，打印同一组关节角下每个末端的实测和模型位置差。出错或误差超过 `--tolerance` m 时退出码 1。库：`hirobot.sim.check_sim` |
 | `hirobot mcp CONFIG [--transport stdio\|http] [--host H] [--port P] [--path /mcp] [--tools CATEGORY ...] [--max-steps N] [--no-reset]` | 把机器人作为 MCP 服务器提供出来（见“[MCP 服务器](#mcp-服务器)”）；需要 `hirobot[mcp]`。没装 `mcp` 包或配置有错时退出码 1 |
-| `hirobot view CONFIG [--model MUJOCO_CONFIG] [--body KEY=VALUE ...] [--hz 30] [--seconds N]` | 在 MuJoCo viewer 里显示真机姿态。以 `read_only: true` 打开 CONFIG（驱动没有 `read_only` 模式就拒绝），每帧把测得的关节（按名字对）和基座姿态拷进模型，从不发命令。`--model` 默认用内置的 `<config>_mujoco`。仿真机器人或找不到模型时退出码 2。库：`hirobot.sim.view` |
-| `hirobot scan [--interface NIC] [--timeout 2] [--no-unitree] [--json]` | 只读地查看本机和机器人网络，打印摘要（`--json`：只打印报告）。不发命令，不改任何设置。什么都没找到也退出码 0。见“[`hirobot scan` 和 `hirobot init`](#hirobot-scan-和-hirobot-init)”。库：`hirobot.scan` |
+| `hirobot view CONFIG [--model MUJOCO_CONFIG] [--driver KEY=VALUE ...] [--hz 30] [--seconds N]` | 在 MuJoCo viewer 里显示真机姿态。以 `read_only: true` 打开 CONFIG（驱动没有 `read_only` 模式就拒绝），每帧把测得的关节（按名字对）和基座姿态拷进模型，从不发命令。`--model` 默认用内置的 `<config>_mujoco`。仿真机器人或找不到模型时退出码 2。库：`hirobot.sim.view` |
+| `hirobot scan [--interface NIC] [--host IP ...] [--timeout 2] [--no-unitree] [--json]` | 只读地查看本机、USB 设备和机器人网络，打印摘要（`--json`：只打印报告）。不发命令，不改任何设置。什么都没找到也退出码 0。见“[`hirobot scan` 和 `hirobot init`](#hirobot-scan-和-hirobot-init)”。库：`hirobot.scan` |
 | `hirobot init -o FILE [--model NAME] [--interface NIC] [--answers FILE] [--yes] [--force] [--no-verify] [--timeout 2]` | 扫描，选定型号和网卡，把本地配置写到 FILE，再只读打开它，说明哪些部件发来了数据。退出码 0 已写入（并已检查），1 什么都没写，2 已写入但检查失败。库：`hirobot.scan.init_config` |
+| `hirobot setup CONFIG... [--check \| --dry-run] [--yes] [--json] [--only real\|sim \| --all] [--src-dir DIR] [--init FILE]` | 安装并检查每份配置在这台电脑上需要的东西：驱动的 SDK（hiRobot extras、pip、固定 commit 的 git 克隆）、仿真模型、只读的系统检查（用户组、udev、网络、CAN；打印修法，从不执行 sudo）和机器人那一侧的步骤。装了 hiWBC 时把 `wbc` layer 交给 `hiwbc.setup.run`。安装前先问；没有终端又没给 `--yes` 时只检查。退出码 0 就绪，1 缺必需的东西，2 参数错。见[机器人设置](setup/README.zh-CN.md#通用流程)。库：`hirobot.setup.run` |
 
 ### `hirobot scan` 和 `hirobot init`
 
@@ -1350,6 +1356,20 @@ suggestions 里，不会执行。
 | `unitree.hands` | 对应的 Dex3 状态 topic 发来数据时为 `true`，没看到时为 `null` |
 | `unitree.candidates` | 符合的内置机器人配置，按 `confidence` 从高到低，每项带 `why` |
 
+报告里还有 `devices` 一部分：驱动清单（各驱动目录的 `manifest.yaml`，`probe:`）写明了怎么认的硬件。同样只读。
+
+- **USB**（`devices.usb[]`）：`/sys/bus/usb/devices` 里厂商号、产品号在清单里出现的每个 USB 设备（RealSense、Orbbec、ZED 相机；
+  Feetech、Dynamixel 总线用的串口转接器）。只读 sysfs。每项有 `vid`、`pid`、`serial`、`ports`（它的 `/dev/ttyACM*`、
+  `/dev/ttyUSB*`、`/dev/video*`）、`what`、`drivers` 和 `match`：`likely`，或 `maybe`（很多别的转接器也用这颗 USB 串口芯片）。
+- **网络**（`devices.network[]`）：`--host IP`（可以给多次）去问每个地址是什么；本机有网卡在驱动默认地址的 /24 上时，也会试那个地址
+  （`franka_droid`：172.16.0.2）。`ur_rtde` 连 Dashboard Server（TCP 29999），只发 `get robot model`、`PolyscopeVersion`、
+  `robotmode`、`is in remote control`。`franka_droid` 连一下 4242（DROID 服务）和 443（Franka Desk）就关，不发任何数据。
+  每项有 `host`、`drivers`、`status`（`found`、`not_seen`、`other`：别的东西应答、`error`）、`model`、`details`、`candidates`、`notes`。
+
+```bash
+hirobot scan --no-unitree --host 192.168.1.102
+```
+
 `hirobot init` 先扫描，然后：
 
 1. **型号。** `--model`（或 answers 文件里的 `model:`）照原样使用（`unitree_g1` 和
@@ -1411,9 +1431,11 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 | `observe` | `describe_robot` | 名字、类型、`control_hz`、关节（名字、限位和 `drive`，顺序就是关节列表用的顺序）、末端执行器、相机（内参和安装位置）、`action_modes`、`action_mode_info`、开着的工具、`max_steps` |
 | `observe` | `get_observation` | 状态 JSON（关节数组为 `{关节: 值}`、末端位姿、夹爪、基座、时间戳），加每个相机一张 JPEG，以及每个相机在这一帧的位姿（`camera_poses`）。`images: false` 只要状态；`cameras: [...]` 选相机；`depth: true` 另以 resource 给出深度（见[深度和相机位姿](#深度和相机位姿)） |
 | `observe` | `get_robot_status` | `get_status()`（故障、电池、温度、安全门计数、命令进度），加 `skill_running` 和 MCP 租约状态 |
+| `observe` | `check_reachable` | IK 能不能把末端放到目标位姿，不动机器人。只在带有能检查的 IK 层（`mink_ik`）的机器人上有；见[检查可达性](#检查可达性) |
 | `act` | `send_actions` | 1 到 `max_steps` 个动作，按 `control_hz` 每拍一个（仿真也一样），最后 `hold`。有一步被拒就结束整个动作块。返回 `sent`、`of`、`stopped`（`done` / `refused` / `stop`）、`error` 和新的观测 |
+| `act` | `move_to_pose` | 把末端移到目标位姿，等到位后返回，最后 `hold`。只在接受 `cartesian` 的机器人上有（`mink_ik` 这类 IK 层，或本身接受位姿的驱动）；见[移动到目标位姿](#移动到目标位姿) |
 | `act` | `hold` | `hold()` |
-| `act` | `stop` | 让正在执行的 `send_actions` 在下一步之前停下，停掉正在运行的技能，然后 hold。不是急停 |
+| `act` | `stop` | 让正在执行的 `send_actions` 或 `move_to_pose` 在下一步之前停下，停掉正在运行的技能，然后 hold。不是急停 |
 | `skill` | `list_skills` | `list_robot_skills()`，带每个技能的参数 schema |
 | `skill` | `run_skill` | `run_robot_skill(name, args)`；启动后就返回 |
 | `skill` | `stop_skill` | `stop_robot_skill()` |
@@ -1426,8 +1448,60 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 `kp` / `kd` 可以是按 `describe_robot` 顺序的列表，也可以是 `{关节名: 值}`；只写了部分关节的映射会设 `joint_names`（用于非关节
 模式）。有部件的机器人可以用 `parts` 写 `{部件: 动作}`。
 
+#### 移动到目标位姿
+
+`move_to_pose` 给想一次调用就"移过去并告诉我到没到"的 agent 用，不用自己发一串 `send_actions` 再检查。只有机器人的
+`action_modes` 里有 `cartesian` 时，`describe_robot.tools` 才列出它；其他机器人上调用返回 `INVALID_INPUT`。
+
+| 参数 | 默认 | 含义 |
+|---|---|---|
+| `targets` | 必填 | `{末端: [x, y, z, qx, qy, qz, qw]}`，米，机器人基座系（和 `observation.ee_poses` 同一个系）。可以给一个或多个末端；没给的末端保持位姿。四元数会被归一化 |
+| `gripper` | 无 | `{末端: 开度 0 .. 1}`，和动作里的一样 |
+| `position_tolerance` | `0.01` | 米 |
+| `orientation_tolerance` | `0.1` | 弧度；`null` 表示判断 `reached` 时不看姿态（`errors` 里照样给出） |
+| `max_linear_speed` | `0.1` | m/s；不超过 `mcp: move_max_linear_speed` |
+| `max_angular_speed` | `0.5` | rad/s；不超过 `mcp: move_max_angular_speed` |
+| `timeout` | `5` | 秒；不超过 `mcp: move_timeout_max` |
+| `images`、`cameras`、`depth` | | 和 `get_observation` 一样 |
+
+每个控制拍（`control_hz`）发一个 `cartesian` 动作。动作里的位姿从测得的起始位姿向目标移动，速度不超过上面两个上限：位置走直线，
+姿态用 slerp，两者同时到达。路径走完后继续发目标位姿。`gripper` 从第 1 拍起放进每一拍的动作；它不插值，夹爪按自己的速度动，
+`reached` 也不等夹爪。下面哪种情况先出现，就在哪里结束：
+
+| `stopped` | 什么时候 | `ok` |
+|---|---|---|
+| `reached` | 给出的每个末端都在两个容差以内 | 是 |
+| `timeout` | 过了 `timeout`。不算错误，也没有不确定：用同一个目标再调一次就能接着走 | 是 |
+| `stalled` | 路径走完后，误差 0.5 s 内没有再减小（0.1 mm 或 0.001 rad）：够不到、到了关节限位，或被挡住 | 是 |
+| `refused` | 有一步被拒绝；`code` 是这一步的错误码（`SAFETY_REFUSED`、`FAULT` 等），`error` 写原因 | 否 |
+| `stop` | 调用了 `stop`，或这次调用排在一个 `stop` 后面 | 是 |
+
+之后机器人 hold。`data` 里有 `reached`、`stopped`、`errors`（`{末端: {position_m, orientation_rad}}`，判定 `stopped` 那一刻测得的位姿
+和目标之差，所以 `reached` 时误差一定在容差内）、`elapsed_s`、`ticks`（发出的动作数）、有错误时的 `error`、`execution_uncertain`（和 `send_actions` 一样，
+只在 `INTERNAL` 失败或 hold 失败时出现），以及观测字段。租约被抢占时是 `refused`，`code` 为 `LEASE_PREEMPTED`。
+观测是 hold 之后读的，真机或仿真里机械臂这时可能还在稳定下来，所以观测里的 `ee_poses` 和 `errors` 可能差几毫米。
+
 第一条命令申请一个名为 `mcp` 的租约（见[命令仲裁](#命令仲裁)），配置设了 `envelope` 就带上。如果优先级更高的一方接管了机器人
 （`Priority.TAKEOVER`），下一条命令会报告被抢占并被拒绝，不会重新申请。
+
+#### 检查可达性
+
+`check_reachable` 在动之前问 IK 层：末端能不能放到目标位姿。用来选哪只臂，或在动之前去掉够不到的抓取、放置位姿。它属于
+`observe`，不动机器人，也不申请租约。只有机器人带有 `check_reachable` 的层（内置的 [`mink_ik`](#mink_ik内置-ik-层)）时才列出；
+驱动本身接受位姿的机器人在这里没有 IK 可问，调用返回 `INVALID_INPUT`。
+
+| 参数 | 默认 | 含义 |
+|---|---|---|
+| `targets` | 必填 | `{末端: [x, y, z, qx, qy, qz, qw]}`，和 `move_to_pose` 一样。没给的末端保持测得的位姿 |
+| `position_tolerance` | `0.01` | 米 |
+| `orientation_tolerance` | `0.1` | 弧度；`null` 表示判断 `reachable` 时不看姿态 |
+
+`data` 里有 `reachable`（给出的每个末端都可达）、`end_effectors`（`{末端: {reachable, position_m, orientation_rad}}`：解出的最接近的位姿和目标之差）
+和 `iterations`（跑了多少步 QP）。
+
+它只检查 IK 收不收敛，不查碰撞、不查路径，也不查机器人跟不跟得上，所以 `reachable` 不保证 `move_to_pose` 能到。它从当前关节位置开始解，
+在关节限位以内，结果和从这里出发的一次移动多半落在同一处（包括局部极小）：不可达就说明从这里 `move_to_pose` 多半会 `stalled`。
+它只从一个起点解一次；换一个手臂姿态，可能够得到这次够不到的目标。求解细节见 `MinkIkLayer.check_reachable`。
 
 ### 结果和错误码
 
@@ -1499,7 +1573,12 @@ mcp:
   image_quality: 80              # JPEG 质量 1-100（默认 80）
   depth_keep: 8                  # 留给 resources/read 的深度图张数，1-256（默认 8）
   envelope: {max_joint_step: 0.05}   # mcp 租约的限制；键和 claim(envelope=...) 相同
+  move_timeout_max: 15           # move_to_pose：timeout 最大值，秒，最多 600（默认 15）
+  move_max_linear_speed: 0.25    # move_to_pose：max_linear_speed 最大值，m/s，最多 2（默认 0.25）
+  move_max_angular_speed: 1.0    # move_to_pose：max_angular_speed 最大值，rad/s，最多 2π（默认 1）
 ```
+
+`move_to_pose` 的参数超过某个 `move_*` 上限时，调用被拒绝（`INVALID_INPUT`），不会自动降到上限。
 
 ### 在 Python 里用
 

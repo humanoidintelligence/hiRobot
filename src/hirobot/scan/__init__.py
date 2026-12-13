@@ -1,8 +1,9 @@
-"""``hirobot scan``: read-only detection of the host and of a Unitree robot on its network.
+"""``hirobot scan``: read-only detection of the host, its devices and the robots it reaches.
 
 :func:`scan` returns a JSON-ready dict (``version`` 1) with a ``host`` part
-(:func:`hirobot.scan.host.scan_host`) and a ``unitree`` part from the Unitree probe, which
-only subscribes to DDS topics and calls read-only RPCs. Nothing here sends a command or
+(:func:`hirobot.scan.host.scan_host`), a ``devices`` part (USB devices and network probes
+the driver manifests name, :mod:`hirobot.scan.devices`) and a ``unitree`` part from the
+Unitree probe, which only subscribes to DDS topics and calls read-only RPCs. Nothing here sends a command or
 changes a setting; what needs root comes back as ``host["suggestions"]``. Something the
 scan did not see is reported as not seen (``not_seen`` / ``None``), never as absent.
 :func:`summary` turns a report into a short text for people.
@@ -10,7 +11,7 @@ scan did not see is reported as not seen (``not_seen`` / ``None``), never as abs
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from hirobot.scan.host import scan_host
 
@@ -50,7 +51,8 @@ def pick_interface(host: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def scan(interface: Optional[str] = None, timeout: float = 2.0, unitree: bool = True) -> dict:
+def scan(interface: Optional[str] = None, timeout: float = 2.0, unitree: bool = True,
+         hosts: Sequence[str] = ()) -> dict:
     """Scan the host and, when a network card reaches one, a Unitree robot. Never raises.
 
     Args:
@@ -58,6 +60,9 @@ def scan(interface: Optional[str] = None, timeout: float = 2.0, unitree: bool = 
             address on 192.168.123.x.
         timeout: Seconds the Unitree probe listens for each topic.
         unitree: False skips the Unitree probe (``unitree["status"] == "skipped"``).
+        hosts: Addresses to try every network probe on (a UR controller, a DROID
+            server); each probe also tries its manifest's default address when a
+            network card is on that subnet.
     """
     try:
         host = scan_host()
@@ -78,7 +83,14 @@ def scan(interface: Optional[str] = None, timeout: float = 2.0, unitree: bool = 
             report_unitree = probe(nic, timeout)
         except Exception as exc:  # noqa: BLE001 - a failed probe is reported, not raised
             report_unitree = _unitree_stub(nic, "error", error=f"{type(exc).__name__}: {exc}")
-    return {"version": REPORT_VERSION, "host": host, "unitree": report_unitree}
+    try:
+        from hirobot.scan.devices import scan_devices
+
+        devices = scan_devices(hosts, host.get("interfaces") or [], timeout=min(timeout, 1.0))
+    except Exception as exc:  # noqa: BLE001 - scan_devices guards itself; this is a backstop
+        devices = {"usb": [], "network": [], "notes": [f"devices: {type(exc).__name__}: {exc}"]}
+    return {"version": REPORT_VERSION, "host": host, "devices": devices,
+            "unitree": report_unitree}
 
 
 def _yes(value: Any) -> str:
@@ -132,6 +144,27 @@ def summary(report: dict) -> str:
     devs = aud.get("devices") or []
     lines.append(f"Audio ({aud.get('source') or 'no source'}): " + (", ".join(
         f"{d['name']} (in {d['inputs']}, out {d['outputs']})" for d in devs) or "none seen"))
+
+    dev = report.get("devices") or {}
+    usb = dev.get("usb") or []
+    lines.append("Known USB devices:" + ("" if usb else " none"))
+    for d in usb:
+        maybe = " (maybe: a common chip)" if d.get("match") == "maybe" else ""
+        where = f" {', '.join(d['ports'])}" if d.get("ports") else ""
+        serial = f" serial {d['serial']}" if d.get("serial") else ""
+        lines.append(f"  {d['vid']}:{d['pid']} {d.get('what')}{maybe}{where}{serial} "
+                     f"-> {', '.join(d.get('drivers') or [])}")
+    for n in dev.get("network") or []:
+        line = f"{', '.join(n.get('drivers') or [])} at {n.get('host')}: {n.get('status')}"
+        if n.get("model"):
+            line += f", {n['model']}"
+        if n.get("error"):
+            line += f" ({n['error']})"
+        lines.append(line)
+        for c in n.get("candidates") or []:
+            lines.append(f"  candidate {c.get('config')} ({c.get('confidence')}): {c.get('why')}")
+        lines += [f"  note: {x}" for x in n.get("notes") or []]
+    lines += [f"Note: {x}" for x in dev.get("notes") or []]
 
     u = report.get("unitree") or {}
     status = u.get("status") or "?"
