@@ -23,7 +23,7 @@ The MCP server needs Python 3.10 or newer (the `mcp` SDK does) and the `mcp`
 extra, which also brings Pillow for the camera images:
 
 ```bash
-pip install -e '.[mcp]'
+pip install 'hirobot[mcp]'
 hirobot mcp --help
 ```
 
@@ -240,7 +240,7 @@ agent can look at. It needs the `sim` extra and the G1 model (see
 [Simulated G1](./setup/unitree.md#simulated-g1-no-robot)):
 
 ```bash
-pip install -e '.[sim,mcp]'
+pip install 'hirobot[sim,mcp]'
 claude mcp add hirobot-g1 -- hirobot mcp unitree_g1_mujoco
 ```
 
@@ -264,7 +264,7 @@ is the UR5e in MuJoCo with the `mink_ik` layer, which takes them. It needs
 Python 3.11+ and the UR5e model:
 
 ```bash
-pip install -e '.[sim,ik,mcp,assets]'
+pip install 'hirobot[sim,ik,mcp,assets]'
 hirobot assets fetch menagerie_universal_robots_ur5e
 claude mcp add hirobot-ik -- hirobot mcp examples/mcp/ur5e_mink_ik_sim.yaml
 ```
@@ -357,7 +357,7 @@ send, and a model can be wrong. Open `act` in stages.
 ## Troubleshooting
 
 **`hirobot mcp: the MCP server needs the mcp package`.** Install the extra
-with `pip install -e '.[mcp]'` on Python 3.10 or newer. On Python 3.9 the
+with `pip install 'hirobot[mcp]'` on Python 3.10 or newer. On Python 3.9 the
 extra skips `mcp`; use a newer Python.
 
 **The client shows no motion tools.** Only `observe` is on by default. Add

@@ -6,7 +6,7 @@
 
 [OpenMOSS](https://openmoss.ai) / [上海创智学院](https://www.sii.edu.cn/) / [复旦大学](https://www.fudan.edu.cn/)
 
-[English](./README.md) | **简体中文** · **文档：** [支持的机器人](docs/supported_robots.zh-CN.md) · [入门](docs/getting_started.zh-CN.md) · [设置指南](docs/setup/README.zh-CN.md) · [架构](docs/architecture.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
+[English](./README.md) | **简体中文** · **文档：** [支持的机器人](docs/supported_robots.zh-CN.md) · [入门](docs/getting_started.zh-CN.md) · [设置指南](docs/setup/README.zh-CN.md) · [架构](docs/architecture.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [PyPI](https://pypi.org/project/hirobot/)
 
 **配套项目：** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiUI](https://github.com/humanoidintelligence/hiUI)
 
@@ -174,9 +174,9 @@ hiRobot/
 **安装。** `.[all]` 装上所有可选功能（约 1 GB，不含 GPU 库）；只装核心（numpy、pydantic、pyyaml）约 70 MB：
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiRobot.git && cd hiRobot
-pip install -e '.[all]'          # 下面列的全部
-# 或者：pip install -e .         # 核心：接口、toy 驱动、安全门
+pip install 'hirobot[all]'       # 下面列的全部，从 PyPI 安装
+# 或者：pip install hirobot      # 核心：接口、toy 驱动、安全门
+# 从源码：git clone https://github.com/humanoidintelligence/hiRobot.git && pip install -e './hiRobot[all]'
 # extras：sim（MuJoCo 机器人）· assets（仿真模型）· record（LeRobot 数据集）· ik（mink_ik 层）
 #         · camera · video · audio · mcp（MCP 服务器）· dev
 hirobot info --config unitree_g1  # 一份配置描述的 embodiment（不需要机器人，不需要 GPU）
@@ -187,7 +187,7 @@ hirobot setup unitree_g1 --check  # 这台机器还缺什么（SDK、权限、�
 然后在查看器中打开：
 
 ```bash
-pip install -e '.[sim,assets]'
+pip install 'hirobot[sim,assets]'
 hirobot assets fetch unitree_g1
 hirobot sim unitree_g1_mujoco --viewer
 ```

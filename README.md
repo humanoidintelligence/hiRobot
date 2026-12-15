@@ -6,7 +6,7 @@
 
 [OpenMOSS Group](https://openmoss.ai) / [Shanghai Innovation Institute](https://www.sii.edu.cn/) / [Fudan University](https://www.fudan.edu.cn/en/)
 
-**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Supported robots](docs/supported_robots.md) · [Getting started](docs/getting_started.md) · [Setup guides](docs/setup/README.md) · [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+**English** | [简体中文](./README.zh-CN.md) · **Docs:** [Supported robots](docs/supported_robots.md) · [Getting started](docs/getting_started.md) · [Setup guides](docs/setup/README.md) · [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [PyPI](https://pypi.org/project/hirobot/)
 
 **Companions:** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiUI](https://github.com/humanoidintelligence/hiUI)
 
@@ -187,9 +187,9 @@ hiRobot/
 libraries); the core alone (numpy, pydantic, pyyaml) is about 70 MB:
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiRobot.git && cd hiRobot
-pip install -e '.[all]'          # everything below
-# or: pip install -e .           # core: interface, toy driver, safety gate
+pip install 'hirobot[all]'       # everything below, from PyPI
+# or: pip install hirobot        # core: interface, toy driver, safety gate
+# from source: git clone https://github.com/humanoidintelligence/hiRobot.git && pip install -e './hiRobot[all]'
 # extras: sim (MuJoCo robot) · assets (sim models) · record (LeRobot datasets) · ik (mink_ik layer)
 #         · camera · video · audio · mcp (MCP server) · dev
 hirobot info --config unitree_g1  # the embodiment a config describes (no robot, no GPU)
@@ -200,7 +200,7 @@ hirobot setup unitree_g1 --check  # what a robot needs here (SDKs, permissions, 
 the model ([details](docs/setup/unitree.md#5-mujoco-g1-optional)) and open it in the viewer:
 
 ```bash
-pip install -e '.[sim,assets]'
+pip install 'hirobot[sim,assets]'
 hirobot assets fetch unitree_g1
 hirobot sim unitree_g1_mujoco --viewer
 ```

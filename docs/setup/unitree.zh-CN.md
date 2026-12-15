@@ -130,7 +130,7 @@ G1 配置声明了一个 `head` 相机，`driver: {type: unitree_videohub}`。
 画面来自 PC2 上 Unitree 的 `videohub_pc4` 服务，走和本体相同的 DDS
 网卡，所以机器人上不需要额外运行任何程序。这个图像源只读取，因此
 在 `read_only` 下也能用。它需要 `opencv-python`
-（`pip install -e '.[camera]'`）。在机器人局域网内的一台台式机上实测：每秒约
+（`pip install 'hirobot[camera]'`）。在机器人局域网内的一台台式机上实测：每秒约
 24 个新帧，帧龄中位数 21 ms。如果 `connect()` 后 3 s 内相机没有给出任何帧，
 会记录一条警告，`images` 中不含 `head`，直到有帧到达；本体照常工作。
 
@@ -142,7 +142,7 @@ H1 没有 videohub 服务。它头部的 RealSense D435i 由 Unitree 的
 （Unitree avp_teleoperate / xr_teleoperate 中的 `image_server.py`）。
 `unitree_h1` 和 `unitree_h1_inspire` 配置声明了一个 `head` 相机，
 `driver: {type: unitree_image_server, address: tcp://192.168.123.162:5555}`
-（PC2，1280x720），H1 上由 avp_teleoperate 在这里运行该服务器。这个图像源只订阅，所以在 `read_only` 下也能用。它需要 `opencv-python` 和 `pyzmq`（`pip install -e '.[camera]'`）。
+（PC2，1280x720），H1 上由 avp_teleoperate 在这里运行该服务器。这个图像源只订阅，所以在 `read_only` 下也能用。它需要 `opencv-python` 和 `pyzmq`（`pip install 'hirobot[camera]'`）。
 
 如果相机插在另一台计算机上，或者那台计算机上没有图像
 服务器，就在那里运行 `scripts/camera_image_server.py`。它只需要 Python 3.8+、
@@ -511,7 +511,7 @@ skill 还没有在机器人上运行过，先在机器人吊起的状态下尝�
 `hirobot assets list` 列出其他可下载的模型：
 
 ```bash
-pip install -e '.[sim,assets]'   # mujoco、huggingface_hub
+pip install 'hirobot[sim,assets]'   # mujoco、huggingface_hub
 hirobot assets fetch unitree_g1  # 下载到 ~/.cache/hirobot/assets/unitree_ros/robots/g1_description
 ```
 

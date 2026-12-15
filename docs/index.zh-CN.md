@@ -17,9 +17,9 @@ hiRobot 为模型和 agent 提供一种统一的方式来观测和控制机器�
 ## 安装
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiRobot.git && cd hiRobot
-pip install -e '.[all]'          # 所有可选功能，约 1 GB，不含 GPU 库
-# 或者：pip install -e .         # 核心：接口、toy 驱动、安全门
+pip install 'hirobot[all]'       # 所有可选功能，约 1 GB，不含 GPU 库
+# 或者：pip install hirobot      # 核心：接口、toy 驱动、安全门
+# 从源码：git clone https://github.com/humanoidintelligence/hiRobot.git && pip install -e './hiRobot[all]'
 hirobot info --config unitree_g1  # 一份配置描述的 embodiment（不需要机器人，不需要 GPU）
 hirobot setup unitree_g1 --check  # 这台机器还缺什么（SDK、权限、网络）
 ```
@@ -29,7 +29,7 @@ hirobot setup unitree_g1 --check  # 这台机器还缺什么（SDK、权限、�
 先在 MuJoCo G1 上调试控制代码（需要 Python 3.10+）：
 
 ```bash
-pip install -e '.[sim,assets]'
+pip install 'hirobot[sim,assets]'
 hirobot assets fetch unitree_g1
 hirobot sim unitree_g1_mujoco --viewer
 ```

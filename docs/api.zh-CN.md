@@ -1411,7 +1411,7 @@ answers 或型号名有误）；2 已写入但只读检查失败（文件保留�
 
 怎样接入客户端、在仿真里第一次跑通、在真机上安全使用：见 [MCP 指南](./mcp.zh-CN.md)。
 
-`pip install -e '.[mcp]'`（`mcp` SDK，要 Python 3.10+，以及 Pillow）把一台机器人作为
+`pip install 'hirobot[mcp]'`（`mcp` SDK，要 Python 3.10+，以及 Pillow）把一台机器人作为
 [MCP](https://modelcontextprotocol.io) 服务器提供出来，让 LLM agent 或任何 MCP 客户端调用它的观测和命令工具。这些工具就是
 下面的机器人接口，不多做事：每条命令都经过机器人的 `send_action`、它的 `SafetyGate` 和一个命令租约。控制循环留在调用工具的一方。
 

@@ -20,7 +20,7 @@
 MCP 服务器要 Python 3.10 或更新版本（`mcp` SDK 的要求）和 `mcp` 这个 extra，它同时装上用于相机图像的 Pillow：
 
 ```bash
-pip install -e '.[mcp]'
+pip install 'hirobot[mcp]'
 hirobot mcp --help
 ```
 
@@ -207,7 +207,7 @@ MuJoCo 里的 G1 有头部相机，所以 `get_observation` 还返回一张 agen
 G1 模型（见[仿真 G1](./setup/unitree.zh-CN.md#仿真-g1无机器人)）：
 
 ```bash
-pip install -e '.[sim,mcp]'
+pip install 'hirobot[sim,mcp]'
 claude mcp add hirobot-g1 -- hirobot mcp unitree_g1_mujoco
 ```
 
@@ -224,7 +224,7 @@ claude mcp add hirobot-g1 -- hirobot mcp unitree_g1_mujoco
 UR5e 加 `mink_ik` 层，接受这种目标。需要 Python 3.11+ 和 UR5e 模型：
 
 ```bash
-pip install -e '.[sim,ik,mcp,assets]'
+pip install 'hirobot[sim,ik,mcp,assets]'
 hirobot assets fetch menagerie_universal_robots_ur5e
 claude mcp add hirobot-ik -- hirobot mcp examples/mcp/ur5e_mink_ik_sim.yaml
 ```
@@ -294,7 +294,7 @@ MCP 服务器不增加通往硬件的新路径：agent 的动作和其他程序�
 ## 常见问题
 
 **`hirobot mcp: the MCP server needs the mcp package`。** 在 Python 3.10 或更新版本上用
-`pip install -e '.[mcp]'` 安装这个 extra。在 Python 3.9 上这个 extra 会跳过 `mcp`；换更新的 Python。
+`pip install 'hirobot[mcp]'` 安装这个 extra。在 Python 3.9 上这个 extra 会跳过 `mcp`；换更新的 Python。
 
 **客户端没有运动工具。** 默认只开放 `observe`。在命令里加 `--tools observe act`，或在配置里写
 `mcp: tools: [observe, act]`。调用一个没开放的工具会返回

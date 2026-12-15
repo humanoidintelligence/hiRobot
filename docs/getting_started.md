@@ -16,7 +16,7 @@ the results of a real run, is in
 [unitree_sdk2_python](https://github.com/unitreerobotics/unitree_sdk2_python),
 plug the robot in over Ethernet, and put the host NIC on `192.168.123.x`
 ([network](setup/unitree.md#2-network)). For the rehearsal in step 4, also
-`pip install -e '.[sim]'` and fetch the G1 model
+`pip install 'hirobot[sim]'` and fetch the G1 model
 ([MuJoCo setup](setup/unitree.md#5-mujoco-g1-optional)).
 
 **2. Write a local config.** Start it with `defaults: [unitree_g1]`, so the
@@ -95,7 +95,7 @@ such as Claude Code; its commands still pass the `SafetyGate` and a command leas
 It needs Python 3.10+:
 
 ```bash
-pip install -e '.[mcp]'
+pip install 'hirobot[mcp]'
 claude mcp add hirobot -- hirobot mcp ur_ur5e --tools observe act
 ```
 

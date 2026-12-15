@@ -44,7 +44,7 @@ python3 -m zipfile -e gdk_device_installer/genie_msgs_pb-0.8.0-py3-none-any.whl 
 Install hiRobot without dependencies, so the system packages stay as they are:
 
 ```bash
-/usr/bin/python3 -m pip install --user --no-deps <path to hiRobot>
+/usr/bin/python3 -m pip install --user --no-deps hirobot   # or <path to hiRobot> offline
 ```
 
 Running from a source copy with `PYTHONPATH=<hiRobot>/src` works too.

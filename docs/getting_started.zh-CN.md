@@ -13,7 +13,7 @@ README [快速开始](../README.zh-CN.md#快速开始)之后的内容：真实 U
 [unitree_sdk2_python](https://github.com/unitreerobotics/unitree_sdk2_python)，
 用网线连接机器人，把主机网卡设在 `192.168.123.x`
 （[网络](setup/unitree.zh-CN.md#2-网络)）。第 4 步的预演还要
-`pip install -e '.[sim]'` 并获取 G1 模型
+`pip install 'hirobot[sim]'` 并获取 G1 模型
 （[MuJoCo 设置](setup/unitree.zh-CN.md#5-mujocog1可选)）。
 
 **2. 写一份本地配置。** 以 `defaults: [unitree_g1]` 开头，这样关节、摄像头和音频都来自内置配置，
@@ -82,7 +82,7 @@ robot.disconnect()
 LLM agent；它的命令仍然经过 `SafetyGate` 和命令租约。需要 Python 3.10+：
 
 ```bash
-pip install -e '.[mcp]'
+pip install 'hirobot[mcp]'
 claude mcp add hirobot -- hirobot mcp ur_ur5e --tools observe act
 ```
 

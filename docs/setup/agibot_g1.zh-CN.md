@@ -39,7 +39,7 @@ python3 -m zipfile -e gdk_device_installer/genie_msgs_pb-0.8.0-py3-none-any.whl 
 不带依赖安装 hiRobot，让系统包保持原样：
 
 ```bash
-/usr/bin/python3 -m pip install --user --no-deps <path to hiRobot>
+/usr/bin/python3 -m pip install --user --no-deps hirobot   # 离线时用 <path to hiRobot>
 ```
 
 也可以用 `PYTHONPATH=<hiRobot>/src` 从源码副本运行。

@@ -20,9 +20,9 @@ underneath. Control code written once runs on every robot that has a driver.
 ## Install
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiRobot.git && cd hiRobot
-pip install -e '.[all]'          # every optional feature, about 1 GB, no GPU libraries
-# or: pip install -e .           # core: interface, toy driver, safety gate
+pip install 'hirobot[all]'       # every optional feature, about 1 GB, no GPU libraries
+# or: pip install hirobot        # core: interface, toy driver, safety gate
+# from source: git clone https://github.com/humanoidintelligence/hiRobot.git && pip install -e './hiRobot[all]'
 hirobot info --config unitree_g1  # the embodiment a config describes (no robot, no GPU)
 hirobot setup unitree_g1 --check  # what a robot needs here (SDKs, permissions, network)
 ```
@@ -32,7 +32,7 @@ hirobot setup unitree_g1 --check  # what a robot needs here (SDKs, permissions, 
 Debug control code on a MuJoCo G1 first (Python 3.10+):
 
 ```bash
-pip install -e '.[sim,assets]'
+pip install 'hirobot[sim,assets]'
 hirobot assets fetch unitree_g1
 hirobot sim unitree_g1_mujoco --viewer
 ```

@@ -1667,7 +1667,7 @@ Check the written file before the first commanded motion: see the
 
 How to connect a client, a first run in simulation and safe use on a real robot: [MCP guide](./mcp.md).
 
-`pip install -e '.[mcp]'` (the `mcp` SDK, Python 3.10+, and Pillow) serves a
+`pip install 'hirobot[mcp]'` (the `mcp` SDK, Python 3.10+, and Pillow) serves a
 robot as an [MCP](https://modelcontextprotocol.io) server, so an LLM agent or
 any MCP client can call its observation and command tools. The tools are the
 robot API below them, nothing more: every command goes through the robot's

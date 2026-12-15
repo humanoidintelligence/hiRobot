@@ -141,7 +141,7 @@ stream) and `stamps["head"]` (receive time on `time.monotonic()` and frame numbe
 The frames come from Unitree's `videohub_pc4` service on PC2, over the same DDS
 NIC as the body, so nothing extra runs on the robot. The source only reads, so
 it also works in `read_only`. It needs `opencv-python`
-(`pip install -e '.[camera]'`). Measured from a desktop on the robot LAN: about
+(`pip install 'hirobot[camera]'`). Measured from a desktop on the robot LAN: about
 24 new frames/s, median frame age 21 ms. If the camera gives no frame within 3 s
 of `connect()`, a warning is logged and `images` lacks `head` until frames
 arrive; the body keeps working.
@@ -154,7 +154,7 @@ into and publishes each colour frame as one JPEG over ZeroMQ PUB on port 5555
 (`image_server.py` in Unitree's avp_teleoperate / xr_teleoperate). The
 `unitree_h1` and `unitree_h1_inspire` configs declare a `head` camera with
 `driver: {type: unitree_image_server, address: tcp://192.168.123.162:5555}`
-(PC2, 1280x720), where avp_teleoperate runs the server on the H1. The source only subscribes, so it works in `read_only`. It needs `opencv-python` and `pyzmq` (`pip install -e '.[camera]'`).
+(PC2, 1280x720), where avp_teleoperate runs the server on the H1. The source only subscribes, so it works in `read_only`. It needs `opencv-python` and `pyzmq` (`pip install 'hirobot[camera]'`).
 
 If the camera is plugged into another computer, or that computer has no image
 server, run `scripts/camera_image_server.py` there. It needs only Python 3.8+,
@@ -531,7 +531,7 @@ unchanged, from the Hugging Face dataset `humanoidintelligence/hirobot-assets`;
 `hirobot assets list` shows what else is there:
 
 ```bash
-pip install -e '.[sim,assets]'   # mujoco, huggingface_hub
+pip install 'hirobot[sim,assets]'   # mujoco, huggingface_hub
 hirobot assets fetch unitree_g1  # into ~/.cache/hirobot/assets/unitree_ros/robots/g1_description
 ```
 
