@@ -218,8 +218,7 @@ robot.disconnect()
 3D 模型、相机、关节曲线和健康状态。它的滑条、技能和停止按钮和你自己的代码一样经过命令租约和安全门。
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
-pip install -e '.[camera]'
+pip install 'hiui[camera]'
 hiui --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
 ```
 

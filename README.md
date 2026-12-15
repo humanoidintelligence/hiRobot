@@ -234,8 +234,7 @@ config, sim or real: 3D model, cameras, joint charts and health. Its sliders, sk
 button go through the same lease and safety gate as your own code.
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
-pip install -e '.[camera]'
+pip install 'hiui[camera]'
 hiui --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
 ```
 
