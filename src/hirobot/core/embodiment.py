@@ -39,7 +39,7 @@ class Joint(BaseModel):
             known: ``warn`` is where a monitor should flag the joint as hot,
             ``shutdown`` where it is unsafe to keep commanding it. Both are
             positive and ``warn <= shutdown``. hiRobot does not refuse commands
-            at ``warn``; it is the threshold a monitor (e.g. hiAPP) reads, while
+            at ``warn``; it is the threshold a monitor (e.g. hiUI) reads, while
             ``shutdown`` is the default the hardware gate's ``max_joint_temperature``
             falls back to.
         axis: Unit vector the joint turns about, in the frame of the link the
@@ -493,7 +493,7 @@ class Embodiment(BaseModel):
             commanding; the warning fires at a *higher* charge than shutdown, so
             ``warn >= shutdown`` and both are within 0-100. hiRobot does not
             refuse commands at ``warn``; it is the threshold a monitor (e.g.
-            hiAPP) reads, while ``shutdown`` is the default the hardware gate's
+            hiUI) reads, while ``shutdown`` is the default the hardware gate's
             ``min_battery_soc`` falls back to.
         model: The model file of the robot's one body (:class:`ModelRef`), or
             ``None`` when the robot has more than one body or its body file has

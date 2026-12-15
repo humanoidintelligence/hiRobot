@@ -46,7 +46,7 @@ callouts:
 sass:
   quiet_deps: true
   silence_deprecations: [import, global-builtin, color-functions]
-    # _sass/ (custom/custom.scss) is here, not in the source; relative to the source (docs/).
+  # _sass/ (custom/custom.scss) is here, not in the source; relative to the source (docs/).
   load_paths: [../.github/docs-site/_sass]
 
 # _plugins/ is here too; relative to where jekyll runs (the repo root, see build.sh).

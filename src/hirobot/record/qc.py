@@ -3,7 +3,7 @@
 One JSON object per line, appended, never rewritten; the data itself is not
 changed. The recorder adds one ``"source": "auto"`` line per episode when it
 saves it (the flags it found, ``verdict`` ``"FAIL"`` with flags, else
-``"PASS"``); a reviewer (hiApp, a script) adds ``"source": "human"`` lines with
+``"PASS"``); a reviewer (hiUI, a script) adds ``"source": "human"`` lines with
 :func:`append_verdict`. Readers merge them: a later human line overrides the
 earlier ones and the automatic one.
 

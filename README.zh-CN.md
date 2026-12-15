@@ -8,7 +8,7 @@
 
 [English](./README.md) | **简体中文** · **文档：** [支持的机器人](docs/supported_robots.zh-CN.md) · [入门](docs/getting_started.zh-CN.md) · [设置指南](docs/setup/README.zh-CN.md) · [架构](docs/architecture.zh-CN.md) · [API 参考](docs/api.zh-CN.md) · [MCP](docs/mcp.zh-CN.md) · [更新日志](CHANGELOG.zh-CN.md) · [贡献指南](CONTRIBUTING.md)
 
-**配套项目：** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiApp](https://github.com/humanoidintelligence/hiApp)
+**配套项目：** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiUI](https://github.com/humanoidintelligence/hiUI)
 
 <!-- hardware-gallery:start -->
 
@@ -214,18 +214,18 @@ robot.disconnect()
 仿真器每次 `send_action` 推进一步，所以循环不需要计时器；在真机上，要按 `robot.embodiment.control_hz`
 控制节奏。其他 `*_mujoco` 配置（UR5e、PiPER、WidowX 250S 等）见[仿真机器人](docs/supported_robots.zh-CN.md#仿真机器人)。
 
-**在浏览器里查看。** [hiApp](https://github.com/humanoidintelligence/hiApp) 能显示任何配置，仿真和真机都行：
+**在浏览器里查看。** [hiUI](https://github.com/humanoidintelligence/hiUI) 能显示任何配置，仿真和真机都行：
 3D 模型、相机、关节曲线和健康状态。它的滑条、技能和停止按钮和你自己的代码一样经过命令租约和安全门。
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
-hiapp --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
+hiui --config unitree_g1_mujoco       # 打开 http://127.0.0.1:8600/
 ```
 
-远程访问的方法见 hiApp 的 README。
+远程访问的方法见 hiUI 的 README。
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-zh-dark.png"><img src="assets/hiapp/overview-zh-light.png" alt="hiApp 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiui/overview-zh-dark.png"><img src="assets/hiui/overview-zh-light.png" alt="hiUI 首页，仿真 Unitree G1：3D 模型、基座姿态和关节滑条、头部相机"></picture>
 
 ## 下一步
 

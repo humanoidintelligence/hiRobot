@@ -22,7 +22,7 @@ def _bare_body(tmp_path, battery_soc_limit=None):
     """A single-body config; ``make_robot`` returns the driver directly, whose
     embodiment is rebuilt by ``_own_embodiment`` in build.py. That rebuild must carry
     ``battery_soc_limit`` through, or a bare-body robot drops it (the G1 / UR configs
-    hiAPP monitors resolve to a bare body)."""
+    hiUI monitors resolve to a bare body)."""
     body = dict(BODY)
     if battery_soc_limit is not None:
         body["battery_soc_limit"] = battery_soc_limit
@@ -80,7 +80,7 @@ def test_config_parses_battery_soc_limit(tmp_path):
 
 def test_bare_body_robot_keeps_battery_soc_limit(tmp_path):
     # make_robot(<bare body>) returns the driver, whose embodiment is rebuilt by
-    # build._own_embodiment; it must carry battery_soc_limit through so hiAPP can read it.
+    # build._own_embodiment; it must carry battery_soc_limit through so hiUI can read it.
     robot = make_robot(_bare_body(tmp_path, battery_soc_limit=[20, 10]))
     assert not isinstance(robot, RobotAssembly)
     assert robot.embodiment.battery_soc_limit == (20.0, 10.0)

@@ -8,7 +8,7 @@
 
 **English** | [简体中文](./README.zh-CN.md) · **Docs:** [Supported robots](docs/supported_robots.md) · [Getting started](docs/getting_started.md) · [Setup guides](docs/setup/README.md) · [Architecture](docs/architecture.md) · [API reference](docs/api.md) · [MCP](docs/mcp.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-**Companions:** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiApp](https://github.com/humanoidintelligence/hiApp)
+**Companions:** [hiWBC](https://github.com/humanoidintelligence/hiWBC) · [hiVLA](https://github.com/humanoidintelligence/hiVLA) · [hiTool](https://github.com/humanoidintelligence/hiTool) · [hiAgent](https://github.com/humanoidintelligence/hiAgent) · [hiUI](https://github.com/humanoidintelligence/hiUI)
 
 <!-- hardware-gallery:start -->
 
@@ -229,19 +229,19 @@ A simulator steps once per `send_action`, so the loop needs no timer; on a real
 robot, pace it at `robot.embodiment.control_hz`. Other `*_mujoco` configs (UR5e,
 PiPER, WidowX 250S, ...) are listed under [Sim robots](docs/supported_robots.md#sim-robots).
 
-**Watch it in a browser.** [hiApp](https://github.com/humanoidintelligence/hiApp) shows any
+**Watch it in a browser.** [hiUI](https://github.com/humanoidintelligence/hiUI) shows any
 config, sim or real: 3D model, cameras, joint charts and health. Its sliders, skills and stop
 button go through the same lease and safety gate as your own code.
 
 ```bash
-git clone https://github.com/humanoidintelligence/hiApp.git && cd hiApp
+git clone https://github.com/humanoidintelligence/hiUI.git && cd hiUI
 pip install -e '.[camera]'
-hiapp --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
+hiui --config unitree_g1_mujoco       # opens http://127.0.0.1:8600/
 ```
 
-Remote access is covered in hiApp's README.
+Remote access is covered in hiUI's README.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiapp/overview-en-dark.png"><img src="assets/hiapp/overview-en-light.png" alt="hiApp home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/hiui/overview-en-dark.png"><img src="assets/hiui/overview-en-light.png" alt="hiUI home page on a simulated Unitree G1: 3D model, base attitude and joint sliders, head camera"></picture>
 
 ## Next steps
 
