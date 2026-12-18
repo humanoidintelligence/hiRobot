@@ -1,0 +1,23 @@
+# Fourier GR2 (29 DoF) in MuJoCo, no hardware needed.
+#
+# The whole robot fourier_gr2 in the shared simulation (sim:): the body from its
+# device file's model: (body/fourier/gr2.yaml: Fourier's gr2v3_8_7 MJCF, which has no
+# actuators, so the simulation adds a PD motor per joint with the file's gains), the
+# head camera rendered from its mount. The MJCF's root has no free joint: the robot
+# hangs fixed in the world, as on a gantry, and does not stand or fall. Fetch the
+# model first:
+#
+#   hirobot assets fetch fourier_gr2
+#
+# hiRobot has no GR2 driver yet: make_robot("fourier_gr2_mujoco", sim=False) builds
+# the toy body.
+
+defaults: [robots/fourier_gr2]
+
+sim:
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 2.0
+safety:
+  # Each joint's own range, from its position_limit in body/fourier/gr2.yaml (the
+  # MJCF's joint ranges).
+  joint_limit: embodiment

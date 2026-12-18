@@ -1,0 +1,26 @@
+# UR5e with a Sharpa Wave left hand (22 joints) on the tool flange: 28 joints.
+#
+# The left-hand twin of ur_ur5e_sharpa (the right hand): the same arm, gains and placement.
+# Joints 6-27 are the fingers in the order of the SDK's joint vector
+# (end_effector/sharpa/wave_left). On hardware:
+#
+#   make_robot("ur_ur5e_sharpa_left", overrides={
+#       "body": {"driver": {"type": "ur_rtde", "ip": "192.168.1.102"}}})
+#
+# In the simulation (ur_ur5e_sharpa_left_mujoco) the body's model: is Menagerie's UR5e with
+# sharpa_wave/left_hand.xml attached to its attachment_site
+# (menagerie/sharpa_wave/ur5e_sharpa_left_hirobot.xml; `hirobot assets fetch
+# menagerie_sharpa_wave`). Menagerie gives both hands the same kp and dampratio, so the finger
+# gains are those of ur_ur5e_sharpa. The left hand sits on the flange exactly as the right one
+# does; there is no adapter plate in the model.
+
+defaults: [robots/ur_ur5e_sharpa]
+
+assembly:
+  name: ur5e-sharpa-left
+  parts:
+    body:
+      overrides:
+        model:
+          mjcf: ~/.cache/hirobot/assets/menagerie/sharpa_wave/ur5e_sharpa_left_hirobot.xml
+    hand: {from: end_effector/sharpa/wave_left}

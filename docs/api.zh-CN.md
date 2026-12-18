@@ -266,7 +266,7 @@ layers:
 
 | 键 | 默认值 | 含义 |
 |---|---|---|
-| `model` | 仿真的模型 | MJCF 路径（展开 `~`），或某个配置的名字 / 路径，该配置唯一的本体带 `model: mjcf:`。不给时，层在 `connect()` 时用下面仿真机器人的 MuJoCo 模型；真机必须给 |
+| `model` | 仿真的模型 | MJCF 路径（展开 `~`），或某个配置的名字 / 路径，该配置唯一的本体带 `model: mjcf:`。不给时，层在 `connect()` 时用下面仿真机器人的 MuJoCo 模型（`robot.model`）：组装体在同一个仿真世界里（`sim:`）时就是合并后的世界模型，所以根上一个层能解每条臂（`frames: {left/ee: {name: left/fr3_link7}}`）。真机必须给 |
 | `frames` | 每个带 `frame` 的末端 | 末端名 -> MJCF body、site 或 geom 的 `{name, type}` |
 | `dt` | 一个控制周期 | 一次 `send_action` 积分的秒数 |
 | `iterations` | `3` | 每次 `send_action` 的 QP 步数 |
@@ -424,6 +424,7 @@ maintainers: []
 | `floating_base` | `bool` | `True` | 机器人有可移动的基座（IMU / 基座状态） |
 | `end_effectors` | `List[EndEffector]` | `[]` | 任务空间坐标系、手和夹爪 |
 | `cameras` | `List[Camera]` | `[]` | 相机流 |
+| `force_sensors` | `List[ForceSensor]` | `[]` | 力 / 力矩和触觉传感器，来自本体和末端设备文件的 `force_sensors:`。见 [`ForceSensor`](#forcesensor) |
 | `microphones` | `List[AudioDevice]` | `[]` | 麦克风 |
 | `speakers` | `List[AudioDevice]` | `[]` | 扬声器 |
 | `battery_soc_limit` | `(warn, shutdown)` 或 `None` | `None` | 电池电量（百分比）：`warn` 是监控该标为电量低的值，`shutdown` 是不能再继续命令的值。两档都在 0-100 内，`warn >= shutdown`。`safety:` 没写 `min_battery_soc` 时安全门用 `shutdown` |
@@ -472,6 +473,46 @@ maintainers: []
 
 `EmbodimentKind` 是字符串枚举，取值 `HUMANOID = "humanoid"` 和 `ARM = "arm"`。
 
+### `ForceSensor`
+
+设备文件 `force_sensors:` 列表里的一个传感器。本体的保留原名；末端的在整机里叫
+`<末端名>_<name>`（`left_hand_pressure`）；子机器人的加 `<part>/` 前缀。读数按这个名字进
+`Observation.wrench` 或 `Observation.tactile`，读数的时间戳进 `stamps[名字]`。
+
+```yaml
+# body/ur/ur5e.yaml
+force_sensors:
+  - {name: tcp_force, kind: wrench, link: wrist_3_link, reference: base}
+# 夹爪的设备文件
+force_sensors:
+  - name: tips
+    kind: tactile
+    units: N
+    labels: [left, right]
+    sim:                       # MuJoCo：每个值一个 touch 球
+      - {link: left_pad, pos: [0, 0, 0.01], radius: 0.01}
+      - {link: right_pad, pos: [0, 0, 0.01], radius: 0.01}
+```
+
+| 字段 | 类型 | 含义 |
+|---|---|---|
+| `name` | `str` | 读数的键 |
+| `kind` | `"wrench"` 或 `"tactile"` | `wrench`：`[fx, fy, fz, tx, ty, tz]`（N、N·m），形状 `[6]`。`tactile`：形状为 `shape`、单位为 `units` 的数组 |
+| `link`、`pos`、`quat` | `str`、m、`[x, y, z, w]` | 传感器装在哪，同相机的 mount。末端的传感器没写 `link` 时装在末端的安装 link 上 |
+| `reference` | `"sensor"`（默认）或 `"base"` | wrench 所在坐标系：传感器自身，或机器人 base 系（UR 的 TCP 力就在 base 系） |
+| `shape`、`units` | `List[int]`、`"N"` / `"kPa"` / `"raw"` | 触觉读数的形状和单位（`raw`：厂商原始计数，默认） |
+| `range`、`force_range`、`torque_range` | `(lo, hi)` | 数值通常的范围，供显示用：触觉值、wrench 的力（N）和力矩（N·m） |
+| `layout` | `List[TactileRegion]` | 触觉阵列的分区，供绘制：`name`、`index` `(行, 起, 止)`（取 `reading[行, 起:止]`）、`grid` `(rows, cols)`、`at` `(x, y)`（0–1，设备示意图上的位置） |
+| `mirror_of` | `str` 或 `None` | 用另一个传感器的 `layout` 镜像绘制（一对手的另一只） |
+| `labels` | `List[str]` 或 `None` | 平铺 `(N,)` 读数每个值的名字 |
+| `rate_hz` | `float` 或 `None` | 新读数的标称频率 |
+| `sim` | `List[TactileSite]` | 仿真里的触觉值：每个 site（`link`、`pos`、`radius`）一个 MuJoCo `touch` 传感器，按顺序；此时 `shape` 为 `[len(sim)]` |
+
+**仿真里。** `mujoco` 驱动给每个有 `link` 的 wrench 加一个 site 和 `force` + `torque`
+传感器，给 `sim:` 的每项加一个 `touch` 球；其他传感器不填。仿真的 wrench 是本体子树（工具及其接触的东西）
+对传感器的作用力：静止挂着的 2 kg 工具在 z 朝上的坐标系里 `fz` 约为 -19.6 N。没去皮的真实六维力传感器读数一样；
+UR 控制器会减去示教器上设的负载。只要接触力就减去一次无接触时的读数。`touch` 值是球内接触的法向力之和（N）。
+
 ## Observation, Action, ActionChunk, ControlMode
 
 `hirobot.core.types`。接受 numpy 数组的 pydantic 模型。每个可选字段默认为 `None` 或 `{}`，所以驱动只需填写
@@ -514,11 +555,13 @@ maintainers: []
 | `base_frame` | `str` or `None` | `base_position` 和 `base_orientation` 所在的坐标系，取 `hirobot.core.types.BASE_FRAMES` 之一：`"world"`（仿真真值，不漂）或 `"odom"`（连续的里程计，会随时间漂移，同 ROS REP 105）。驱动不报告位置时为 `None`。不进特征向量 |
 | `ee_poses` | `Dict[str, (7,)]` | 机械臂 / 任务空间驱动；机器人基座坐标系下的 `[x, y, z, qx, qy, qz, qw]`。驱动负责转换其 SDK 的形式（Franka 的 4x4 `O_T_EE`、UR 的轴角） |
 | `gripper` | `Dict[str, float]` | 带夹爪的机器人：每个末端执行器测得的开度，取值 [0, 1]，0 为闭合、1 为张开（与 `Action.gripper` 同一标度）。由本体驱动填，或由夹爪自己的末端执行器驱动（`opening` 接口）填 |
+| `wrench` | `Dict[str, (6,) float64]` | `kind: wrench` 的力传感器：`[fx, fy, fz, tx, ty, tz]`（N、N·m），坐标系由传感器的 `reference` 决定；未知处为 NaN。`ur_rtde`（`tcp_force`）、`mujoco` |
+| `tactile` | `Dict[str, float32 数组]` | `kind: tactile` 的力传感器，形状和单位按声明；设备不填的格子为 NaN。Dex3（`<hand>_pressure`，`(9, 12)` raw）、Inspire（`<hand>_force`，`(6,)` raw）、`mujoco`（`sim:` 的 site，N） |
 | `images` | `Dict[str, HxWxC uint8]` | 相机，以 `Camera.name` 为键 |
 | `depth` | `Dict[str, HxW float32]` | 设置了 `depth: true` 的相机：与 `images[name]` 配准的深度（米，尺寸相同、像素一一对应），无读数处为 0 |
 | `stamps` | `Dict[str, Stamp]` | 每个驱动都设 `stamps["body"]`；给了 `base_position` 的驱动还设 `stamps["odom"]`（里程计和本体状态一起读到时，如仿真，就等于 `stamps["body"]`）；手、单独话题的夹爪和相机按自己的名字加上（组里是 `left/body` 等）。`Stamp(t, seq)`：`t` 是这次读数到达的时间，在 `robot.now()` 上；`seq` 是这个源的第几次读数，从 1 开始。某一路有多旧：`robot.now() - obs.stamps[name].t`；同一帧再次读到时 `seq` 不变。`hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` 列出比 `max_age`（秒，或按源给）旧的源，默认是 3 个标称周期（`Camera.fps`、`control_hz`） |
 | `instruction` | `str` or `None` | 给 VLA 的任务指令 |
-| `extra` | `Dict[str, Any]` | 驱动特有的信号（触觉、原始状态……）；仿真里还有本体 `model.sensors` 指定的传感器（`extra["head_angular_velocity"]`：Beni 的头部陀螺，`(3,)`，rad/s，头部 IMU 坐标系） |
+| `extra` | `Dict[str, Any]` | 驱动特有的信号（原始状态、电机电流……）；仿真里还有本体 `model.sensors` 指定的传感器（`extra["head_angular_velocity"]`：Beni 的头部陀螺，`(3,)`，rad/s，头部 IMU 坐标系） |
 
 `reset()` 不把里程计清零：`"odom"` 位姿在它前后保持连续，需要发现跳变的调用方自己检测。
 `Action.base_target`（`BASE_POSE`）和 `base_position` 在同一个坐标系。assembly 里只有一个浮动基座部件时，
@@ -943,6 +986,8 @@ robot = make_robot("examples/lab_two_cells.yaml")   # 两个 cell，每个各两
 | 错误 | 某个部件读取或发送失败，或报告了 `fault`，assembly 就让其他所有部件保持，并进入自己的故障状态。此后 `send_action` 抛出 `RobotFaultError`，直到 `reset()` |
 | 租约 | 部件是带自己[命令租约](#命令仲裁)的 `Robot`，所以 `robot.claim(name, parts=["left"])` 只持有那个部件（嵌套的用 `parts=["cell_a/left"]`）；不相交的部件各自独立 claim，路径重叠抛 `RobotBusyError`。直接对已被持有的部件调用抛 `RobotBusyError`。部件自己的线程（全身控制器）仍能指挥它的内层机器人 |
 | `part(path)` | 只读视图：`embodiment`、`action_modes`、`simulated`、`fault`、`get_observation()`、`get_status()`、`layer`。layer 把 `part()` 转给下面的机器人。`path` 是 `embodiment.parts` 的 key（`""` 是根，除外） |
+| `part_frame(path)` | 部件 `path` 的基座坐标系在组装体坐标系里的位姿 `[x, y, z, qx, qy, qz, qw]`：它的 `placement:`，嵌套路径逐级组合；移动部件位置未知时为 `None`。部件不存在抛 `KeyError`。layer 会转发 |
+| `model` | 在同一个仿真世界里（`sim:`）时是世界的 `mujoco.MjModel`，名字带前缀（`left/joint1`）；否则为 `None`（真机、部件在不同世界里、`connect()` 之前）。只读，不要改。layer 会转发 |
 | `part(path).layer` | 根配置正好放在这个部件上的 layer（`layers: [{type: ..., part: <path>}]`），没有则 `None`（更深的部件也是 `None`）。只读的 `LayerView`：`type`（配置里的字符串，如 `"wbc"`）、`action_modes`、`direct_joints`（部件自己的名字，不带 `<part>/` 前缀）、`motion_spaces`、`cartesian_targets`、`fault`、`get_status()`、`list_layer_skills()`（自己的名字；从根以 `<part>/<name>` 运行）、`layer_skill_running`、`get(name, default=None)` 读 layer 的公开只读属性（`get("base_velocity_limits")`；方法和 `_` 开头的名字返回 `default`）。不能发命令：从根发 `Action.parts={path: ...}`；只让这个部件保持，用这个部件上的 lease：`robot.claim("app", parts=[path]).hold()` |
 | `get_status()` | `joint_temperature` 拼接；`joint_faults`、`board_temperature`、`extra` 的键加前缀；`battery` 和 `command` 只有一个部件报告时放在顶层，否则放进 `extra["<part>/battery"]` / `extra["<part>/command"]`；`fault` 取 assembly 自己的或第一个部件的 |
 | Skill | 部件的 skill 列为 `<part>/<skill>`；`run_onboard_skill("g1/wave")` 在该部件上运行它 |
@@ -1218,7 +1263,10 @@ driver: {type: ur_rtde}     # 注册的驱动名 + 它的构造参数
 
 `model:` 要有 `mjcf` 或 `urdf`；两个都有时 `Embodiment.model` 取 MJCF。相对路径（包括
 `package_roots` 里的）按设备文件所在目录展开。仿真、`mujoco` 驱动和 `mink_ik` 需要 `mjcf`，只有 `urdf`
-的本体在那里会被拒绝。`kp`、`kd`、`armature`、`home` 设置 `mujoco` 本体的增益、armature 和初始姿态。
+的本体在那里会被拒绝。`kp`、`kd`、`armature`、`frictionloss`、`home` 设置 `mujoco` 本体的增益、armature、关节摩擦和初始姿态。
+`kp`、`kd`、`armature`、`frictionloss` 可以是一个数（所有关节都用它），也可以是按本体关节顺序的列表；不写时保留 MJCF 里的值。
+`frictionloss` 是 MuJoCo 的关节干摩擦（N·m）。robot config 在部件下覆盖本体的值：
+`assembly: {parts: {body: {overrides: {model: {frictionloss: 0}}}}}`。
 `joint_names`（模型关节 -> 新名字）在模型编译前给 MJCF 关节改名，引用它们的执行器一起改。
 `sensors`（`Observation.extra` 的键 -> MJCF 传感器名）把这个传感器的读数放进每次仿真观测，按 MuJoCo 给的原样（陀螺：rad/s，在它所在 site 的坐标系里）；模型里没有这个名字时 `connect()` 报错。Mondo Beni 的头部陀螺：`sensors: {head_angular_velocity: head_imu_gyro}` 给出 `extra["head_angular_velocity"]`，3 个值。在 assembly 里键会带部件前缀（`left/head_angular_velocity`），和其他 `extra` 项一样。
 
@@ -1527,6 +1575,7 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 | `SAFETY_REFUSED` | `SafetyGate` 或 `mcp: envelope:` 拒绝了命令 |
 | `FAULT` | 机器人处于故障状态；`reset` 能清除 |
 | `SKILL_REFUSED` | 机器人拒绝了技能（未知名字、参数错） |
+| `EPISODE_OVER` | 回合已结束：异常的类（或某个基类）名叫 `EpisodeOver`，hiBench 的 evaluator 结束回合后再收到命令就抛它。`data.reason` 带它的 `reason`（`success`、`done`、`max_steps`、`max_wall_s`）；被打断的 `send_actions` 仍有 `sent`、`of`、`stopped: "refused"` |
 | `BACKEND_UNAVAILABLE` | 机器人工具已关闭 |
 | `INTERNAL` | 其他情况（server 记录 traceback） |
 
@@ -1593,7 +1642,7 @@ serve_mcp(robot, transport="stdio", tools=["observe", "act"])   # 阻塞
 
 `serve_mcp(robot, *, transport="stdio", host="127.0.0.1", port=8000, path="/mcp",
 name=None, tools=None, max_steps=None, image_max_side=None, image_quality=None,
-envelope=None)` 不连接也不断开机器人；返回时释放租约。`hirobot.mcp.RobotTools(robot, settings=None)` 是不依赖 SDK 的同一套
+envelope=None, token=None)` 不连接也不断开机器人；返回时释放租约。`hirobot.mcp.RobotTools(robot, settings=None)` 是不依赖 SDK 的同一套
 工具：`tools.call(name, args)` 返回 `ToolResult`（`data`、`images`）。`build_server(tools)` 返回 SDK 的低层 `Server`，
 用于进程内（`mcp.Client(server)`）或别的传输方式。所有机器人调用都在同一个线程上、一次一个地执行：默认是 `RobotTools`
 自己的线程。
@@ -1614,10 +1663,15 @@ with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # 不开 re
 
 `start_mcp(robot, *, host="127.0.0.1", port=0, path="/mcp", name=None,
 executor=None, tools=None, max_steps=None, image_max_side=None,
-image_quality=None, depth_keep=None, envelope=None, startup_timeout=10.0)` 返回 `McpServerHandle`：`url`、`port`
+image_quality=None, depth_keep=None, envelope=None, startup_timeout=10.0,
+token=None)` 返回 `McpServerHandle`：`url`、`port`
 （`port=0` 时由系统挑一个空闲端口）、`tools`、`closed`、`close()`，也能用 `with`。`close()` 停掉服务、释放租约，不断开机器人，
 调两次也没关系。没装 `hirobot[mcp]` 时启动抛 `ImportError`，端口被占时抛 `OSError`。`tools` 里不写 `"episode"`，客户端就没有
 `reset`。
+
+`token`（非空字符串）让每个 HTTP 请求都必须带 `Authorization: Bearer <token>`，否则返回 `401`，请求到不了工具（见
+[MCP 认证](mcp.zh-CN.md#认证)）。`None`（默认）表示不认证。空字符串或不是字符串抛 `ValueError`。token 不会出现在 `url`、
+`repr` 和日志里。`serve_mcp(transport="http")` 也接受同一个 `token`；`transport="stdio"` 时传 token 抛 `ValueError`。
 
 **机器人调用在哪个线程上执行。** 不给 `executor` 时，在 `RobotTools` 自己的线程上。给 `CallerThreadExecutor(start_timeout=30.0)`
 时，在创建它的线程上，而且只在这个线程泵它的时候执行：`ex.run_until(stop=None, timeout=None)`（`stop` 是 `threading.Event`
@@ -1630,6 +1684,28 @@ image_quality=None, depth_keep=None, envelope=None, startup_timeout=10.0)` 返�
 - `srv.close()`（或工具的 `close()`）：还在排队的调用返回 `BACKEND_UNAVAILABLE`，不会执行；正在跑的会跑完。executor 不关，
   下一个回合接着用。`ex.close()` 让排队的调用失败、结束泵、拒绝新调用。
 - 在 owner 线程自己身上发起的调用直接执行。
+
+**`serve_while(robot, work, *, timeout=None, start_timeout=30.0,
+join_timeout=5.0, **server_kwargs)`** 一次调用做完上面这套。在创建仿真器的线程上调用，调用前机器人要已经连上。
+
+```python
+from hirobot.mcp import serve_while
+
+reply = serve_while(env, lambda url: agent.run_episode(mcp_url=url),
+                    tools=["observe", "act"], timeout=600)
+```
+
+- `work(url)` 在一个新的 daemon 线程（`hirobot-mcp-work`）上跑一次；它开始时 `url` 已经能接受连接。经 `url` 发来的机器人调用
+  在调用 `serve_while` 的线程上执行。`work` 不要直接调用机器人。
+- 返回 `work` 的返回值；`work` 抛的异常在收尾之后原样重新抛出。
+- 不管怎么结束（返回、抛异常、超时，或者调用方线程上的 `KeyboardInterrupt` 之类），都先关服务、再关 executor：还在排队的
+  调用返回 `BACKEND_UNAVAILABLE`、不会执行，租约释放，端口释放。机器人不断开。
+- 到了 `timeout` 秒，服务在 `work` 可能还在跑时关掉，它的客户端会断线；`serve_while` 最多再等 `join_timeout` 秒让 `work`
+  结束，然后抛 `TimeoutError`，如果 `work` 抛过异常就链在后面。不理会断线的 `work` 会留在它的 daemon 线程上继续跑，报错信息
+  会说明。需要的话给它自己的取消办法（比如向 agent 发 `DELETE`）。
+- `server_kwargs` 传给 `start_mcp`（`tools`、`host`、`port`、`image_max_side`、`token` 等）；传 `executor` 会抛 `TypeError`。
+  设了 `token` 时，`work` 的客户端要自己带 `Authorization: Bearer <token>`，`url` 里没有它。
+  `start_mcp` 的错误在调用 `work` 之前就抛出。
 
 ## 编写驱动和层（SPI）
 

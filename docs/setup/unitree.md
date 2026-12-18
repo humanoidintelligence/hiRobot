@@ -268,7 +268,9 @@ a read-only robot publishes nothing on any topic.
 The observation's `joint_pos` / `joint_vel` cover all 43 joints. Hand torque is
 NaN: the `tau_est` the hand reports is not in Nm (the values are multiples of
 about 1674.6). The raw pressure-sensor arrays are in
-`extra["<hand>_pressure"]`, shape `(9, 12)`.
+`tactile["<hand>_pressure"]`, shape `(9, 12)`, declared as a `force_sensors:` entry
+of the hand's device file. Which pad each of the 9 rows is has not been checked on
+hardware yet, so the declaration has no `layout`.
 
 `unitree_g1_dex3_mujoco` runs the same 43 joints in MuJoCo
 with `g1_29dof_with_hand_rev_1_0.xml` (from the same unitree_ros checkout as
@@ -607,6 +609,29 @@ simulation renders the head camera from the model, not the real images. Copy
 `read_real_pose` and `sim_from_pose` from the example into your own code to
 rehearse other motions. A live view of the real robot's state in MuJoCo is
 planned (`hirobot view <config>`).
+
+### Simulated H1-2 and H2 (no robot)
+
+| Config | Model | Base |
+|---|---|---|
+| `unitree_h1_2_mujoco` | unitree_ros `h1_2_handless.xml`, waist renamed to `waist_yaw_joint` (`h1_2_handless_hirobot.xml`) | pelvis welded at 1.03 m |
+| `unitree_h2_mujoco` | unitree_mujoco `h2_mujoco.xml` (one motor per joint, so the knees and ankles are driven directly) | pelvis welded at 1.2 m |
+
+```bash
+hirobot assets fetch unitree_h1_2 unitree_h2
+hirobot sim unitree_h1_2_mujoco --viewer
+hirobot sim unitree_h2_mujoco --viewer
+```
+
+Joint names and order are the real robot's (the SDK's `JointIndex`), so code
+written against them runs unchanged on `unitree_h1_2` / `unitree_h2`. The gains
+are for the simulation: every joint holds its home pose within 0.05 rad with the
+pelvis welded, and a 0.3 rad step on `left_shoulder_roll` reaches its target in
+2 s (`tests/test_sim_tracking.py`). Neither has a camera, hands or audio in
+simulation. Released on the floor (`sim: {fixed_base: []}`), plain PD does not
+balance them and they fall; standing needs a balance or walking controller under
+`layers:`, which hiRobot does not have for these two yet. Neither has been run on a
+real robot through hiRobot.
 
 ### Model notes
 

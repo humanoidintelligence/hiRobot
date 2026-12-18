@@ -18,6 +18,12 @@ Observation keys:
   ``imu.az``, 10).
 - ``observation.base``: ``base_position``, ``base_linear_velocity``
   (``base.x`` ... ``base.vz``, 6).
+- ``observation.wrench``: ``wrench`` of every ``kind: wrench`` force sensor, 6
+  each (``<sensor>.fx`` ... ``<sensor>.tz``).
+- ``observation.tactile``: a summary of every ``kind: tactile`` sensor:
+  ``<sensor>.sum`` and ``<sensor>.max`` (NaN cells skipped), then the same per
+  pad of its ``layout`` (``<sensor>.<pad>.sum`` / ``.max``). The full arrays
+  are not flattened.
   ``base_frame`` (``"world"`` / ``"odom"``) is a label, not in the vectors;
   a recorder keeps it in the episode's metadata.
 
@@ -60,6 +66,7 @@ DELTA_NAMES = ("dx", "dy", "dz", "dax", "day", "daz")
 IMU_NAMES = ("qx", "qy", "qz", "qw", "wx", "wy", "wz", "ax", "ay", "az")
 BASE_NAMES = ("x", "y", "z", "vx", "vy", "vz")
 BASE_VELOCITY_NAMES = ("vx", "vy", "wz")
+WRENCH_NAMES = ("fx", "fy", "fz", "tx", "ty", "tz")
 
 _JOINT_SUFFIX = {ControlMode.POSITION: "pos", ControlMode.PD: "pos",
                  ControlMode.VELOCITY: "vel", ControlMode.TORQUE: "torque"}
@@ -132,7 +139,45 @@ def _observation_columns(embodiment: Embodiment, obs: Optional[Observation]) -> 
         cols["observation.base"] = (_named("base", BASE_NAMES), None if obs is None else
                                     np.concatenate([_optional(getattr(obs, f), 3,
                                                               f"Observation.{f}") for f in base]))
+    wrenches = [f.name for f in embodiment.force_sensors if f.kind == "wrench"]
+    if wrenches and have("wrench"):
+        cols["observation.wrench"] = (
+            [f"{w}.{c}" for w in wrenches for c in WRENCH_NAMES],
+            None if obs is None else _by_name(obs.wrench, wrenches, 6, "Observation.wrench"))
+    tactile = [f for f in embodiment.force_sensors if f.kind == "tactile"]
+    if tactile and have("tactile"):
+        names: List[str] = []
+        parts: List[np.ndarray] = []
+        for f in tactile:
+            names += [f"{f.name}.sum", f"{f.name}.max"]
+            names += [f"{f.name}.{r.name}.{k}" for r in f.layout for k in ("sum", "max")]
+            if obs is not None:
+                parts.append(tactile_summary(obs.tactile.get(f.name), f))
+        cols["observation.tactile"] = (names, None if obs is None else np.concatenate(parts))
     return cols
+
+
+def tactile_summary(reading: Any, sensor: Any) -> np.ndarray:
+    """``[sum, max]`` of a tactile reading, then ``[sum, max]`` per pad of its layout.
+
+    NaN cells are skipped; a pad (or reading) with no number gives NaN. A
+    missing reading (``None``) gives NaN throughout.
+    """
+    n = 2 + 2 * len(sensor.layout)
+    if reading is None:
+        return np.full(n, np.nan, dtype=np.float32)
+    arr = np.asarray(reading, dtype=np.float32)
+    grid = arr.reshape(1, -1) if arr.ndim == 1 else arr.reshape(arr.shape[0], -1)
+
+    def pair(v: np.ndarray) -> List[float]:
+        v = v[np.isfinite(v)]
+        return [float(v.sum()), float(v.max())] if v.size else [np.nan, np.nan]
+
+    out = pair(grid.ravel())
+    for r in sensor.layout:
+        row, start, stop = r.index
+        out += pair(grid[row, start:stop])
+    return np.asarray(out, dtype=np.float32)
 
 
 def _filled(value: Any) -> bool:
@@ -300,4 +345,4 @@ def flatten_action(action: Action, embodiment: Embodiment) -> Dict[str, np.ndarr
 
 
 __all__ = ["action_features", "flatten_action", "flatten_observation", "image_features",
-           "observation_features"]
+           "observation_features", "tactile_summary"]

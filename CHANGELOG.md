@@ -5,6 +5,85 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.17] - 2026-12-18
+
+Force and tactile readings in `Observation` (simulation, recording, live and
+MCP), the Sharpa Wave and Wuji hands, more humanoids in MuJoCo, a live monitor
+for viewers in another process, and one IK layer over a dual-arm simulation.
+
+### Added
+
+- Sharpa Wave hand (22 joints): driver `sharpa_wave_sdk` (Sharpa's Wave SDK),
+  left and right hand configs, and a UR5e with either hand on hardware
+  (`ur_ur5e_sharpa`, `ur_ur5e_sharpa_left`) and in MuJoCo
+  (`ur_ur5e_sharpa_mujoco`, `ur_ur5e_sharpa_left_mujoco`).
+- Wuji Hand, first generation (20 joints): driver `wuji_sdk` (wuji-sdk over
+  USB, new extra `wuji`; not yet run on hardware), left and right hand configs,
+  and a UR5e with either hand (`ur_ur5e_wuji`, `ur_ur5e_wuji_left` and their
+  `_mujoco` configs).
+- MuJoCo configs for Unitree H1-2 and H2 (`unitree_h1_2_mujoco`,
+  `unitree_h2_mujoco`) and Fourier GR1T1, GR1T2 and GR2
+  (`fourier_gr1t1_mujoco`, `fourier_gr1t2_mujoco`, `fourier_gr2_mujoco`).
+- Simulation assets v5 (`hirobot assets fetch`): adds the Sharpa Wave and Wuji
+  hand models.
+- `hirobot.mcp.serve_while(robot, work)`: serve a robot over MCP while
+  `work(url)` runs on another thread, with the robot's calls on the calling
+  thread; the server closes however `work` ends. See docs/mcp.md.
+- MCP over HTTP: an optional bearer token (`token=` on `start_mcp`,
+  `serve_mcp`, `serve_while`; `hirobot mcp` reads `HIROBOT_MCP_TOKEN`), and the
+  error code `EPISODE_OVER` for a command after a benchmark ended the episode.
+- `hirobot.record.live`: `LiveMonitor` / `attach()` serve a running robot's
+  state, camera frames (small JPEGs), commands and caller events as JSON lines
+  on a Unix socket, for a viewer in another process (hiUI). A `heartbeat` goes
+  to a client sent nothing for `heartbeat_s` (1 s). New extra `live` (Pillow).
+  See docs/live.md.
+- `model: {frictionloss: ...}` on a body: the joints' dry friction in simulation,
+  one number or one per joint, over the MJCF's own (like `armature`). H2 keeps
+  its MJCF's 0.2; a robot config can set `frictionloss: 0` under the body's
+  `overrides: {model: ...}`.
+- Force and tactile sensing: `Observation.wrench` (`[fx, fy, fz, tx, ty, tz]`
+  per sensor) and `Observation.tactile` (an array per sensor), declared as
+  `force_sensors:` in body and end-effector device files (`ForceSensor`:
+  `kind`, `link` / `pos` / `quat`, `shape`, `units`, display ranges, `layout`
+  of pads). In MuJoCo a wrench sensor is a site with `force` + `torque` (it
+  reads what the subtree exerts on it, tool weight included) and a tactile
+  sensor is `touch` spheres (`sim:`). Datasets get `observation.wrench` and a
+  `observation.tactile` summary (sum / max per sensor and pad), and
+  `hi.force_sensors` in `meta/hi/info.json`. Live: `hello.force_sensors`,
+  `state.wrench`, `state.tactile` (summary), whole arrays with
+  `tactile_full=True` (at most 5 Hz). MCP observations carry both.
+- UR e-Series: the built-in F/T sensor is `wrench["tcp_force"]` (base frame).
+  Inspire RH56DFX: the finger forces are `tactile["<hand>_force"]`.
+- `RobotAssembly.model`: in one simulation world (`sim:`) the merged
+  `MjModel`, so one root `mink_ik` with no `model:` solves every arm of a dual-arm
+  config (`franka_ur5e_dual`, `ur5e_dual`); `part_frame(path)` gives a part's
+  placement pose. Layers forward both.
+- End-effector frames (`link` and `pose`) for UR e-Series (the tool flange),
+  PiPER, SO-100, SO-101, WX250s, FR3 (DROID, the flange), GR1T1 and GR1T2, so
+  they report `ee_poses` in simulation and `mink_ik` works on them with no
+  `frames:`.
+
+### Changed
+
+- **breaking** UR (`ur_rtde`): `joint_torque` is NaN; it held the motor
+  currents, which are now `extra["joint_current"]`.
+- **breaking** Unitree Dex3: the pressure arrays moved from
+  `extra["<hand>_pressure"]` to `tactile["<hand>_pressure"]`.
+- UR e-Series `tcp` frame: at the tool flange (the MJCF's `attachment_site`),
+  where it was the `wrist_3_link` origin; FR3 (DROID) `ee` likewise at the
+  flange, 107 mm past `fr3_link7`.
+- Unitree H2 in simulation: per-joint armature 0.02 (head 0.01), the values the
+  H2 walking policies are trained with, over the MJCF's 0.01.
+- `mink_ik`: two end-effectors on one link (a UR's `tcp` and the gripper on its
+  flange) move together instead of pulling against each other.
+- Install from PyPI: the README and docs now use `pip install 'hirobot[...]'`;
+  the source install is kept as a comment.
+
+### Fixed
+
+- `mink_ik` on WX250s: the fingers start outside their joint range in the MJCF,
+  which made every solve fail; the start pose is clipped into range.
+
 ## [0.0.16] - 2026-12-13
 
 `hirobot setup` installs and checks what a robot config needs on this computer,
@@ -835,6 +914,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.17]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14

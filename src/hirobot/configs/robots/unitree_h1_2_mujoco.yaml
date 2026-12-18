@@ -1,0 +1,20 @@
+# Unitree H1-2 (27 DoF) in MuJoCo, no hardware needed.
+#
+# The robot unitree_h1_2 in the shared simulation (sim:): the body from its device
+# file's model: (body/unitree/h1_2.yaml: unitree_ros's h1_2_handless.xml with the
+# waist renamed, which says how to fetch it, gains and armature). The pelvis is
+# welded in place, like the robot hung on a gantry, to test joint control alone.
+# Free on the floor (sim: {fixed_base: []}) plain PD does not balance it and it
+# falls; that needs a balance or walking controller under layers:.
+#
+# Fetch the model first: hirobot assets fetch unitree_h1_2
+# make_robot("unitree_h1_2_mujoco", sim=False) builds the real robot instead.
+
+defaults: [robots/unitree_h1_2]
+
+sim:
+  fixed_base: [body]       # pelvis welded in place, like the robot hung on a gantry
+  base_height: {body: 1.03}  # the MJCF's own pelvis height
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 2.0
+  damping_kd: 8.0

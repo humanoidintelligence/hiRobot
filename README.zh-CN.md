@@ -100,11 +100,11 @@ hiRobot 为模型和 agent 提供一种统一的方式来观测和控制机器�
 
 | 类别 | 机器人（仿真 / 真机） |
 | --- | --- |
-| 人形 | Unitree G1 ✅/✅、H1 ⌛/✅、H1-2 ⌛/⌛、H2 ⌛/⌛；Fourier GR1 ⌛/⌛、GR2 ⌛/⌛；AgiBot X1 ⌛/⌛；EngineAI PM01 ✅/⌛、T800 ✅/⌛；RoboParty RPO ✅/⌛、RP1 ✅/⌛ |
+| 人形 | Unitree G1 ✅/✅、H1 ⌛/✅、H1-2 ✅/⌛、H2 ✅/⌛；Fourier GR1 ✅/⌛、GR2 ✅/⌛；AgiBot X1 ⌛/⌛；EngineAI PM01 ✅/⌛、T800 ✅/⌛；RoboParty RPO ✅/⌛、RP1 ✅/⌛ |
 | 轮式双臂 | AgiBot G1 ⌛/✅、G2 ⌛/⌛；AgileX ALOHA ⌛/⌛ |
 | 机械臂 | Franka FR3 ⌛/✅；UR5e ✅/✅（也可双臂）；AgileX PiPER ✅/✅；Trossen WidowX 250S ✅/✅；SO-101、SO-100 ✅/⌛ |
 | 小型机器人 | Mondo Beni ✅/⌛；Pollen microduck ✅/⌛、Reachy Mini ✅/⌛ |
-| 灵巧手、夹爪 | Unitree Dex3-1 ✅/✅；Inspire RH56DFX ⌛/✅；Robotiq 2F-85、AgiBot OmniPicker、PiPER 和 WidowX 的夹爪 ⌛/✅ |
+| 灵巧手、夹爪 | Unitree Dex3-1 ✅/✅；Inspire RH56DFX ⌛/✅；Sharpa Wave ✅/⌛；Wuji 灵巧手 ✅/⌛；Robotiq 2F-85、AgiBot OmniPicker、PiPER 和 WidowX 的夹爪 ⌛/✅ |
 | 摄像头 | Intel RealSense D435i、D405、D457、L515 ⌛/✅；Stereolabs ZED 2i、ZED Mini ⌛/✅；Orbbec Dabai DC1 ⌛/✅ |
 
 任何 ROS 2 机器人都可以用通用的 [`ros2` 驱动](docs/setup/ros2.zh-CN.md)；每台机器人的配置、驱动、设置指南和照片见
@@ -139,7 +139,7 @@ hiRobot/
 │   │   └── robots/          # 整台机器人和多机 assembly（franka_ur5e_dual）；*_mujoco 加 sim: 段
 │   └── drivers/             # <part>/<SDK vendor>/<SDK or protocol>/{driver.py, manifest.yaml}
 │       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, feetech/sts, pollen/{dynamixel,reachy_mini_sdk}, mondo/nebi, generic/ros2
-│       ├── end_effector/    # 手：unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap
+│       ├── end_effector/    # 手：unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap, sharpa/wave_sdk, wuji/wuji_sdk
 │       ├── camera/          # unitree/{sdk2_videohub,image_server}, intel/realsense, orbbec/pyorbbecsdk, stereolabs/zed, agibot/cosine; generic/{video_file,array}
 │       ├── audio/           # unitree/sdk2_voice; generic/{wav,sounddevice}
 │       ├── sim/             # toy/（`toy`）、mujoco/（`mujoco`）

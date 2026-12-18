@@ -42,7 +42,8 @@ def test_hand_reads_state_and_reports_no_torque(monkeypatch):
     s = left.get_state()
     assert np.allclose(s.q, LEFT_Q)
     assert np.all(np.isnan(s.tau))  # the raw tau_est is not in Nm
-    assert s.extra["pressure"].shape == (9, 12)
+    assert s.tactile["pressure"].shape == (9, 12) and s.tactile["pressure"].dtype == np.float32
+    assert s.tactile["pressure"][2, 0] == 30002.0 and "pressure" not in s.extra
 
 
 def test_stale_state_raises(monkeypatch):

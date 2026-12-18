@@ -54,6 +54,8 @@ DATASET = [
     "unitree_mujoco/unitree_robots/h2/meshes/pelvis.stl",
     "unitree_ros/robots/dexterous_hand_description/urdf/dex3_1_l.urdf",
     "menagerie/SOURCE.md",
+    "menagerie/sharpa_wave/LICENSE", "menagerie/sharpa_wave/ur5e_sharpa_right_hirobot.xml",
+    "menagerie/sharpa_wave/ur5e_sharpa_left_hirobot.xml",
     *(f"menagerie/{d}/{f}" for d in assets._MENAGERIE for f in ("LICENSE", "scene.xml")),
     "fourier/README.md", "fourier/SOURCE.md", "fourier/Wiki-GRx-Models/LICENSE",
     "fourier/Wiki-GRx-Models/GR1_legacy/GR1/GR1T1/urdf/GR1T1.urdf",
@@ -83,6 +85,11 @@ DATASET = [
     "roboparty/LICENSE", "roboparty/SOURCE.md", "roboparty/rpo_description/LICENSE",
     "roboparty/rpo_description/mjcf/rpo_hirobot.xml",
     "roboparty/rpo_description/meshes/base_link.STL",
+    "wuji/LICENSE", "wuji/SOURCE.md", "wuji/wuji_description/LICENSE",
+    "wuji/wuji_description/hand/body/mjcf/right.xml",
+    "wuji/wuji_description/hand/body/meshes/right/right_palm_link.STL",
+    "wuji/wuji_description/hand/body/mjcf/left.xml",
+    "wuji/hirobot/ur5e_wuji_right.xml", "wuji/hirobot/ur5e_wuji_left.xml",
 ]
 _LEGAL = ("LICENSE", "SOURCE.md", "README.md", "NOTICE", "RealSense Copyright")
 

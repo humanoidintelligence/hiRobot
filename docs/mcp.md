@@ -113,10 +113,56 @@ The server keeps the robot connected until you stop it with Ctrl-C. It
 listens on `127.0.0.1` only; see [Allowing motion on a real robot](#allowing-motion-on-a-real-robot)
 before you change `--host`. `--path` changes `/mcp`.
 
+### Authentication
+
+Listening on `127.0.0.1` keeps other computers out, but any process on this
+computer, under any user, can still connect and command the robot. To allow
+only the client you started, give the server a bearer token:
+
+```bash
+export HIROBOT_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+hirobot mcp examples/mcp/ur5e_sim.yaml --transport http --port 8000
+claude mcp add --transport http hirobot http://127.0.0.1:8000/mcp \
+    --header "Authorization: Bearer $HIROBOT_MCP_TOKEN"
+```
+
+- With a token, every HTTP request must carry `Authorization: Bearer <token>`.
+  A missing or wrong one gets `401` with `WWW-Authenticate: Bearer` and never
+  reaches the robot. The comparison takes constant time.
+- `hirobot mcp` reads the token from the `HIROBOT_MCP_TOKEN` environment
+  variable only. There is no `--token` flag, because a flag shows up in `ps`.
+  An empty variable means no token. stdio needs none: the client starts the
+  server itself.
+- From Python, pass `token=` to `start_mcp`, `serve_while` or
+  `serve_mcp(transport="http")`. The token never appears in `url`, in the
+  handle's `repr` or in the logs. Hand it to the client yourself, for example in
+  an environment variable of the process you start.
+- Without a token, the server behaves as before.
+
 ### From your own program, one server per episode
 
-A benchmark that hands an agent one episode at a time starts the server from
-Python and closes it when the episode ends, without blocking:
+A benchmark that hands an agent one episode at a time serves the robot from
+Python for as long as the episode runs. `serve_while` does the whole pattern in
+one call, on the thread that created the simulator:
+
+```python
+from hirobot.mcp import serve_while
+
+env.connect()
+env.reset(seed)
+reply = serve_while(env, lambda url: agent.run_episode(mcp_url=url),   # blocks on its own thread
+                    tools=["observe", "act"], timeout=600)            # no reset for the agent
+```
+
+`work(url)` runs on a thread of its own; the agent's robot calls run on this
+thread meanwhile. It returns what `work` returns and re-raises what `work`
+raises. On every exit the server is closed and calls still queued fail with
+`BACKEND_UNAVAILABLE`. After `timeout` the server is closed under the agent and
+`TimeoutError` is raised. Connecting and resetting stay with you. The port is
+picked by the system. Leaving `"episode"` out of `tools` keeps `reset` away from
+the agent.
+
+To control the steps yourself, the same thing by hand:
 
 ```python
 from hirobot.mcp import CallerThreadExecutor, start_mcp
@@ -128,7 +174,7 @@ with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # no reset
 ```
 
 `port` defaults to 0, so the system picks a free port, and `srv.url` has the
-real one. Leaving `"episode"` out of `tools` keeps `reset` away from the agent.
+real one.
 
 **Simulators that render with EGL (LIBERO, robosuite) must use
 `CallerThreadExecutor`.** Their GL context belongs to the thread that created
@@ -390,6 +436,8 @@ Common reasons:
 | `INVALID_INPUT: ValueError: 1 validation error for Action` | The action is malformed for its mode, e.g. a `joint_target` mapping that names only some joints in `position` mode |
 | `LEASE_PREEMPTED: the MCP lease was preempted by '<name>'` | Another caller in the process took the robot with a higher priority; restart the server to hand it back |
 | `BUSY: RobotBusyError: ... is held by '<name>'` | Another lease held the robot when the agent first commanded it; that caller must release it |
+| `EPISODE_OVER: EpisodeOver: episode over (<reason>)` | A benchmark's evaluator (hiBench) ended the episode and refuses more commands; `data.reason` says why (`success`, `done`, `max_steps`, `max_wall_s`). Stop sending actions; `hold` still works |
+| HTTP `401` | The server has a token and the request carried none or a wrong one (see [Authentication](#authentication)) |
 
 `data.execution_uncertain: true` means the call failed in a way that may have
 moved the robot (an unexpected driver error); read the state before going on.

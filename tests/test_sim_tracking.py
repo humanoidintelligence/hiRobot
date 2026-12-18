@@ -25,8 +25,20 @@ MAX_SPEED = 1.0  # rad/s
 SECONDS = 3.0
 
 # Robot configs checked here, by the body they use.
-CONFIGS = ["fourier_gr1t1", "fourier_gr1t2", "franka_fr3_droid", "unitree_h1_2",
+CONFIGS = ["fourier_gr1t1_mujoco", "fourier_gr1t2_mujoco", "fourier_gr2_mujoco",
+           "franka_fr3_droid", "unitree_h1_2", "unitree_h1_2_mujoco", "unitree_h2_mujoco",
            "robotstudio_so101_mujoco", "robotstudio_so100_mujoco"]
+
+
+@pytest.fixture(autouse=True)
+def _quiet_hirobot_logs():
+    """Keep hirobot's warnings out of these tests' output, then restore the level so
+    later tests that read log records (caplog in test_record) still see them."""
+    log = logging.getLogger("hirobot")
+    level = log.level
+    log.setLevel(logging.ERROR)
+    yield
+    log.setLevel(level)
 
 
 def _models(config):
@@ -54,7 +66,6 @@ def test_holds_home_pose_in_sim(config):
     missing = [p for p in _models(config) if not p.is_file()]
     if missing:
         pytest.skip(f"{missing[0]} not downloaded (hirobot assets fetch --all)")
-    logging.getLogger("hirobot").setLevel(logging.ERROR)
     robot = make_robot(config, sim=True)
     robot.connect()
     try:
@@ -77,6 +88,56 @@ def test_holds_home_pose_in_sim(config):
     assert not bad, f"{config} does not hold its home pose: " + "; ".join(bad)
 
 
+@pytest.mark.parametrize("config", ["fourier_gr1t2_mujoco", "fourier_gr2_mujoco"])
+def test_fourier_arms_follow_a_target(config):
+    """A 0.3 rad step on a shoulder and an elbow is reached within 0.05 rad in 2 s
+    (measured: 0.26-0.29 rad moved), the rest of the robot holding still."""
+    missing = [p for p in _models(config) if not p.is_file()]
+    if missing:
+        pytest.skip(f"{missing[0]} not downloaded (hirobot assets fetch --all)")
+    body = load_config(f"body/fourier/{config.split('_')[1]}")
+    robot = make_robot(config, sim={"realtime": False})
+    robot.connect()
+    try:
+        robot.reset()
+        emb = robot.embodiment
+        assert list(emb.joint_names) == [j["name"] for j in body["joints"]]
+        start = robot.get_observation().joint_pos.copy()
+        target = start.copy()
+        moved = [emb.joint_names.index(n)
+                 for n in ("left_shoulder_pitch_joint", "right_elbow_pitch_joint")]
+        target[moved] -= 0.3
+        for _ in range(int(2 * emb.control_hz)):
+            robot.send_action(Action(mode=ControlMode.POSITION, joint_target=target))
+        end = robot.get_observation().joint_pos
+    finally:
+        robot.disconnect()
+    np.testing.assert_allclose(end[moved], target[moved], atol=0.05)
+    rest = np.setdiff1d(np.arange(emb.num_dofs), moved)
+    assert np.max(np.abs(end[rest] - start[rest])) < 0.05
+
+
+@pytest.mark.parametrize("config", ["unitree_h1_2_mujoco", "unitree_h2_mujoco"])
+def test_a_welded_humanoid_raises_its_arm(config):
+    """A 0.3 rad step on left_shoulder_roll reaches its target within MAX_ERROR in 2 s."""
+    missing = [p for p in _models(config) if not p.is_file()]
+    if missing:
+        pytest.skip(f"{missing[0]} not downloaded (hirobot assets fetch --all)")
+    robot = make_robot(config, sim=True)
+    robot.connect()
+    try:
+        robot.reset()
+        emb = robot.embodiment
+        k = emb.joint_names.index("left_shoulder_roll")
+        target = robot.get_observation().joint_pos.copy()
+        target[k] += 0.3
+        for _ in range(int(2 * emb.control_hz)):
+            robot.send_action(Action(mode=ControlMode.POSITION, joint_target=target))
+        assert abs(robot.get_observation().joint_pos[k] - target[k]) < MAX_ERROR
+    finally:
+        robot.disconnect()
+
+
 def test_a_welded_humanoid_still_turns_its_waist():
     """``sim.fixed_base`` welds the pelvis to the world; MuJoCo then no longer filters
     its contacts with its children, and H1's overlapping pelvis / torso_link meshes
@@ -85,7 +146,6 @@ def test_a_welded_humanoid_still_turns_its_waist():
     missing = [p for p in _models(config) if not p.is_file()]
     if missing:
         pytest.skip(f"{missing[0]} not downloaded (hirobot assets fetch --all)")
-    logging.getLogger("hirobot").setLevel(logging.ERROR)
     robot = make_robot(config, sim={"fixed_base": ["body"]})
     robot.connect()
     try:

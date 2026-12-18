@@ -100,9 +100,45 @@ claude mcp add --transport http hirobot http://127.0.0.1:8000/mcp
 服务器一直保持机器人连接，直到你用 Ctrl-C 停止它。它只监听 `127.0.0.1`；改 `--host` 之前先看
 [在真机上开放运动](#在真机上开放运动)。`--path` 改 `/mcp` 这个路径。
 
+### 认证
+
+只监听 `127.0.0.1` 能挡住别的电脑，但这台电脑上的任何进程（不管哪个用户）照样能连上来指挥机器人。要只让你启动的那个客户端
+连，就给服务一个 bearer token：
+
+```bash
+export HIROBOT_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+hirobot mcp examples/mcp/ur5e_sim.yaml --transport http --port 8000
+claude mcp add --transport http hirobot http://127.0.0.1:8000/mcp \
+    --header "Authorization: Bearer $HIROBOT_MCP_TOKEN"
+```
+
+- 设了 token，每个 HTTP 请求都要带 `Authorization: Bearer <token>`。没带或不对的返回 `401`，带
+  `WWW-Authenticate: Bearer`，请求到不了机器人。比较是常数时间的。
+- `hirobot mcp` 只从环境变量 `HIROBOT_MCP_TOKEN` 读 token，没有 `--token` 参数，因为命令行参数在 `ps` 里看得见。变量为空
+  等于没设。stdio 不需要 token：服务是客户端自己启动的。
+- 在 Python 里，给 `start_mcp`、`serve_while` 或 `serve_mcp(transport="http")` 传 `token=`。token 不会出现在 `url`、
+  句柄的 `repr` 和日志里。把它交给客户端是你的事，比如放进你启动的那个进程的环境变量。
+- 不设 token 时，行为和以前一样。
+
 ### 在自己的程序里，每个回合一个服务
 
-评测程序一次把一个回合交给 agent 时，在 Python 里起服务，回合结束就关掉，不会阻塞：
+评测程序一次把一个回合交给 agent 时，在 Python 里起服务，回合跑多久服务就开多久。`serve_while` 一次调用做完整套，
+在创建仿真器的线程上调用：
+
+```python
+from hirobot.mcp import serve_while
+
+env.connect()
+env.reset(seed)
+reply = serve_while(env, lambda url: agent.run_episode(mcp_url=url),   # 在它自己的线程上阻塞
+                    tools=["observe", "act"], timeout=600)            # agent 拿不到 reset
+```
+
+`work(url)` 在单独的线程上跑，这期间 agent 的机器人调用在当前线程上执行。返回 `work` 的返回值，`work` 抛的异常原样
+重新抛出。不管怎么结束，服务都会关掉，还在排队的调用返回 `BACKEND_UNAVAILABLE`。到了 `timeout`，服务在 agent 还连着时
+关掉，然后抛 `TimeoutError`。connect 和 reset 由你自己做。端口由系统挑。`tools` 里不写 `"episode"`，agent 就拿不到 `reset`。
+
+想自己控制每一步时，手写的等价版本：
 
 ```python
 from hirobot.mcp import CallerThreadExecutor, start_mcp
@@ -113,7 +149,7 @@ with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # 不开 re
     ex.run_until(run.done)                   # 这期间 agent 的机器人调用在这里执行
 ```
 
-`port` 默认是 0，由系统挑空闲端口，`srv.url` 里是实际端口。`tools` 里不写 `"episode"`，agent 就拿不到 `reset`。
+`port` 默认是 0，由系统挑空闲端口，`srv.url` 里是实际端口。
 
 **用 EGL 渲染的仿真器（LIBERO、robosuite）必须用 `CallerThreadExecutor`。** 它们的 GL 上下文属于创建它们的线程，从别的线程
 调用时返回的图是错的（花屏，或者所有相机都是同一帧），而且不报错。executor 让所有机器人调用都在它自己的线程上执行，只在这个线程泵它的时候执行。`stop` 照旧立刻生效；
@@ -318,6 +354,8 @@ MCP 服务器不增加通往硬件的新路径：agent 的动作和其他程序�
 | `INVALID_INPUT: ValueError: 1 validation error for Action` | 动作不符合它的模式，例如 `position` 模式下 `joint_target` 映射只写了部分关节 |
 | `LEASE_PREEMPTED: the MCP lease was preempted by '<name>'` | 进程里另一个调用方以更高优先级拿走了机器人；重启服务器把它交回来 |
 | `BUSY: RobotBusyError: ... is held by '<name>'` | agent 第一次发命令时另一个租约持有机器人；那个调用方必须先释放 |
+| `EPISODE_OVER: EpisodeOver: episode over (<reason>)` | 评测的 evaluator（hiBench）已经结束回合，不再接受命令；`data.reason` 说明原因（`success`、`done`、`max_steps`、`max_wall_s`）。别再发动作；`hold` 仍可用 |
+| HTTP `401` | 服务设了 token，请求没带或带错了（见[认证](#认证)） |
 
 `data.execution_uncertain: true` 表示这次调用失败的方式可能已经让机器人动了（驱动意外报错）；先读状态再继续。
 

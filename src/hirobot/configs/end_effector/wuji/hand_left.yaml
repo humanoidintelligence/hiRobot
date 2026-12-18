@@ -1,0 +1,37 @@
+# Wuji Hand (first generation), left: 20 joints, finger-major, thumb first
+# (finger1 thumb, finger2 index, finger3 middle, finger4 ring, finger5 little; joint1..4
+# from the palm out), the order of wuji-sdk's 20-element lists, in radians. Names,
+# position limits and torque limits (actuatorfrcrange) come from wuji-description
+# hand/body/mjcf/left.xml (commit 9d718e1, MIT; `hirobot assets fetch wuji_hand`).
+#
+# The driver is wuji_sdk (pip install 'hirobot[wuji]'): the hand is a USB device,
+# found by its side (or by `serial:` when two hands of one side are plugged in).
+# It runs its own position loop, so kp / kd are not sent (drivers/end_effector/wuji/wuji_sdk/).
+#
+# In simulation the fingers are joints of the body model (robots/ur_ur5e_wuji_left_mujoco
+# uses wuji/hirobot/ur5e_wuji_left.xml); the driver does not run there.
+
+device: end_effector
+interface: joints
+joints:
+  - {name: left_finger1_joint1,   position_limit: [0.0475, 1.6033], torque_limit: 0.4452}
+  - {name: left_finger1_joint2,   position_limit: [-0.1387, 0.9324], torque_limit: 0.4259}
+  - {name: left_finger1_joint3,   position_limit: [-0.4642, 1.5623], torque_limit: 0.1888}
+  - {name: left_finger1_joint4,   position_limit: [-0.4699, 1.5568], torque_limit: 0.1468}
+  - {name: left_finger2_joint1,   position_limit: [-0.1585, 1.5604], torque_limit: 0.6188}
+  - {name: left_finger2_joint2,   position_limit: [-0.37, 0.37], torque_limit: 0.1822}
+  - {name: left_finger2_joint3,   position_limit: [-0.4777, 1.5485], torque_limit: 0.2251}
+  - {name: left_finger2_joint4,   position_limit: [-0.4683, 1.5753], torque_limit: 0.217}
+  - {name: left_finger3_joint1,   position_limit: [-0.1644, 1.5516], torque_limit: 0.6494}
+  - {name: left_finger3_joint2,   position_limit: [-0.37, 0.37], torque_limit: 0.1827}
+  - {name: left_finger3_joint3,   position_limit: [-0.4739, 1.5512], torque_limit: 0.2078}
+  - {name: left_finger3_joint4,   position_limit: [-0.4684, 1.5745], torque_limit: 0.2018}
+  - {name: left_finger4_joint1,   position_limit: [-0.1554, 1.5585], torque_limit: 0.6389}
+  - {name: left_finger4_joint2,   position_limit: [-0.37, 0.37], torque_limit: 0.1832}
+  - {name: left_finger4_joint3,   position_limit: [-0.4765, 1.5487], torque_limit: 0.2249}
+  - {name: left_finger4_joint4,   position_limit: [-0.4777, 1.5634], torque_limit: 0.2044}
+  - {name: left_finger5_joint1,   position_limit: [-0.1626, 1.5585], torque_limit: 0.6441}
+  - {name: left_finger5_joint2,   position_limit: [-0.37, 0.37], torque_limit: 0.1798}
+  - {name: left_finger5_joint3,   position_limit: [-0.4768, 1.549], torque_limit: 0.2384}
+  - {name: left_finger5_joint4,   position_limit: [-0.4683, 1.5735], torque_limit: 0.1866}
+driver: {type: wuji_sdk, side: left}

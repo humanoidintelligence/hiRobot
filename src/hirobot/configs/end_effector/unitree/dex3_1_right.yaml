@@ -15,4 +15,10 @@ joints:
   - {name: right_hand_middle_1, position_limit: [0.0, 1.7453],     torque_limit: 1.4}
   - {name: right_hand_index_0,  position_limit: [0.0, 1.5708],     torque_limit: 1.4}
   - {name: right_hand_index_1,  position_limit: [0.0, 1.7453],     torque_limit: 1.4}
+# The hand's pressure sensors: 9 pads of 12 values (press_sensor_state[i].pressure),
+# raw sensor units. Which pad each row is (fingertips, finger pads, palm) and which
+# of the 12 values a pad uses are not checked on hardware yet, so no layout here.
+# In the robot it is right_hand_pressure (Observation.tactile).
+force_sensors:
+  - {name: pressure, kind: tactile, shape: [9, 12], units: raw}
 driver: {type: unitree_handcmd, side: right}

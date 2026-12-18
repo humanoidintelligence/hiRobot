@@ -187,6 +187,15 @@ class Layer(Robot):
         return bool(self.inner.accepts_parts)
 
     @property
+    def model(self) -> Any:
+        """The MuJoCo model of the simulated robot below (``RobotAssembly.model``), or ``None``.
+
+        Read-only: a layer above reads it (``mink_ik`` builds its IK model from a
+        copy); commands still go through ``inner.send_action``.
+        """
+        return getattr(self.inner, "model", None)
+
+    @property
     def accepts_joint_velocity(self) -> bool:  # type: ignore[override]
         return bool(self.inner.accepts_joint_velocity)
 
@@ -230,6 +239,17 @@ class Layer(Robot):
         if part is None:
             raise KeyError(f"part({path!r}): this robot has no parts")
         return part(path)
+
+    def part_frame(self, path: str) -> Any:
+        """Part ``path``'s base frame in the robot's frame (``RobotAssembly.part_frame``).
+
+        Raises:
+            KeyError: No such part, or the robot below has no parts.
+        """
+        frame = getattr(self.inner, "part_frame", None)
+        if frame is None:
+            raise KeyError(f"part_frame({path!r}): this robot has no parts")
+        return frame(path)
 
     def _part_layers(self) -> List["Layer"]:
         """Layers on parts of the robot below this one (:mod:`hirobot.assembly.part_layers`)."""

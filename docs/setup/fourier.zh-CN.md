@@ -54,7 +54,7 @@ body:
 否则客户端会**静默忽略**它们。
 
 两个 body 把 Fourier 的 URDF 写成模型（`model: {urdf: ...}`，用 `hirobot assets fetch fourier_gr1` 下载，
-GPL-3.0），供 `hirobot.model_path` 和 hiRobot 之外的 URDF 工具使用。Fourier 没有发布 GR1 的 MJCF，所以没有 `*_mujoco` 配置。
+GPL-3.0），供 `hirobot.model_path`、仿真和 hiRobot 之外的 URDF 工具使用（见 [7. MuJoCo](#7-mujoco-仿真gr1gr2)）。
 
 ## 5. 最小循环
 
@@ -87,3 +87,37 @@ robot.disconnect()
 - **连不上**：构造 `RobotClient` 时会做一次存活检查（`robot/info`），失败时抛出
   `FourierConnectionError`。检查服务器是否在运行，以及 IP 和 7447 端口是否可达。
 - **灵巧手**：GR1 的手使用单独的接口（`fourier_dhx.sdk.DexHand`），本驱动不涵盖；需要时单独集成。
+
+## 7. MuJoCo 仿真（GR1、GR2）
+
+不需要硬件。先下载模型（Wiki-GRx-Models，GPL-3.0），再运行配置：
+
+```bash
+pip install 'hirobot[assets,sim]'
+hirobot assets fetch fourier_gr1 fourier_gr2
+hirobot sim fourier_gr1t2_mujoco      # 或 fourier_gr1t1_mujoco、fourier_gr2_mujoco
+```
+
+```python
+from hirobot import Action, ControlMode, make_robot
+
+robot = make_robot("fourier_gr2_mujoco")
+robot.connect()
+robot.reset()
+q = robot.get_observation().joint_pos.copy()
+q[robot.embodiment.joint_names.index("left_shoulder_pitch_joint")] -= 0.3
+for _ in range(200):                  # 100 Hz 下 2 秒
+    robot.send_action(Action(mode=ControlMode.POSITION, joint_target=q))
+robot.disconnect()
+```
+
+| 配置 | 模型 | 说明 |
+| --- | --- | --- |
+| `fourier_gr1t1_mujoco`、`fourier_gr1t2_mujoco` | Fourier 的 GR1 URDF，由 MuJoCo 编译 | Fourier 没有发布 GR1 的 MJCF。查看器里看到的是碰撞形状（MuJoCo 丢掉 URDF 的 visual 网格）；只有 URDF 的 body 不能用 `hirobot check --sim` 和 `safety.sim_check` |
+| `fourier_gr2_mujoco` | Fourier 的 `gr2v3_8_7` MJCF | `hirobot check --sim fourier_gr2_mujoco` 通过；头部相机按安装位置渲染 |
+
+两个模型都没有执行器；仿真给每个关节加一个 PD 电机，增益取 body 文件里的值（仿真用的值，不是
+Fourier 的）。两者都没有自由关节，所以机器人像吊在龙门架上一样固定在世界里：手臂、腰、头能动，腿会摆，
+但不会站立、摔倒或走路。2 秒内给 `left_shoulder_pitch_joint` / `right_elbow_pitch_joint` 一个 0.3 rad
+的阶跃，GR1 走到 0.28-0.29 rad，GR2 走到 0.26-0.27 rad，其余关节偏差在 0.03 rad 以内。
+`make_robot(..., sim=False)` 构建的是 toy body（GR1 去掉 toy 覆盖就是真机；GR2 还没有真机驱动）。

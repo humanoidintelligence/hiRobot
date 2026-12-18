@@ -71,7 +71,7 @@ def cmd_status(args) -> int:
             frac = (st.q[i] - lo) / (hi - lo)
             temp = max(raw.motor_state[i].temperature)
             print(f"  {j.name:<22}{st.q[i]:>9.3f}{frac:>10.2f}{temp:>9}")
-        p = st.extra.get("pressure")
+        p = st.tactile.get("pressure")
         if p is not None:
             print(f"  pressure: {p.shape[0]} sensors x {p.shape[1]}, min {p.min():.0f} max {p.max():.0f}")
     return 0

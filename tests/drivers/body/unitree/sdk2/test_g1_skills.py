@@ -302,7 +302,7 @@ def test_unitree_driver_gives_turn_the_imu_yaw():
 
 
 def test_g1_walk_and_turn_report_their_duration():
-    # hiOS waits on result.duration_s; walk and turn have no fixed spec duration.
+    # hiLive waits on result.duration_s; walk and turn have no fixed spec duration.
     assert _SPECS["walk"].duration_s is None and _SPECS["turn"].duration_s is None
     robot = _unitree(builtin_skills="g1")
     robot._skills, _, _ = _skills()

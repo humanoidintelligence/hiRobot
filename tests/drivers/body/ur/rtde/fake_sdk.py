@@ -40,6 +40,9 @@ def install(monkeypatch):
         def getActualTCPPose(self):
             return list(arm.tcp)
 
+        def getActualTCPForce(self):
+            return [1.0, 2.0, -3.0, 0.1, 0.2, 0.3]
+
         def disconnect(self):
             arm.calls.append(("receive.disconnect",))
 

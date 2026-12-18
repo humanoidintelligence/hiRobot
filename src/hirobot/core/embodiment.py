@@ -466,6 +466,138 @@ class ActionModeInfo(BaseModel):
     notes: Optional[str] = None
 
 
+class TactileRegion(BaseModel):
+    """One pad of a tactile array, for drawing it (``ForceSensor.layout``).
+
+    Attributes:
+        name: The pad's name (``thumb_tip``).
+        index: ``(row, start, stop)``: the pad's values are
+            ``reading[row, start:stop]`` (``row`` is 0 for a flat ``(N,)`` reading).
+        grid: ``(rows, cols)`` the pad's values form, row-major; ``rows * cols``
+            is ``stop - start``.
+        at: Where the pad is drawn on a picture of the device, ``(x, y)`` in 0-1.
+    """
+
+    name: str
+    index: Tuple[int, int, int]
+    grid: Tuple[int, int]
+    at: Tuple[float, float] = (0.5, 0.5)
+
+    @model_validator(mode="after")
+    def _check(self) -> "TactileRegion":
+        row, start, stop = self.index
+        if row < 0 or not 0 <= start < stop:
+            raise ValueError(f"tactile region {self.name!r}: index {list(self.index)} is not "
+                             "(row, start, stop) with 0 <= start < stop")
+        if self.grid[0] * self.grid[1] != stop - start:
+            raise ValueError(f"tactile region {self.name!r}: grid {list(self.grid)} has "
+                             f"{self.grid[0] * self.grid[1]} cells, index covers {stop - start}")
+        return self
+
+
+class TactileSite(BaseModel):
+    """One simulated tactile value: a MuJoCo ``touch`` sensor on a sphere site.
+
+    Attributes:
+        link: The model body the site is fixed to.
+        pos: Its centre in that body's frame (m).
+        radius: The sphere's radius (m); contacts inside it count.
+    """
+
+    link: str
+    pos: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    radius: float = 0.01
+
+
+class ForceSensor(BaseModel):
+    """A force / torque or tactile sensor (``Embodiment.force_sensors``).
+
+    Its readings go to ``Observation.wrench`` (``kind: wrench``) or
+    ``Observation.tactile`` (``kind: tactile``) under ``name``, with the
+    reading's stamp in ``Observation.stamps[name]``. A sensor declared in an
+    end-effector's device file is named ``<end-effector>_<name>`` in the robot.
+
+    Attributes:
+        name: Key of its readings.
+        kind: ``wrench``: ``[fx, fy, fz, tx, ty, tz]`` in N and N m;
+            ``tactile``: an array of ``shape`` in ``units``.
+        link: The model body the sensor is fixed to; with ``pos`` / ``quat``
+            its frame (as a camera mount). A simulator puts the sensor there.
+        pos: Sensor origin in ``link``'s frame (m).
+        quat: Sensor frame orientation ``[x, y, z, w]`` in ``link``'s frame.
+        reference: The frame a wrench is expressed in: ``sensor`` (its own
+            frame) or ``base`` (the robot's base frame, as UR reports its TCP force).
+        shape: Shape of a tactile reading (``[9, 12]``); a wrench is ``[6]``.
+        units: ``N``, ``kPa`` or ``raw`` (vendor counts) for a tactile reading;
+            a wrench is in ``N``.
+        range: ``(lo, hi)`` a tactile value normally stays within, for display.
+        force_range / torque_range: The same for a wrench's force (N) and torque (N m).
+        layout: Pads of a tactile array, for drawing it.
+        mirror_of: The sensor whose ``layout`` this one uses, drawn mirrored
+            left-right (the other hand of a pair); this one then lists no
+            ``layout`` of its own. It names the other sensor as the robot does
+            (``left_hand_pressure``); a child robot's ``<part>/`` prefix is
+            added to it as to the names.
+        labels: A name per value of a flat ``(N,)`` tactile reading.
+        rate_hz: Nominal rate of new readings, if known.
+        sim: Simulated tactile values, one ``touch`` sensor per site, in order
+            (``shape`` is then ``[len(sim)]``). Real drivers ignore it.
+    """
+
+    name: str
+    kind: Literal["wrench", "tactile"]
+    link: Optional[str] = None
+    pos: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    quat: Tuple[float, float, float, float] = (0.0, 0.0, 0.0, 1.0)
+    reference: Literal["sensor", "base"] = "sensor"
+    shape: Optional[List[int]] = None
+    units: Optional[Literal["N", "kPa", "raw"]] = None
+    range: Optional[Tuple[float, float]] = None
+    force_range: Optional[Tuple[float, float]] = None
+    torque_range: Optional[Tuple[float, float]] = None
+    layout: List[TactileRegion] = Field(default_factory=list)
+    mirror_of: Optional[str] = None
+    labels: Optional[List[str]] = None
+    rate_hz: Optional[float] = None
+    sim: List[TactileSite] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check(self) -> "ForceSensor":
+        where = f"force sensor {self.name!r}"
+        if self.kind == "wrench":
+            if self.shape not in (None, [6]):
+                raise ValueError(f"{where}: a wrench is [6] values, not shape {self.shape}")
+            for key in ("range", "layout", "labels", "sim"):
+                if getattr(self, key):
+                    raise ValueError(f"{where}: a wrench takes no {key} (it is [6] values)")
+            if self.units not in (None, "N"):
+                raise ValueError(f"{where}: a wrench is in N and N m, not {self.units!r}")
+            self.shape, self.units = [6], "N"
+            return self
+        if self.force_range or self.torque_range or self.reference != "sensor":
+            raise ValueError(f"{where}: force_range, torque_range and reference are for a wrench")
+        if self.sim:
+            if self.shape is not None and self.shape != [len(self.sim)]:
+                raise ValueError(f"{where}: shape {self.shape} but {len(self.sim)} sim sites")
+            self.shape = [len(self.sim)]
+        if not self.shape or any(int(n) < 1 for n in self.shape):
+            raise ValueError(f"{where}: a tactile sensor needs a shape (or sim sites)")
+        self.units = self.units or "raw"
+        if self.mirror_of is not None and self.layout:
+            raise ValueError(f"{where}: mirror_of {self.mirror_of!r} takes that sensor's layout; "
+                             "list no layout here")
+        if self.labels is not None and (len(self.shape) != 1 or len(self.labels) != self.shape[0]):
+            raise ValueError(f"{where}: labels name each value of a flat (N,) reading; shape "
+                             f"{self.shape}, {len(self.labels)} labels")
+        rows, cols = (1, self.shape[0]) if len(self.shape) == 1 else (self.shape[0],
+                                                                       self.shape[-1])
+        for r in self.layout:
+            if r.index[0] >= rows or r.index[2] > cols:
+                raise ValueError(f"{where}: region {r.name!r} index {list(r.index)} is outside "
+                                 f"shape {self.shape}")
+        return self
+
+
 class Embodiment(BaseModel):
     """The I/O contract of a robot, independent of its driver.
 
@@ -479,6 +611,7 @@ class Embodiment(BaseModel):
             observations include IMU / base state; False for fixed-base arms.
         end_effectors: Task-space frames available for Cartesian control.
         cameras: Camera streams the robot exposes.
+        force_sensors: Force / torque and tactile sensors (:class:`ForceSensor`).
         microphones: Microphones on the robot.
         speakers: Speakers on the robot.
         parts: For a robot built from an ``assembly:`` config: part path ->
@@ -512,6 +645,7 @@ class Embodiment(BaseModel):
     floating_base: bool = True
     end_effectors: List[EndEffector] = Field(default_factory=list)
     cameras: List[Camera] = Field(default_factory=list)
+    force_sensors: List[ForceSensor] = Field(default_factory=list)
     microphones: List[AudioDevice] = Field(default_factory=list)
     speakers: List[AudioDevice] = Field(default_factory=list)
     parts: Dict[str, EmbodimentPart] = Field(default_factory=dict)
@@ -569,12 +703,24 @@ class Embodiment(BaseModel):
                 raise ValueError(
                     f"end-effector {ee.name!r} has a driver but neither joints (a hand, "
                     "'joints' interface) nor has_gripper: true (a gripper, 'opening' interface)")
-        sources = ["body"] + [ee.name for ee in self.end_effectors] + [c.name for c in self.cameras]
+        sensors = {f.name: f for f in self.force_sensors}
+        for f in self.force_sensors:
+            if f.mirror_of is None:
+                continue
+            other = sensors.get(f.mirror_of)
+            if other is None or other.kind != "tactile" or other.mirror_of is not None:
+                raise ValueError(f"force sensor {f.name!r}: mirror_of {f.mirror_of!r} is not a "
+                                 f"tactile sensor with a layout; sensors: {sorted(sensors)}")
+            if other.shape != f.shape:
+                raise ValueError(f"force sensor {f.name!r}: shape {f.shape} differs from "
+                                 f"{other.name!r}'s {other.shape}, whose layout it mirrors")
+        sources = (["body"] + [ee.name for ee in self.end_effectors]
+                   + [c.name for c in self.cameras] + [f.name for f in self.force_sensors])
         dup = sorted({s for s in sources if sources.count(s) > 1})
         if dup:
             raise ValueError(f"embodiment {self.name!r}: {dup} name more than one of the body "
-                             "('body'), an end-effector and a camera; Observation.stamps keys "
-                             "them by name, so the names must differ")
+                             "('body'), an end-effector, a camera and a force sensor; "
+                             "Observation.stamps keys them by name, so the names must differ")
         for kind, devices in (("microphone", self.microphones), ("speaker", self.speakers)):
             seen = [d.name for d in devices]
             if len(set(seen)) != len(seen):

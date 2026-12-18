@@ -60,8 +60,12 @@ class JointsState:
         tau: Joint torques (Nm); NaN where the device reports none it can trust.
         stamp: When the reading arrived (``time.monotonic()``) and its number;
             goes to ``Observation.stamps`` under the end-effector's name.
-        extra: Additional signals (e.g. tactile arrays), merged into
-            ``Observation.extra`` under ``<end-effector name>_<key>``.
+        wrench / tactile: Force sensor readings by the sensor's name in the
+            device file (``tips``); they go to ``Observation.wrench`` /
+            ``Observation.tactile`` as ``<end-effector name>_<name>``, with this
+            reading's stamp. See :class:`~hirobot.core.embodiment.ForceSensor`.
+        extra: Additional signals, merged into ``Observation.extra`` under
+            ``<end-effector name>_<key>``.
     """
 
     q: np.ndarray
@@ -69,6 +73,8 @@ class JointsState:
     tau: np.ndarray
     stamp: Stamp
     extra: Dict[str, np.ndarray] = field(default_factory=dict)
+    wrench: Dict[str, np.ndarray] = field(default_factory=dict)
+    tactile: Dict[str, np.ndarray] = field(default_factory=dict)
 
 
 @dataclass
@@ -82,11 +88,14 @@ class OpeningState:
             goes to ``Observation.stamps`` under the end-effector's name.
         extra: Additional signals (contact, current, the echoed target), merged
             into ``Observation.extra`` under ``<end-effector name>_<key>``.
+        wrench / tactile: Force sensor readings, as in :class:`JointsState`.
     """
 
     opening: float
     stamp: Stamp
     extra: Dict[str, Any] = field(default_factory=dict)
+    wrench: Dict[str, np.ndarray] = field(default_factory=dict)
+    tactile: Dict[str, np.ndarray] = field(default_factory=dict)
 
 
 def check_opening(value: Any) -> float:

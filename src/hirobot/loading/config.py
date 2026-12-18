@@ -33,7 +33,7 @@ built-in part (``defaults: [body/unitree/g1_29dof, ./my_gains.yaml]``).
 
 **Merge rules.** Mappings merge key by key, recursively. The lists of named
 objects (``joints``, ``end_effectors``, ``cameras``, ``microphones``,
-``speakers``) merge by ``name``: an entry with a known name is merged into it,
+``speakers``, ``force_sensors``) merge by ``name``: an entry with a known name is merged into it,
 a new name is appended. So a hand's config appends its finger joints after the
 body's and fills in the body's ``left_hand`` end-effector. Every other value,
 including other lists (gains, armature), is replaced whole.
@@ -57,7 +57,7 @@ from typing import Any, Dict, List, Optional, Union
 
 import yaml
 
-NAMED_LISTS = ("joints", "end_effectors", "cameras", "microphones", "speakers")
+NAMED_LISTS = ("joints", "end_effectors", "cameras", "microphones", "speakers", "force_sensors")
 _SUFFIXES = (".yaml", ".yml")
 
 ConfigRef = Union[str, "os.PathLike[str]"]

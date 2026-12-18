@@ -15,9 +15,10 @@ class _Ctrl:
 
 
 class _HandState:
-    def __init__(self, angle_act, pos_act=None, err=None):
+    def __init__(self, angle_act, pos_act=None, err=None, force_act=None):
         self.angle_act = angle_act
         self.pos_act = pos_act if pos_act is not None else [1500] * 6
+        self.force_act = force_act if force_act is not None else [10, 20, 30, 40, 50, 60]
         self.err = err if err is not None else [0] * 6
 
 

@@ -255,7 +255,8 @@ SDK 示例相同。本体上设 `read_only: true` 时灵巧手也变为只读，
 观测的 `joint_pos` / `joint_vel` 覆盖全部 43 个关节。手部力矩是
 NaN：手上报的 `tau_est` 单位不是 Nm（数值是
 约 1674.6 的倍数）。原始压力传感器数组在
-`extra["<hand>_pressure"]` 中，形状 `(9, 12)`。
+`tactile["<hand>_pressure"]` 中，形状 `(9, 12)`，在手的设备文件里以 `force_sensors:` 声明。
+9 行各对应哪块垫子还没在真机上核实，所以声明里没有 `layout`。
 
 `unitree_g1_dex3_mujoco` 在 MuJoCo 中运行同样的 43 个关节，
 使用 `g1_29dof_with_hand_rev_1_0.xml`（来自与第 5 节
@@ -582,6 +583,26 @@ python examples/rehearse_in_sim.py my_g1.yaml unitree_g1_mujoco \
 仿真从模型渲染头部相机，不是真实图像。要预演别的动作，把示例中的 `read_real_pose` 和
 `sim_from_pose` 拷贝到你自己的代码里。在 MuJoCo 中实时显示真机状态的功能已在计划中
 （`hirobot view <config>`）。
+
+### 仿真 H1-2 和 H2（无机器人）
+
+| 配置 | 模型 | 基座 |
+|---|---|---|
+| `unitree_h1_2_mujoco` | unitree_ros 的 `h1_2_handless.xml`，腰关节改名为 `waist_yaw_joint`（`h1_2_handless_hirobot.xml`） | 骨盆固定在 1.03 m |
+| `unitree_h2_mujoco` | unitree_mujoco 的 `h2_mujoco.xml`（每个关节一个电机，膝和踝直接驱动） | 骨盆固定在 1.2 m |
+
+```bash
+hirobot assets fetch unitree_h1_2 unitree_h2
+hirobot sim unitree_h1_2_mujoco --viewer
+hirobot sim unitree_h2_mujoco --viewer
+```
+
+关节名和顺序与真机一致（SDK 的 `JointIndex`），按这些名字写的代码不用改就能在
+`unitree_h1_2` / `unitree_h2` 上跑。增益只用于仿真：骨盆固定时每个关节保持初始姿态的
+误差在 0.05 rad 以内，`left_shoulder_roll` 走 0.3 rad 的阶跃在 2 s 内到位
+（`tests/test_sim_tracking.py`）。仿真里两款都没有相机、灵巧手和音频。放到地面上
+（`sim: {fixed_base: []}`）单靠 PD 站不住，会摔倒；要站立需要在 `layers:` 下加平衡或
+行走控制器，hiRobot 目前还没有这两款的控制器。两款都还没有通过 hiRobot 在真机上跑过。
 
 ### 模型说明
 

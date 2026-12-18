@@ -43,7 +43,7 @@ frame's link, the hand replaces the frame. Any other repeated name is an error.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
@@ -56,6 +56,7 @@ from hirobot.core.embodiment import (
     EmbodimentPart,
     EndEffector,
     EndEffectorFrame,
+    ForceSensor,
     Joint,
     JointMapEntry,
     ModelRef,
@@ -275,6 +276,7 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
     cams: List[Camera] = []
     mics: List[AudioDevice] = []
     spks: List[AudioDevice] = []
+    sensors: List[ForceSensor] = []
     parts: Dict[str, EmbodimentPart] = {}
     hz: List[int] = []
     floating = False
@@ -300,6 +302,10 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
                      for d in child.microphones]
             spks += [d.model_copy(update={"name": pre + d.name, "driver": None})
                      for d in child.speakers]
+            sensors += [f.model_copy(update={
+                "name": pre + f.name,
+                "mirror_of": None if f.mirror_of is None else pre + f.mirror_of})
+                for f in child.force_sensors]
             for sub, info in child.parts.items():
                 path = pre + sub if sub else p  # the child's "" is this part
                 parts[path] = info.model_copy(update={
@@ -319,6 +325,7 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
             hz.append(f["control_hz"])
             floating = floating or bool(f["floating_base"])
             battery_soc_limit = f.get("battery_soc_limit")
+            sensors += [_sensor(fs, fs["name"], link_prefix, None) for fs in f["force_sensors"]]
             for fr in f["frames"]:
                 if fr["name"] in replaced:
                     continue
@@ -336,6 +343,8 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
             if f.get("tcp") is not None:
                 pose = pose_compose(pose, f["tcp"])
             fr = _frame(lay.anchor, pose)
+            sensors += [_sensor(fs, f"{p}_{fs['name']}", link_prefix, fr)
+                        for fs in f["force_sensors"]]
             ees.append(EndEffector(
                 name=p, has_gripper=f["interface"] == "opening",
                 joints=[j["name"] for j in f["joints"]], driver=part.driver,
@@ -368,11 +377,31 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
             kind=EmbodimentKind.HUMANOID if floating else EmbodimentKind.ARM,
             control_hz=node.control_hz or (min(hz) if hz else 30),
             joints=joints, floating_base=floating, end_effectors=ees, cameras=cams,
-            microphones=mics, speakers=spks, parts=dict(sorted(parts.items())),
+            force_sensors=sensors, microphones=mics, speakers=spks, parts=dict(sorted(parts.items())),
             battery_soc_limit=battery_soc_limit,
             model=model_ref(bodies[0]) if len(bodies) == 1 else None)
     except ValueError as exc:
         raise ValueError(f"{where}: {exc}") from None
+
+
+def _sensor(fields: Dict[str, Any], name: str, link_prefix: str,
+            mounted: Optional[Tuple[str, tuple, tuple]]) -> ForceSensor:
+    """A device file's force sensor in the robot: its name, its links prefixed.
+
+    A sensor of an end effector without a ``link`` sits on the link the end
+    effector is mounted on (``mounted``), at the mount pose composed with its own.
+    """
+    fs = dict(fields, name=name)
+    if fs.get("link") is not None:
+        fs["link"] = link_prefix + fs["link"]
+    elif mounted is not None:
+        pose = pose_compose(np.array([*mounted[1], *mounted[2]], dtype=float),
+                            np.array([*fs.get("pos", (0, 0, 0)), *fs.get("quat", (0, 0, 0, 1))],
+                                     dtype=float))
+        fs.update(link=mounted[0], pos=tuple(float(v) for v in pose[:3]),
+                  quat=tuple(float(v) for v in pose[3:]))
+    fs["sim"] = [dict(site, link=link_prefix + site["link"]) for site in fs.get("sim") or []]
+    return ForceSensor(**fs)
 
 
 def _replaced_frames(node: NodeSpec, layouts: Dict[str, PartLayout]) -> set:

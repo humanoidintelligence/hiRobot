@@ -148,7 +148,9 @@ def test_cli_lists_and_resolves(capsys):
     assert capsys.readouterr().out.split() == [
         "end_effector/inspire/rh56dfx_left", "end_effector/inspire/rh56dfx_right",
         "end_effector/robotiq/2f85_urcap",
-        "end_effector/unitree/dex3_1_left", "end_effector/unitree/dex3_1_right"]
+        "end_effector/sharpa/wave_left", "end_effector/sharpa/wave_right",
+        "end_effector/unitree/dex3_1_left", "end_effector/unitree/dex3_1_right",
+        "end_effector/wuji/hand_left", "end_effector/wuji/hand_right"]
     main(["info", "--config", "unitree_g1", "--resolved"])
     out = capsys.readouterr().out
     assert yaml.safe_load(out)["assembly"]["parts"]["head"] == {"from": "camera/intel/d435i"}

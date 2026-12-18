@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hirobot"
-version = "0.0.16"
+version = "0.0.17"
 description = "A unified interface layer for controlling diverse robots."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -55,6 +55,8 @@ mcp = ["mcp>=2.3,<3; python_version >= '3.10'", "Pillow>=9.0"]
 ik = ["mink>=1.4; python_version >= '3.11'", "mujoco>=3.16; python_version >= '3.11'"]
 # Recording episodes as LeRobot v3.0 datasets (hirobot/record/): parquet + H.264 mp4.
 record = ["pyarrow>=12", "av>=12.0"]
+# Watching a robot live from another process (hirobot/record/live.py): JPEG frames.
+live = ["Pillow>=9.0"]
 # Downloading the simulation models (hirobot/assets.py, `hirobot assets fetch`).
 assets = ["huggingface_hub>=0.23"]
 # Pollen Reachy Mini: the SDK for the real robot (drivers/body/pollen/reachy_mini_sdk/)
@@ -86,11 +88,14 @@ dynamixel = ["dynamixel_sdk>=4.1"]
 # Intel RealSense cameras (drivers/camera/intel/realsense/). An L515 needs 2.54.2, the
 # last release that supports it: pin pyrealsense2==2.54.2.5684 for one (Python <= 3.11).
 realsense = ["pyrealsense2>=2.54"]
+# Wuji Hand, first generation: wuji-sdk over USB (drivers/end_effector/wuji/wuji_sdk/;
+# not yet run on hardware).
+wuji = ["wuji-sdk>=2026.12.7"]
 # The extras that are not one robot's SDK (not reachy_mini, feetech, beni, ur, piper,
-# franka, fourier, dynamixel, realsense; not dev): what the README's install line uses. About 1 GB
+# franka, fourier, dynamixel, realsense, wuji; not dev): what the README's install line uses. About 1 GB
 # installed (opencv, pyarrow, PyAV and scipy are most of it); pick single extras
 # for a smaller install.
-all = ["hirobot[sim,camera,video,audio,mcp,ik,record,assets]"]
+all = ["hirobot[sim,camera,video,audio,mcp,ik,record,live,assets]"]
 dev = ["pytest>=7.0", "ruff>=0.4"]
 
 [project.scripts]

@@ -1,0 +1,18 @@
+# Drivers registered here: sharpa_wave_sdk
+# The Wave SDK is Sharpa's own closed-source package (a compiled `sharpa` Python module).
+# It is not on PyPI; the Sharpa Wave application's .deb installs it to /opt/sharpa-wave-sdk.
+sdk:
+  - distribution: sharpa
+    module: sharpa
+    install: install the Sharpa Wave application (https://github.com/sharpa-robotics/sharpa-wave/releases), which puts the SDK in /opt/sharpa-wave-sdk/python (docs/setup/sharpa.md)
+    setup: {manual: "install the Sharpa Wave .deb from https://github.com/sharpa-robotics/sharpa-wave/releases; the SDK lands in /opt/sharpa-wave-sdk/python"}
+system:
+  - id: wave_sdk_dir
+    what: the Wave SDK's Python folder (the driver adds it to sys.path)
+    check: {path: /opt/sharpa-wave-sdk/python}
+    fix: install the Sharpa Wave application, or pass driver.sdk_path (docs/setup/sharpa.md)
+    optional: true
+robot:
+  - "Connect the hand over Ethernet and see it in the Sharpa Wave application (Sharpa Pilot) first; give the host an address on the hand's subnet (docs/setup/sharpa.md)"
+verified: []
+maintainers: []

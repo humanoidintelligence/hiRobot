@@ -16,7 +16,13 @@ joints:
   - name: wrist_3         # 5
 
 frames:
-  - {name: tcp}
+  - {name: tcp, link: wrist_3_link, pose: [0, 0.1, 0, -0.7071068, 0, 0, 0.7071068]}  # the tool flange (the MJCF's attachment_site), z out of the face
+
+# The e-Series built-in force/torque sensor (RTDE getActualTCPForce): [Fx Fy Fz Tx Ty
+# Tz] at the TCP in the base frame, payload compensated. In simulation it is a sensor
+# on wrist_3_link that is not compensated: it reads the gripper's weight too.
+force_sensors:
+  - {name: tcp_force, kind: wrench, link: wrist_3_link, reference: base}
 
 # Tool flange, for mounting an end-effector (e.g. a Robotiq gripper, see
 # robots/ur_ur5e_robotiq). wrist_3_link is the last arm link in UR's URDF; the

@@ -22,7 +22,7 @@ joints:
   - {name: wrist_flex, position_limit: [-1.65806, 1.65806]}
   - {name: wrist_roll, position_limit: [-2.74385, 2.84121]}
 frames:
-  - {name: ee}
+  - {name: ee, link: gripper}          # the gripper's body, after wrist_roll
 grippers: [ee]
 
 # The MJCF comes from MuJoCo Menagerie (robotstudio_so101, Apache-2.0); it is not

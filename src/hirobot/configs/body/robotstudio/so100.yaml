@@ -28,7 +28,7 @@ joints:
   - {name: Wrist_Pitch, position_limit: [-1.66, 1.66]}
   - {name: Wrist_Roll, position_limit: [-2.79, 2.79]}
 frames:
-  - {name: ee}
+  - {name: ee, link: Fixed_Jaw}        # the gripper's fixed jaw, after Wrist_Roll
 grippers: [ee]
 
 # The MJCF comes from MuJoCo Menagerie (trs_so_arm100, Apache-2.0); it is not

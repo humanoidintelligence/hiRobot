@@ -323,7 +323,7 @@ layers:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `model` | the simulation's model | MJCF path (`~` expanded), or the name / path of a config whose one body has `model: mjcf:`. Without it the layer uses the MuJoCo model of a simulated robot below, on `connect()`; a real robot needs it |
+| `model` | the simulation's model | MJCF path (`~` expanded), or the name / path of a config whose one body has `model: mjcf:`. Without it the layer uses the MuJoCo model of a simulated robot below (`robot.model`), on `connect()`: for an assembly in one simulation world (`sim:`) that is the merged world, so one root layer solves every arm (`frames: {left/ee: {name: left/fr3_link7}}`). A real robot needs it |
 | `frames` | every end-effector with a `frame` | End-effector name -> `{name, type}` of an MJCF body, site or geom |
 | `dt` | one control period | Seconds one `send_action` integrates |
 | `iterations` | `3` | QP steps per `send_action` |
@@ -509,6 +509,7 @@ path to its joint span and children.
 | `floating_base` | `bool` | `True` | Robot has a moving base (IMU / base state) |
 | `end_effectors` | `List[EndEffector]` | `[]` | Task-space frames, hands and grippers |
 | `cameras` | `List[Camera]` | `[]` | Camera streams |
+| `force_sensors` | `List[ForceSensor]` | `[]` | Force / torque and tactile sensors, from the `force_sensors:` of body and end-effector device files. See [`ForceSensor`](#forcesensor) |
 | `microphones` | `List[AudioDevice]` | `[]` | Microphones |
 | `speakers` | `List[AudioDevice]` | `[]` | Speakers |
 | `battery_soc_limit` | `(warn, shutdown)` or `None` | `None` | Battery charge (percent) where a monitor flags it as low (`warn`) and where it is unsafe to keep commanding (`shutdown`). Both within 0-100, `warn >= shutdown`. The gate uses `shutdown` when `safety:` sets no `min_battery_soc` |
@@ -558,6 +559,52 @@ an unknown joint, a joint claimed by two end-effectors, or an end-effector with 
 
 `EmbodimentKind` is a string enum with `HUMANOID = "humanoid"` and `ARM = "arm"`.
 
+### `ForceSensor`
+
+A sensor in a device file's `force_sensors:` list. A body's keep their name; an
+end-effector's are `<end-effector>_<name>` in the robot (`left_hand_pressure`);
+a child robot's get `<part>/`. Readings go to `Observation.wrench` or
+`Observation.tactile` under that name, the reading's stamp to `stamps[name]`.
+
+```yaml
+# body/ur/ur5e.yaml
+force_sensors:
+  - {name: tcp_force, kind: wrench, link: wrist_3_link, reference: base}
+# a gripper's device file
+force_sensors:
+  - name: tips
+    kind: tactile
+    units: N
+    labels: [left, right]
+    sim:                       # MuJoCo: one touch sphere per value
+      - {link: left_pad, pos: [0, 0, 0.01], radius: 0.01}
+      - {link: right_pad, pos: [0, 0, 0.01], radius: 0.01}
+```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | `str` | Key of its readings |
+| `kind` | `"wrench"` or `"tactile"` | `wrench`: `[fx, fy, fz, tx, ty, tz]` (N, N m), shape `[6]`. `tactile`: an array of `shape` in `units` |
+| `link`, `pos`, `quat` | `str`, m, `[x, y, z, w]` | Where the sensor sits, as a camera mount. An end-effector's sensor without `link` sits on the link the end-effector is mounted on |
+| `reference` | `"sensor"` (default) or `"base"` | Frame a wrench is in: the sensor's, or the robot's base frame (UR reports its TCP force there) |
+| `shape`, `units` | `List[int]`, `"N"` / `"kPa"` / `"raw"` | A tactile reading's shape and unit (`raw`: vendor counts, the default) |
+| `range`, `force_range`, `torque_range` | `(lo, hi)` | Where values normally stay, for display: a tactile value, a wrench's force (N) and torque (N m) |
+| `layout` | `List[TactileRegion]` | Pads of a tactile array, for drawing it: `name`, `index` `(row, start, stop)` (values `reading[row, start:stop]`), `grid` `(rows, cols)`, `at` `(x, y)` in 0-1 on a picture of the device |
+| `mirror_of` | `str` or `None` | Draw this sensor with another one's `layout`, mirrored (the other hand of a pair) |
+| `labels` | `List[str]` or `None` | A name per value of a flat `(N,)` reading |
+| `rate_hz` | `float` or `None` | Nominal rate of new readings |
+| `sim` | `List[TactileSite]` | Simulated tactile values: a MuJoCo `touch` sensor per site (`link`, `pos`, `radius`), in order; `shape` is then `[len(sim)]` |
+
+**In simulation.** The `mujoco` driver adds a site with `force` + `torque`
+sensors for each wrench that has a `link`, and the `touch` spheres of `sim:`.
+Other sensors are not filled. A simulated wrench is what the body's subtree
+(the tool and whatever it touches) exerts on the sensor: a 2 kg tool hanging
+still reads `fz` about -19.6 N in a frame with z up. A real F/T sensor that is
+not tared reads the same; UR's controller subtracts the payload set on the
+teach pendant. Subtract a reading taken without contact for the contact force
+alone. A `touch` value is the summed normal force (N) of the contacts inside
+its sphere.
+
 ## Observation, Action, ActionChunk, ControlMode
 
 `hirobot.core.types`. Pydantic models that accept numpy arrays. Every optional field
@@ -602,11 +649,13 @@ driver's setup guide.
 | `base_frame` | `str` or `None` | the frame of `base_position` and `base_orientation`, one of `hirobot.core.types.BASE_FRAMES`: `"world"` (simulator ground truth, does not drift) or `"odom"` (continuous odometry that drifts over time, as in ROS REP 105). `None` when the driver reports no position. Not in the feature vectors |
 | `ee_poses` | `Dict[str, (7,)]` | arms / task-space drivers; `[x, y, z, qx, qy, qz, qw]` in the robot's base frame. Drivers convert their SDK's form (Franka's 4x4 `O_T_EE`, UR's axis-angle) |
 | `gripper` | `Dict[str, float]` | robots with grippers: measured opening per end-effector, in [0, 1], 0 closed and 1 open (the scale of `Action.gripper`). Filled by the body driver, or by a gripper's own end-effector driver (`opening` interface) |
+| `wrench` | `Dict[str, (6,) float64]` | `kind: wrench` force sensors: `[fx, fy, fz, tx, ty, tz]` (N, N m) in the frame the sensor's `reference` names; NaN where unknown. `ur_rtde` (`tcp_force`), `mujoco` |
+| `tactile` | `Dict[str, float32 array]` | `kind: tactile` force sensors, each of its declared `shape` and `units`; NaN for cells the device does not fill. Dex3 (`<hand>_pressure`, `(9, 12)` raw), Inspire (`<hand>_force`, `(6,)` raw), `mujoco` (`sim:` sites, N) |
 | `images` | `Dict[str, HxWxC uint8]` | cameras, keyed by `Camera.name` |
 | `depth` | `Dict[str, HxW float32]` | cameras with `depth: true`: depth in metres registered to `images[name]` (same size, same pixels), 0 where there is no reading |
 | `stamps` | `Dict[str, Stamp]` | every driver sets `stamps["body"]`; a driver that sets `base_position` also sets `stamps["odom"]` (equal to `stamps["body"]` when the odometry is read with the body state, as in simulation); hands, grippers with their own topic and cameras add theirs under their name (`left/body` etc. for a part of an assembly). `Stamp(t, seq)`: `t` is when the reading arrived on `robot.now()`, `seq` counts the source's readings from 1. Age of a source: `robot.now() - obs.stamps[name].t`; a camera frame seen again has the same `seq`. `hirobot.core.stamps.stale_sources(obs, robot.now(), max_age=None, embodiment=None)` lists sources older than `max_age` (seconds, or per source) or, by default, 3 nominal periods (`Camera.fps`, `control_hz`) |
 | `instruction` | `str` or `None` | task instruction for a VLA |
-| `extra` | `Dict[str, Any]` | driver-specific signals (tactile, raw state, ...); in simulation also the sensors the body's `model.sensors` names (`extra["head_angular_velocity"]`: Beni's head gyro, `(3,)` rad/s in the head IMU frame) |
+| `extra` | `Dict[str, Any]` | driver-specific signals (raw state, motor currents, ...); in simulation also the sensors the body's `model.sensors` names (`extra["head_angular_velocity"]`: Beni's head gyro, `(3,)` rad/s in the head IMU frame) |
 
 `reset()` does not zero odometry: an `"odom"` pose stays continuous across it, and
 a caller that needs to notice a jump checks for one itself. `Action.base_target`
@@ -1128,6 +1177,8 @@ robot = make_robot("examples/lab_two_cells.yaml")   # two cells of two arms each
 | Errors | A part that fails to read or send, or reports a `fault`, makes the assembly hold every other part and enter its own fault state. Then `send_action` raises `RobotFaultError` until `reset()` |
 | Leases | A part is a `Robot` with its own [command lease](#command-arbiter), so `robot.claim(name, parts=["left"])` holds just that part (`parts=["cell_a/left"]` for a nested one); disjoint parts are claimed independently, overlapping paths raise `RobotBusyError`. A direct call on a held part raises `RobotBusyError`. A part's own thread (a whole-body controller) still commands its inner robot |
 | `part(path)` | Read-only view: `embodiment`, `action_modes`, `simulated`, `fault`, `get_observation()`, `get_status()`, `layer`. A layer forwards `part()` to the robot below. `path` is a key of `embodiment.parts` (except `""`, the root) |
+| `part_frame(path)` | Pose `[x, y, z, qx, qy, qz, qw]` of part `path`'s base frame in the assembly's frame: its `placement:`, composed down a nested path; `None` while a moving part's position is unknown. `KeyError` for no such part. A layer forwards it |
+| `model` | In one simulation world (`sim:`), the world's `mujoco.MjModel`, names prefixed (`left/joint1`); else `None` (hardware, parts in different worlds, before `connect()`). Read it, do not change it. A layer forwards it |
 | `part(path).layer` | The layer the root config puts on exactly this part (`layers: [{type: ..., part: <path>}]`), else `None` (also for a part deeper inside it). A read-only `LayerView`: `type` (the config's string, `"wbc"`), `action_modes`, `direct_joints` (the part's own names, no `<part>/` prefix), `motion_spaces`, `cartesian_targets`, `fault`, `get_status()`, `list_layer_skills()` (own names; run them from the root as `<part>/<name>`), `layer_skill_running`, `get(name, default=None)` for a public read-only attribute of the layer (`get("base_velocity_limits")`; methods and `_` names give `default`). It cannot command: send `Action.parts={path: ...}` from the root; hold only that part with a lease on it, `robot.claim("app", parts=[path]).hold()` |
 | `get_status()` | `joint_temperature` concatenated; `joint_faults`, `board_temperature`, `extra` keys prefixed; `battery` and `command` top-level when one part reports one, else `extra["<part>/battery"]` / `extra["<part>/command"]`; `fault` the assembly's or the first part's |
 | Skills | Part skills listed as `<part>/<skill>`; `run_onboard_skill("g1/wave")` runs it on that part |
@@ -1452,7 +1503,7 @@ model:                      # optional: the body's model file (Embodiment.model)
 driver: {type: ur_rtde}     # registered driver name + its constructor kwargs
 ```
 
-`model:` needs `mjcf` or `urdf`; with both, `Embodiment.model` gives the MJCF. Relative paths (also in `package_roots`) are taken from the device file's directory. The simulation, the `mujoco` driver and `mink_ik` need `mjcf`; a body with only a `urdf` is refused there. `kp`, `kd`, `armature`, `home` set the `mujoco` body's gains, armature and start pose. `joint_names` (model joint -> new name) renames MJCF joints before the model compiles, with the actuators that name them. `sensors` (`Observation.extra` key -> MJCF sensor name) puts that sensor's reading into each simulated observation, as MuJoCo reports it (a gyro: rad/s in its site's frame); a name not in the model fails at `connect()`. Mondo Beni's head gyro: `sensors: {head_angular_velocity: head_imu_gyro}` gives `extra["head_angular_velocity"]`, 3 values. In an assembly the key gets the part's prefix (`left/head_angular_velocity`), like every `extra` entry.
+`model:` needs `mjcf` or `urdf`; with both, `Embodiment.model` gives the MJCF. Relative paths (also in `package_roots`) are taken from the device file's directory. The simulation, the `mujoco` driver and `mink_ik` need `mjcf`; a body with only a `urdf` is refused there. `kp`, `kd`, `armature`, `frictionloss`, `home` set the `mujoco` body's gains, armature, joint friction and start pose. Each of `kp`, `kd`, `armature` and `frictionloss` is one number for every joint or a list in the body's joint order; without it the MJCF's own values stay. `frictionloss` is MuJoCo's dry joint friction (N·m). A robot config overrides a body's value under the part: `assembly: {parts: {body: {overrides: {model: {frictionloss: 0}}}}}`. `joint_names` (model joint -> new name) renames MJCF joints before the model compiles, with the actuators that name them. `sensors` (`Observation.extra` key -> MJCF sensor name) puts that sensor's reading into each simulated observation, as MuJoCo reports it (a gyro: rad/s in its site's frame); a name not in the model fails at `connect()`. Mondo Beni's head gyro: `sensors: {head_angular_velocity: head_imu_gyro}` gives `extra["head_angular_velocity"]`, 3 values. In an assembly the key gets the part's prefix (`left/head_angular_velocity`), like every `extra` entry.
 
 | Path form | Example | Resolved to |
 | --- | --- | --- |
@@ -1819,6 +1870,7 @@ Images and depth links follow as their own blocks.
 | `SAFETY_REFUSED` | The `SafetyGate` or the `mcp: envelope:` refused a command |
 | `FAULT` | The robot is in a fault state; `reset` clears it |
 | `SKILL_REFUSED` | The robot refused a skill (unknown name, bad arguments) |
+| `EPISODE_OVER` | The episode is over: an exception whose class (or a base class) is named `EpisodeOver`, as hiBench's evaluator raises for a command after it ended the episode. `data.reason` carries its `reason` (`success`, `done`, `max_steps`, `max_wall_s`); a `send_actions` cut short keeps `sent`, `of`, `stopped: "refused"` |
 | `BACKEND_UNAVAILABLE` | The robot tools are closed |
 | `INTERNAL` | Anything else (the server logs the traceback) |
 
@@ -1905,7 +1957,7 @@ serve_mcp(robot, transport="stdio", tools=["observe", "act"])   # blocks
 
 `serve_mcp(robot, *, transport="stdio", host="127.0.0.1", port=8000, path="/mcp",
 name=None, tools=None, max_steps=None, image_max_side=None, image_quality=None,
-envelope=None)` does not connect or disconnect the robot; it releases the lease
+envelope=None, token=None)` does not connect or disconnect the robot; it releases the lease
 on return. `hirobot.mcp.RobotTools(robot, settings=None)` is the same tools
 without the SDK: `tools.call(name, args)` returns a `ToolResult` (`data`,
 `images`). `build_server(tools)` returns the SDK's low-level `Server`, for
@@ -1929,13 +1981,21 @@ with start_mcp(env, executor=ex, tools=["observe", "act"]) as srv:   # no reset
 
 `start_mcp(robot, *, host="127.0.0.1", port=0, path="/mcp", name=None,
 executor=None, tools=None, max_steps=None, image_max_side=None,
-image_quality=None, depth_keep=None, envelope=None, startup_timeout=10.0)`
+image_quality=None, depth_keep=None, envelope=None, startup_timeout=10.0,
+token=None)`
 returns an `McpServerHandle`: `url`, `port` (the system picks a free one for
 `port=0`), `tools`, `closed`, `close()`, and `with` support. `close()` stops the
 server and releases the lease; it does not disconnect the robot, and calling it
 twice is fine. Starting raises `ImportError` without `hirobot[mcp]` and
 `OSError` when the port is taken. Leave `"episode"` out of `tools` and the
 client has no `reset`.
+
+`token` (a non-empty string) makes every HTTP request need
+`Authorization: Bearer <token>`; anything else gets `401` and never reaches the
+tools (see [MCP authentication](mcp.md#authentication)). `None` (the default)
+means no authentication. An empty or non-string token raises `ValueError`. The
+token stays out of `url`, `repr` and logs. `serve_mcp(transport="http")` takes
+the same `token`; with `transport="stdio"` a token is a `ValueError`.
 
 **Which thread runs the robot calls.** Without `executor`, a thread of
 `RobotTools`' own. With `CallerThreadExecutor(start_timeout=30.0)`, the thread
@@ -1957,6 +2017,36 @@ pixels, or the same frame for every camera) and raises nothing.
   stays open for the next episode. `ex.close()` fails what is queued, ends the
   pump and refuses new calls.
 - A call made on the owner thread itself runs at once.
+
+**`serve_while(robot, work, *, timeout=None, start_timeout=30.0,
+join_timeout=5.0, **server_kwargs)`** does the pattern above in one call.
+Call it on the thread that created the simulator, with the robot connected.
+
+```python
+from hirobot.mcp import serve_while
+
+reply = serve_while(env, lambda url: agent.run_episode(mcp_url=url),
+                    tools=["observe", "act"], timeout=600)
+```
+
+- `work(url)` runs once on a new daemon thread (`hirobot-mcp-work`); the server
+  already accepts connections at `url`. Robot calls made through `url` run on
+  the calling thread. `work` must not call the robot directly.
+- Returns what `work` returns; re-raises what `work` raises, after cleanup.
+- On every exit (return, raise, timeout, or an exception on the calling thread
+  such as `KeyboardInterrupt`) the server closes first, then the executor: calls
+  still queued fail with `BACKEND_UNAVAILABLE` and never run, the lease is
+  released, the port is freed. The robot stays connected.
+- After `timeout` seconds the server closes while `work` may still run, so its
+  client loses the connection; `serve_while` waits up to `join_timeout` seconds
+  for `work` to end and raises `TimeoutError`, chained to `work`'s exception if
+  it raised. A `work` that ignores the lost connection keeps running on its
+  daemon thread; the message says so. Give it its own cancel (for example a
+  `DELETE` to the agent) if that matters.
+- `server_kwargs` go to `start_mcp` (`tools`, `host`, `port`, `image_max_side`,
+  `token`, ...); `executor` is refused with `TypeError`. With `token`, `work`'s
+  client sends `Authorization: Bearer <token>` itself; `url` does not carry it. Errors from `start_mcp` are raised
+  before `work` is called.
 
 ## Writing a driver or a layer (SPI)
 

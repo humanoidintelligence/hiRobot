@@ -227,6 +227,24 @@ def test_a_refused_step_stops_and_holds():
     assert robot.holds == 1
 
 
+def test_the_episode_ends_mid_move():
+    class EpisodeOver(RuntimeError):  # stands in for hiBench's, matched by class name
+        reason = "max_steps"
+
+    robot = CartesianArm()
+
+    def over():
+        if len(robot.sent) >= 2:
+            raise EpisodeOver("episode over (max_steps)")
+    robot.on_send = over
+    tools, _ = _tools(robot)
+    with tools:
+        r = _move(tools, targets={"tcp": _goal(dx=0.1)})
+    assert r.code == "EPISODE_OVER" and r.data["stopped"] == "refused"
+    assert r.data["ticks"] == 2 and r.data["reason"] == "max_steps"
+    assert "execution_uncertain" not in r.data and robot.holds == 1
+
+
 def test_an_internal_error_is_uncertain():
     robot = CartesianArm()
 

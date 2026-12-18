@@ -28,6 +28,9 @@ from hirobot.core.embodiment import (
     EmbodimentKind,
     EndEffector,
     EndEffectorFrame,
+    ForceSensor,
+    TactileRegion,
+    TactileSite,
     Joint,
     ModelRef,
 )
@@ -76,7 +79,7 @@ from hirobot.core.types import (
     RobotStatus,
 )
 
-__version__ = "0.0.16"
+__version__ = "0.0.17"
 
 __all__ = [
     "Observation",
@@ -96,6 +99,9 @@ __all__ = [
     "EndEffector",
     "EndEffectorFrame",
     "Camera",
+    "ForceSensor",
+    "TactileRegion",
+    "TactileSite",
     "CameraInfo",
     "CameraIntrinsics",
     "CameraMount",

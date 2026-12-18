@@ -100,7 +100,9 @@ robot.hold()
 robot.disconnect()
 ```
 
-驱动做了什么：`get_observation()` 读取 `getActualQ/getActualQd/getActualCurrent` 和 `getActualTCPPose`。
+驱动做了什么：`get_observation()` 读取 `getActualQ/getActualQd/getActualCurrent`、`getActualTCPPose` 和 `getActualTCPForce`。
+`joint_torque` 是 NaN（RTDE 不报关节力矩）；电机电流（A）在 `extra["joint_current"]`。
+内置六维力传感器的 `[Fx, Fy, Fz, Tx, Ty, Tz]`（N、N·m，base 系，控制器已补偿负载）在 `wrench["tcp_force"]`。
 RTDE 报告的 TCP 是 `[x,y,z,Rx,Ry,Rz]`（米 + 轴角 rad）；驱动把它以 7 维向量 `[x, y, z, qx, qy, qz, qw]`
 存入 `ee_poses["tcp"]`。POSITION / PD 用 `servoJ`，VELOCITY 用 `speedJ`，CARTESIAN 用 `servoL`
 （读取 7 维向量 `ee_targets["tcp"]` 并转换回轴角）。

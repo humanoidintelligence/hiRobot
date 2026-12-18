@@ -1,0 +1,11 @@
+# Fourier GR1T1 (32 DoF) in MuJoCo, no hardware needed.
+#
+# As fourier_gr1t2_mujoco, with the GR1T1 URDF (body/fourier/gr1t1.yaml): the same
+# joints; the joint torque limits differ, and the shoulder roll reaches further.
+# Fetch the model first: hirobot assets fetch fourier_gr1
+
+defaults: [robots/fourier_gr1t1]
+
+sim:
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 2.0

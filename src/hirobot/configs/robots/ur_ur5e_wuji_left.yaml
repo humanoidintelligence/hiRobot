@@ -1,0 +1,49 @@
+# UR5e with a Wuji Hand (first generation, left) on the tool flange: 26 joints.
+#
+# The left-hand twin of ur_ur5e_wuji (the right hand). Joints 0-5 are the arm, as in
+# ur_ur5e. Joints 6-25 are the fingers, finger-major (left_finger1_joint1 ...
+# left_finger5_joint4), from end_effector/wuji/hand_left. On hardware the arm is on
+# ur_rtde and the hand on wuji_sdk (USB, found by its side):
+#
+#   make_robot("ur_ur5e_wuji_left", overrides={
+#       "body":      {"driver": {"type": "ur_rtde", "ip": "192.168.1.102"}},
+#       "left_hand": {"driver": {"serial": "<the hand's USB serial>"}}})   # optional
+#
+# The arm runs on the toy body by default; the hand driver then still connects to
+# the real hand. With a simulated body (ur_ur5e_wuji_left_mujoco) the fingers are
+# joints of the model and no hand driver runs.
+#
+# The body's model: is the Menagerie UR5e with the Wuji left hand attached,
+# wuji/hirobot/ur5e_wuji_left.xml (`hirobot assets fetch wuji_hand`, which also
+# fetches the Menagerie UR5e). The hand's mounting offset on the flange (an adapter
+# plate) is not modelled: the palm sits on the flange face, as attachment_site has it.
+
+assembly:
+  name: ur5e_wuji_left
+  parts:
+    body:
+      from: body/ur/ur5e
+      overrides:
+        driver: {type: toy}
+        model:
+          mjcf: ~/.cache/hirobot/assets/wuji/hirobot/ur5e_wuji_left.xml
+          # Arm gains as body/ur/ur5e.yaml (the Menagerie actuators). Finger gains are
+          # rounded from the position actuators of wuji-description left.xml, which has
+          # the same kp / kv as right.xml (kp 0.18-0.69 Nm/rad, kv 0.008-0.031).
+          kp: [2000, 2000, 2000, 500, 500, 500,
+               0.41, 0.69, 0.24, 0.21,           # finger1 (thumb)
+               0.37, 0.46, 0.24, 0.18,           # finger2
+               0.37, 0.42, 0.22, 0.19,           # finger3
+               0.36, 0.43, 0.25, 0.23,           # finger4
+               0.37, 0.41, 0.23, 0.20]           # finger5
+          kd: [400, 400, 400, 100, 100, 100,
+               0.021, 0.031, 0.010, 0.009,
+               0.019, 0.020, 0.010, 0.008,
+               0.018, 0.018, 0.010, 0.009,
+               0.018, 0.019, 0.011, 0.010,
+               0.019, 0.019, 0.010, 0.009]
+          home: [-1.5708, -1.5708, 1.5708, -1.5708, -1.5708, 0.0,
+                 0.0475, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0,  0, 0, 0, 0]
+    left_hand: {from: end_effector/wuji/hand_left}
+  placement:
+    left_hand: {on: body.flange}

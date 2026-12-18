@@ -62,8 +62,8 @@ The joint order follows the 32-joint list in `config_GR1_T1.yaml` /
 **silently ignores** them.
 
 The bodies name Fourier's URDF as their model (`model: {urdf: ...}`, from `hirobot
-assets fetch fourier_gr1`, GPL-3.0), for `hirobot.model_path` and URDF tools outside
-hiRobot. Fourier publishes no MJCF for the GR1, so there is no `*_mujoco` config.
+assets fetch fourier_gr1`, GPL-3.0), for `hirobot.model_path`, the simulation and URDF
+tools outside hiRobot ([7. MuJoCo](#7-mujoco-simulation-gr1-gr2)).
 
 ## 5. Minimal loop
 
@@ -104,3 +104,40 @@ the motors. `get_observation()` reads `joint_positions/velocities/efforts`
 - **Dexterous hands:** the GR1 hands use a separate interface
   (`fourier_dhx.sdk.DexHand`) that this driver does not cover; integrate it
   separately if needed.
+
+## 7. MuJoCo simulation (GR1, GR2)
+
+No hardware needed. Fetch the models (Wiki-GRx-Models, GPL-3.0) and run a config:
+
+```bash
+pip install 'hirobot[assets,sim]'
+hirobot assets fetch fourier_gr1 fourier_gr2
+hirobot sim fourier_gr1t2_mujoco      # or fourier_gr1t1_mujoco, fourier_gr2_mujoco
+```
+
+```python
+from hirobot import Action, ControlMode, make_robot
+
+robot = make_robot("fourier_gr2_mujoco")
+robot.connect()
+robot.reset()
+q = robot.get_observation().joint_pos.copy()
+q[robot.embodiment.joint_names.index("left_shoulder_pitch_joint")] -= 0.3
+for _ in range(200):                  # 2 s at 100 Hz
+    robot.send_action(Action(mode=ControlMode.POSITION, joint_target=q))
+robot.disconnect()
+```
+
+| Config | Model | Notes |
+| --- | --- | --- |
+| `fourier_gr1t1_mujoco`, `fourier_gr1t2_mujoco` | Fourier's GR1 URDF, compiled by MuJoCo | Fourier publishes no GR1 MJCF. The viewer shows the collision shapes (MuJoCo drops a URDF's visual meshes); `hirobot check --sim` and `safety.sim_check` refuse a URDF-only body |
+| `fourier_gr2_mujoco` | Fourier's `gr2v3_8_7` MJCF | `hirobot check --sim fourier_gr2_mujoco` passes; the head camera renders from its mount |
+
+Both models have no actuators; the simulation adds one PD motor per joint with the
+body file's gains (simulation values, not Fourier's). Neither has a free joint, so the
+robot hangs fixed in the world as on a gantry: arms, waist and head move, the legs
+swing, and nothing stands, falls or walks. In 2 s a 0.3 rad step on
+`left_shoulder_pitch_joint` / `right_elbow_pitch_joint` reaches 0.28-0.29 rad on GR1
+and 0.26-0.27 rad on GR2, the other joints within 0.03 rad. `make_robot(..., sim=False)`
+builds the toy body (GR1: drop the toy override for the real robot; GR2 has no real
+driver yet).

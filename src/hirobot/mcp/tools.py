@@ -57,6 +57,7 @@ ERROR_CODES = {
     "LEASE_PREEMPTED": "a higher-priority caller took the robot from the MCP lease",
     "FAULT": "the robot is in a fault state (reset clears it)",
     "SKILL_REFUSED": "the robot refused a skill: unknown name, bad arguments, or it said no",
+    "EPISODE_OVER": "the episode is over (the evaluator accepts no more commands; read done/success)",
 }
 
 
@@ -77,8 +78,19 @@ class ToolError(Exception):
         self.data = dict(data or {})
 
 
+def _is_episode_over(exc: BaseException) -> bool:
+    # By class name: hiBench's ``EpisodeOver`` (or anything so named), without importing hiBench.
+    return any(kind.__name__ == "EpisodeOver" for kind in type(exc).__mro__)
+
+
 def error_code(exc: BaseException) -> str:
-    """The error code for an exception a robot call raised."""
+    """The error code for an exception a robot call raised.
+
+    An exception with a class named ``EpisodeOver`` in its MRO (hiBench's evaluator
+    raises one for a command after the episode ended) is ``EPISODE_OVER``.
+    """
+    if not isinstance(exc, ToolError) and _is_episode_over(exc):
+        return "EPISODE_OVER"
     from hirobot.control.arbiter import PreemptedError, RobotBusyError
     from hirobot.control.safety import SafetyError
     from hirobot.core.robot import RobotFaultError
@@ -91,6 +103,14 @@ def error_code(exc: BaseException) -> str:
         if isinstance(exc, kind):
             return code or exc.code  # type: ignore[attr-defined]
     return "INTERNAL"
+
+
+def error_data(exc: BaseException) -> Dict[str, Any]:
+    """What an error result's ``data`` gets from the exception: ``reason`` of an
+    ``EPISODE_OVER`` (hiBench: ``"success"``, ``"done"``, ``"max_steps"``,
+    ``"max_wall_s"``) when it has one."""
+    reason = getattr(exc, "reason", None) if _is_episode_over(exc) else None
+    return {} if reason is None else {"reason": jsonable(reason)}
 
 
 class CallerThreadExecutor:
@@ -707,7 +727,7 @@ class RobotTools:
             raise
         except Exception as exc:  # noqa: BLE001 - every failure goes back with a code
             code = error_code(exc)
-            data = {}
+            data = error_data(exc)
             if code == "INTERNAL":
                 logger.exception("MCP tool %s failed", name)
                 if self._by_name[name].category != "observe":
@@ -919,6 +939,7 @@ class RobotTools:
                                      images, cameras, depth)
         commander = self._commander()
         sent, stopped, error, code, uncertain = 0, "done", None, "OK", False
+        extra: Dict[str, Any] = {}  # error_data of a refused step (EPISODE_OVER's reason)
         next_t = self._clock()
         try:
             for action in parsed:
@@ -936,6 +957,7 @@ class RobotTools:
                 except Exception as exc:  # noqa: BLE001 - reported, then hold
                     stopped, error, code = "refused", f"{type(exc).__name__}: {exc}", error_code(exc)
                     uncertain = code == "INTERNAL"  # the step may have reached the robot
+                    extra = error_data(exc)
                     break
                 sent += 1
                 next_t += self._period
@@ -948,7 +970,7 @@ class RobotTools:
                 if error is None:
                     stopped, error = "refused", f"hold failed: {type(exc).__name__}: {exc}"
                     code = error_code(exc)
-        data: Dict[str, Any] = {"sent": sent, "of": len(parsed), "stopped": stopped}
+        data: Dict[str, Any] = {"sent": sent, "of": len(parsed), "stopped": stopped, **extra}
         if error is not None:
             data["error"] = error
         if uncertain:
@@ -1049,6 +1071,7 @@ class RobotTools:
         t0 = self._clock()
         next_t = t0
         ticks, stopped, error, code, uncertain = 0, "timeout", None, "OK", False
+        extra: Dict[str, Any] = {}  # error_data of a refused step (EPISODE_OVER's reason)
         best = {ee: (float("inf"), float("inf")) for ee in goals}
         best_at = t0
         errors = None
@@ -1089,6 +1112,7 @@ class RobotTools:
                 except Exception as exc:  # noqa: BLE001 - reported, then hold
                     stopped, error, code = "refused", f"{type(exc).__name__}: {exc}", error_code(exc)
                     uncertain = code == "INTERNAL"  # the step may have reached the robot
+                    extra = error_data(exc)
                     break
                 ticks += 1
                 next_t += period
@@ -1102,7 +1126,7 @@ class RobotTools:
                     stopped, error = "refused", f"hold failed: {type(exc).__name__}: {exc}"
                     code = error_code(exc)
         data.update(reached=stopped == "reached", stopped=stopped, ticks=ticks,
-                    elapsed_s=round(self._clock() - t0, 4))
+                    elapsed_s=round(self._clock() - t0, 4), **extra)
         if error is not None:
             data["error"] = error
         if uncertain:

@@ -82,6 +82,39 @@ def test_base_frame_goes_into_hi_info(tmp_path):
     assert hi_info["hi.base_frame"] == "odom"
 
 
+def test_force_sensors_are_recorded_with_their_declaration(tmp_path):
+    pytest.importorskip("mujoco")
+    from tests.test_sim_force_sensors import _robot as sim_robot
+    from tests.test_sim_force_sensors import _write
+
+    (tmp_path / "m").mkdir()
+    robot = sim_robot(_write(tmp_path / "m"))
+    robot.connect()
+    try:
+        with Recorder(robot, tmp_path / "out", fps=FPS, frozen_s=10.0, **THREAD) as rec:
+            events = []
+            sub = rec.subscribe(events.append)
+            n = rec.start("press")
+            for _ in range(60):
+                robot.get_observation()
+                robot.send_action(Action(mode=ControlMode.POSITION, joint_target=np.zeros(1)))
+            assert rec.stop() == n and rec.wait(60)
+            sub.remove()
+    finally:
+        robot.disconnect()
+    assert events[-1].state == "saved", events[-1].error
+    root = tmp_path / "out" / events[-1].path.rsplit("/", 1)[-1]
+    hi_info = json.loads((root / "meta/hi/info.json").read_text())
+    assert [f["name"] for f in hi_info["hi.force_sensors"]] == ["wrist", "pad"]
+    assert hi_info["hi.force_sensors"][1]["labels"] == ["centre", "corner"]
+    info = json.loads((root / "meta/info.json").read_text())
+    assert info["features"]["observation.wrench"]["names"][2] == "wrist.fz"
+    assert info["features"]["observation.tactile"]["names"] == ["pad.sum", "pad.max"]
+    table = pq.read_table(next((root / "data").rglob("*.parquet"))).to_pydict()
+    fz = [row[2] for row in table["observation.wrench"]]
+    assert np.median(fz) == pytest.approx(-19.6, abs=0.5)
+
+
 def test_one_episode_is_a_lerobot_v3_dataset(robot, tmp_path):
     with Recorder(robot, tmp_path, fps=FPS, frozen_s=10.0) as rec:
         events = _record(robot, rec, meta={"operator": "ann", "robot_config": "toy"})

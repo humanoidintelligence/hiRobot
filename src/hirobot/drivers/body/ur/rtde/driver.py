@@ -140,13 +140,19 @@ class URRobot(Robot):
         obs = Observation(
             joint_pos=np.asarray(r.getActualQ()),        # rad
             joint_vel=np.asarray(r.getActualQd()),       # rad/s
-            joint_torque=np.asarray(r.getActualCurrent()),  # motor current (proxy)
+            # RTDE reports no joint torque; the motor current (A) goes to extra.
+            joint_torque=np.full(6, np.nan),
         )
+        obs.extra["joint_current"] = np.asarray(r.getActualCurrent(), dtype=float)
+        # The e-Series F/T sensor: [Fx Fy Fz Tx Ty Tz] at the TCP, in the base frame,
+        # payload compensated by the controller (force_sensors: tcp_force).
+        obs.wrench["tcp_force"] = np.asarray(r.getActualTCPForce(), dtype=float)
         # RTDE reports the TCP as [x, y, z, Rx, Ry, Rz] (m + axis-angle rad) in
         # the base frame; ee_poses carries the 7-vector [x, y, z, qx, qy, qz, qw].
         obs.ee_poses = {"tcp": pose_from_axis_angle(r.getActualTCPPose())}
         # RTDE keeps the newest state; this is when it was read.
         obs.stamps["body"] = self._stamps.tick()
+        obs.stamps["tcp_force"] = obs.stamps["body"]
         return obs
 
     def _send_action(self, action: Action) -> None:

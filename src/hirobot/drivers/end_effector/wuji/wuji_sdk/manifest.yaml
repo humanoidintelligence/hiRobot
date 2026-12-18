@@ -1,0 +1,19 @@
+# Drivers registered here: wuji_sdk
+sdk:
+  - distribution: wuji-sdk
+    module: wuji_sdk
+    minimum: "2026.12.7"
+    install: pip install 'hirobot[wuji]'
+    setup: {extra: wuji}
+system:
+  - id: wuji_udev
+    what: read-write access to the hand's USB device without sudo (the udev rule of Wuji's wujihandpy README)
+    check: {path: /etc/udev/rules.d/95-wujihand.rules}
+    fix: "echo 'SUBSYSTEM==\"usb\", ATTR{idVendor}==\"0483\", MODE=\"0666\"' | sudo tee /etc/udev/rules.d/95-wujihand.rules && sudo udevadm control --reload-rules && sudo udevadm trigger"
+robot:
+  - "Power the hand (its own supply) and plug its USB cable into this computer"
+probe:
+  usb:
+    - {vid: "0483", pid: "2000", what: "Wuji Hand (first generation)"}
+verified: []
+maintainers: []

@@ -461,3 +461,13 @@ def test_depth_keep_setting():
     assert McpSettings().depth_keep == 8
     with pytest.raises(ValueError, match="depth_keep"):
         McpSettings(depth_keep=0)
+
+
+def test_observation_dict_has_wrench_and_tactile():
+    from hirobot import Observation
+    from hirobot.mcp.convert import observation_dict
+
+    out = observation_dict(Observation(joint_pos=np.zeros(1), wrench={"w": np.arange(6.0)},
+                                       tactile={"t": np.ones((2, 2), np.float32)}), ["j"])
+    assert out["wrench"] == {"w": [0.0, 1.0, 2.0, 3.0, 4.0, 5.0]}
+    assert out["tactile"] == {"t": [[1.0, 1.0], [1.0, 1.0]]}

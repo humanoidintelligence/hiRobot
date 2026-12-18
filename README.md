@@ -112,11 +112,11 @@ Sim / Real: ✅ supported and verified · ⌛ not yet supported, or supported bu
 
 | Kind | Robots (sim / real) |
 | --- | --- |
-| Humanoids | Unitree G1 ✅/✅, H1 ⌛/✅, H1-2 ⌛/⌛, H2 ⌛/⌛; Fourier GR1 ⌛/⌛, GR2 ⌛/⌛; AgiBot X1 ⌛/⌛; EngineAI PM01 ✅/⌛, T800 ✅/⌛; RoboParty RPO ✅/⌛, RP1 ✅/⌛ |
+| Humanoids | Unitree G1 ✅/✅, H1 ⌛/✅, H1-2 ✅/⌛, H2 ✅/⌛; Fourier GR1 ✅/⌛, GR2 ✅/⌛; AgiBot X1 ⌛/⌛; EngineAI PM01 ✅/⌛, T800 ✅/⌛; RoboParty RPO ✅/⌛, RP1 ✅/⌛ |
 | Wheeled dual-arm | AgiBot G1 ⌛/✅, G2 ⌛/⌛; AgileX ALOHA ⌛/⌛ |
 | Arms | Franka FR3 ⌛/✅; UR5e ✅/✅ (also dual); AgileX PiPER ✅/✅; Trossen WidowX 250S ✅/✅; SO-101, SO-100 ✅/⌛ |
 | Small robots | Mondo Beni ✅/⌛; Pollen microduck ✅/⌛, Reachy Mini ✅/⌛ |
-| Hands, grippers | Unitree Dex3-1 ✅/✅; Inspire RH56DFX ⌛/✅; Robotiq 2F-85, AgiBot OmniPicker, PiPER and WidowX grippers ⌛/✅ |
+| Hands, grippers | Unitree Dex3-1 ✅/✅; Inspire RH56DFX ⌛/✅; Sharpa Wave ✅/⌛; Wuji Hand ✅/⌛; Robotiq 2F-85, AgiBot OmniPicker, PiPER and WidowX grippers ⌛/✅ |
 | Cameras | Intel RealSense D435i, D405, D457, L515 ⌛/✅; Stereolabs ZED 2i, ZED Mini ⌛/✅; Orbbec Dabai DC1 ⌛/✅ |
 
 Any ROS 2 robot can use the generic [`ros2` driver](docs/setup/ros2.md); configs,
@@ -151,7 +151,7 @@ hiRobot/
 │   │   └── robots/          # whole robots and multi-robot assemblies (franka_ur5e_dual); *_mujoco add sim:
 │   └── drivers/             # <part>/<SDK vendor>/<SDK or protocol>/{driver.py, manifest.yaml}
 │       ├── body/            # unitree/sdk2, fourier/grx, agibot/gdk, franka/droid, ur/rtde, agilex/piper_sdk, trossen/dynamixel, feetech/sts, pollen/{dynamixel,reachy_mini_sdk}, mondo/nebi, generic/ros2
-│       ├── end_effector/    # hands: unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap
+│       ├── end_effector/    # hands: unitree/sdk2_handcmd (Dex3-1), unitree/sdk2_motorcmds, inspire/sdkpy, robotiq/urcap, sharpa/wave_sdk, wuji/wuji_sdk
 │       ├── camera/          # unitree/{sdk2_videohub,image_server}, intel/realsense, orbbec/pyorbbecsdk, stereolabs/zed, agibot/cosine; generic/{video_file,array}
 │       ├── audio/           # unitree/sdk2_voice; generic/{wav,sounddevice}
 │       ├── sim/             # toy/ (`toy`), mujoco/ (`mujoco`)

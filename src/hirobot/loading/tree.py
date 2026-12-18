@@ -55,8 +55,9 @@ DEVICE_KINDS = ("body", "end_effector", "camera", "microphone", "speaker")
 #: Keys each kind of device file takes (besides ``device``).
 DEVICE_FIELDS: Dict[str, Tuple[str, ...]] = {
     "body": ("control_hz", "floating_base", "battery_soc_limit", "joints", "frames", "mounts",
-             "grippers", "model", "driver"),
-    "end_effector": ("interface", "joints", "joint_map", "tcp", "mounts", "model", "driver"),
+             "grippers", "force_sensors", "model", "driver"),
+    "end_effector": ("interface", "joints", "joint_map", "tcp", "mounts", "force_sensors",
+                     "model", "driver"),
     "camera": ("width", "height", "fps", "depth", "fovy", "intrinsics", "driver"),
     "microphone": ("driver",),
     "speaker": ("driver",),
@@ -66,8 +67,8 @@ NODE_KEYS = ("name", "control_hz", "parts", "placement", "collision")
 REF_KEYS = ("from", "overrides", "safety")
 #: Top-level keys of a robot config used as the root (``defaults:`` is expanded first).
 ROOT_KEYS = ("assembly", "safety", "layers", "arbiter", "sim", "mcp")
-MODEL_KEYS = ("mjcf", "urdf", "package_roots", "joint_names", "kp", "kd", "armature", "home",
-              "sensors")
+MODEL_KEYS = ("mjcf", "urdf", "package_roots", "joint_names", "kp", "kd", "armature",
+              "frictionloss", "home", "sensors")
 #: ``safety:`` keys that only the root config may set.
 ROOT_ONLY_SAFETY = ("sim_check",)
 #: Every ``safety:`` key (the gate's arguments, ``sim_check``).
@@ -486,6 +487,8 @@ def _device(data: Mapping[str, Any], source: Optional[Path], base: Path, where: 
         out["depth"] = _bool(data.get("depth", False), f"{where}: depth")
         out["fovy"] = _positive_float(data.get("fovy", 45.0), f"{where}: fovy")
         out["intrinsics"] = _intrinsics(data.get("intrinsics"), out, f"{where}: intrinsics")
+    if kind in ("body", "end_effector"):
+        out["force_sensors"] = _force_sensors(data.get("force_sensors") or [], where)
     if "model" in data and data["model"] is not None:
         out["model"] = _model(data["model"], base, f"{where}: model")
     _check_velocity_drive(out, where)
@@ -581,6 +584,25 @@ def _joint_map(value: Any, joints: List[str], where: str) -> Dict[str, List[Dict
     return out
 
 
+def _force_sensors(value: Any, where: str) -> List[Dict[str, Any]]:
+    """``force_sensors:`` checked as :class:`~hirobot.core.embodiment.ForceSensor` (kept as dicts)."""
+    from hirobot.core.embodiment import ForceSensor
+
+    if not isinstance(value, list):
+        raise ValueError(f"{where}: force_sensors must be a list, got {value!r}")
+    out = []
+    for f in value:
+        try:
+            out.append(ForceSensor(**f).model_dump(exclude_defaults=True))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{where}: force_sensors: {exc}") from None
+    names = [f["name"] for f in out]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise ValueError(f"{where}: duplicate force sensor name(s) {dup}")
+    return out
+
+
 def _frames(value: Any, where: str) -> List[Dict[str, Any]]:
     if not isinstance(value, list):
         raise ValueError(f"{where}: frames must be a list, got {value!r}")
@@ -620,7 +642,7 @@ def _mounts(value: Any, where: str) -> Dict[str, Dict[str, Any]]:
 def _model(value: Any, base: Path, where: str) -> Dict[str, Any]:
     if not isinstance(value, Mapping) or not (value.get("mjcf") or value.get("urdf")):
         raise ValueError(f"{where} must be a mapping with mjcf or urdf (and package_roots, "
-                         "joint_names, kp, kd, armature, home, sensors)")
+                         "joint_names, kp, kd, armature, frictionloss, home, sensors)")
     unknown = sorted(set(value) - set(MODEL_KEYS))
     if unknown:
         raise ValueError(f"{where}: unknown key(s) {unknown}; it takes {list(MODEL_KEYS)}")

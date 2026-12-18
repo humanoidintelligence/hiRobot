@@ -13,7 +13,7 @@ from hirobot.mcp.tools import (ERROR_CODES, ArrayResource, CallerThreadExecutor,
 
 __all__ = ["ERROR_CODES", "ArrayResource", "CATEGORIES", "CallerThreadExecutor", "MAX_STEPS_LIMIT", "McpSettings",
            "RobotTools", "ToolError", "ToolResult", "ToolSpec", "build_server", "parse_mcp_config", "serve_mcp",
-           "start_mcp", "tool_specs"]
+           "serve_while", "start_mcp", "tool_specs"]
 
 
 def serve_mcp(robot: Any, **kwargs: Any) -> None:
@@ -29,6 +29,15 @@ def start_mcp(robot: Any, **kwargs: Any) -> Any:
     from hirobot.mcp.server import start_mcp as start
 
     return start(robot, **kwargs)
+
+
+def serve_while(robot: Any, work: Any, **kwargs: Any) -> Any:
+    """Serve ``robot`` over MCP while ``work(url)`` runs on another thread, running the
+    robot calls on this one; returns what ``work`` returns. See
+    :func:`hirobot.mcp.server.serve_while`."""
+    from hirobot.mcp.server import serve_while as serve
+
+    return serve(robot, work, **kwargs)
 
 
 def build_server(tools: RobotTools, name: Any = None) -> Any:

@@ -1,0 +1,43 @@
+# Sharpa Wave hand, right: 22 joints in the order of the SDK's 22-value joint vector
+# (set_joint_position / get_joint_position_degree): thumb 5, index / middle / ring 4
+# each, pinky 5. Names are the Sharpa MJCF and URDF joint names with a right_ prefix.
+#
+# Radians. position_limit is the firmware soft limit of the W01 hand (Sharpa's
+# sharpa-urdf-usd-xml, wave_01/W01_firmware_joint_limits, Apache-2.0); it lies inside
+# the MJCF's joint ranges. The *_AA joints sit on a differential, so the firmware also
+# narrows them by the flexion joint next to them (its lookup tables); the SDK applies
+# that, hiRobot does not. torque_limit is the MJCF's actuator force range (N m).
+# The left and right hands share one joint-value convention (a positive flexion
+# closes the finger on both), so a policy's finger targets mirror directly.
+#
+# The simulation takes the fingers from the model of the whole robot (the right hand
+# on a UR5e: robots/ur_ur5e_sharpa_mujoco); this file has no model:. Setup and the SDK:
+# docs/setup/sharpa.md. The driver was written from Sharpa's published examples and not
+# run on a hand yet.
+
+device: end_effector
+interface: joints
+joints:
+  - {name: right_thumb_CMC_FE, position_limit: [-0.087266, 1.832596], torque_limit: 3.3}
+  - {name: right_thumb_CMC_AA, position_limit: [-0.314159, 0.314159], torque_limit: 3.3}
+  - {name: right_thumb_MCP_FE, position_limit: [-0.436332, 1.308997], torque_limit: 1.864}
+  - {name: right_thumb_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
+  - {name: right_thumb_IP, position_limit: [0, 1.658063], torque_limit: 0.638}
+  - {name: right_index_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
+  - {name: right_index_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
+  - {name: right_index_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
+  - {name: right_index_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
+  - {name: right_middle_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
+  - {name: right_middle_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
+  - {name: right_middle_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
+  - {name: right_middle_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
+  - {name: right_ring_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
+  - {name: right_ring_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
+  - {name: right_ring_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
+  - {name: right_ring_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
+  - {name: right_pinky_CMC, position_limit: [0, 0.261799], torque_limit: 0.5285}
+  - {name: right_pinky_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
+  - {name: right_pinky_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
+  - {name: right_pinky_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
+  - {name: right_pinky_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
+driver: {type: sharpa_wave_sdk, side: right}

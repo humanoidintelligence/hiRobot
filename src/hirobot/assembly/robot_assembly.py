@@ -59,6 +59,7 @@ import numpy as np
 
 from hirobot.core.embodiment import Embodiment
 from hirobot.devices.end_effector import check_opening
+from hirobot.geometry.transforms import IDENTITY_POSE, pose_compose
 from hirobot.assembly.node import OWN, NodeParts
 from hirobot.assembly.parts import PartView
 from hirobot.core.robot import Robot
@@ -208,6 +209,34 @@ class RobotAssembly(Robot):
             robot = node.children[name]
         return PartView("/".join(names), robot)
 
+    def part_frame(self, path: str) -> Optional[np.ndarray]:
+        """Pose ``[x, y, z, qx, qy, qz, qw]`` of part ``path``'s base frame in this robot's frame.
+
+        The transform from the frame the part reports its ``ee_poses`` in to the frame
+        this assembly reports them in: its ``placement:`` pose, composed down a nested
+        path (``"cell/left"``); for a moving part, ``origin`` composed with its odometry.
+        ``None`` while a moving part's position is unknown.
+
+        Raises:
+            KeyError: No such part.
+        """
+        names = [p for p in path.split("/") if p]
+        if not names:
+            raise KeyError("part_frame(): give a part path, e.g. 'left'")
+        robot: Robot = self
+        pose = IDENTITY_POSE.copy()
+        for i, name in enumerate(names):
+            node = getattr(robot, "_node", None)
+            if node is None or name not in node.children:
+                have = list(node.children) if node is not None else []
+                raise KeyError(f"no part {'/'.join(names[:i + 1])!r}; parts here: {have}")
+            frame = node.frame(name)
+            if frame is None:
+                return None
+            pose = pose_compose(pose, frame)
+            robot = node.children[name]
+        return pose
+
     @property
     def embodiment(self) -> Embodiment:
         return self._embodiment
@@ -304,6 +333,24 @@ class RobotAssembly(Robot):
     @property
     def done(self):  # type: ignore[override]
         return None if self._node is not None else getattr(self.body, "done", None)
+
+    @property
+    def model(self) -> Any:
+        """The MuJoCo model (``mujoco.MjModel``) the robot is simulated in, or ``None``.
+
+        With child parts: the shared simulation world's model, when every part
+        is simulated in that one world (``sim:``); its names carry each part's
+        prefix (``left/joint1``, ``right/wrist_3_link``). ``None`` on hardware,
+        with parts in different worlds, and before :meth:`connect` builds the
+        world. Without child parts: the body's (``MujocoRobot.model``). Read it;
+        do not change it (the simulation uses it).
+        """
+        if self._node is None:
+            return getattr(self.body, "model", None)
+        models = [getattr(r, "model", None) for r in self._node.robots.values()]
+        if not models or any(m is None or m is not models[0] for m in models):
+            return None
+        return models[0]
 
     def __getattr__(self, name: str) -> Any:
         # Driver extras (raw_state, motion_mode, ...) come from the
@@ -478,15 +525,11 @@ class RobotAssembly(Robot):
                     obs.joint_vel[idx] = state.dq
                 if obs.joint_torque is not None:
                     obs.joint_torque[idx] = state.tau
-                for k, v in state.extra.items():
-                    obs.extra[f"{key}_{k}"] = v
-                obs.stamps[key] = state.stamp
+                _merge_ee(obs, key, state)
         for key, ee in self._opening_ees.items():
             state = ee.get_state()
             obs.gripper[key] = state.opening
-            for k, v in state.extra.items():
-                obs.extra[f"{key}_{k}"] = v
-            obs.stamps[key] = state.stamp
+            _merge_ee(obs, key, state)
         self._read_devices(obs, sim_now)
         return obs
 
@@ -781,3 +824,14 @@ class RobotAssembly(Robot):
                 dev.close()
             except Exception:  # noqa: BLE001 - close the other devices regardless
                 logger.exception("closing audio device %s failed", dev.name)
+
+
+def _merge_ee(obs: Observation, key: str, state: Any) -> None:
+    """An end effector's extras and force sensor readings into ``obs``, as ``<key>_<name>``."""
+    for k, v in state.extra.items():
+        obs.extra[f"{key}_{k}"] = v
+    for field_name in ("wrench", "tactile"):
+        for k, v in getattr(state, field_name).items():
+            getattr(obs, field_name)[f"{key}_{k}"] = v
+            obs.stamps[f"{key}_{k}"] = state.stamp
+    obs.stamps[key] = state.stamp

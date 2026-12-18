@@ -312,6 +312,7 @@ def _own_embodiment(node: NodeSpec, emb: Embodiment, children: set) -> Embodimen
         joints=[j for j in emb.joints if own(j.name)], floating_base=floating,
         end_effectors=[e for e in emb.end_effectors if own(e.name)],
         cameras=[c for c in emb.cameras if own(c.name)],
+        force_sensors=[f for f in emb.force_sensors if own(f.name)],
         microphones=[m for m in emb.microphones if own(m.name)],
         speakers=[s for s in emb.speakers if own(s.name)],
         battery_soc_limit=emb.battery_soc_limit,
@@ -336,7 +337,7 @@ def body_driver_kwargs(dev: DeviceSpec) -> Dict[str, Any]:
     """The body driver's keyword arguments (its ``driver:`` without ``type``).
 
     Until the shared simulation (``sim:``) exists, a body set to the ``mujoco``
-    driver takes its MJCF, gains, armature, home pose and joint renames from the
+    driver takes its MJCF, gains, armature, frictionloss, home pose and joint renames from the
     device file's ``model:`` (what ``driver:`` sets itself wins).
     """
     kwargs = dict(dev.driver or {"type": "toy"})
@@ -348,7 +349,7 @@ def body_driver_kwargs(dev: DeviceSpec) -> Dict[str, Any]:
             raise ValueError("a mujoco body needs an MJCF; its model: has only a urdf. Add "
                              "model: {mjcf: ...} or driver: {model_path: ...}")
         for key, arg in (("kp", "default_kp"), ("kd", "default_kd"), ("armature", "armature"),
-                         ("home", "initial_joint_pos"), ("joint_names", "joint_names"),
+                         ("frictionloss", "frictionloss"), ("home", "initial_joint_pos"), ("joint_names", "joint_names"),
                          ("sensors", "sensors")):
             if model.get(key) is not None:
                 kwargs.setdefault(arg, model[key])

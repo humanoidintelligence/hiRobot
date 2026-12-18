@@ -1,0 +1,19 @@
+# UR5e with a Wuji right hand (26 joints) in MuJoCo, no hardware needed.
+#
+# The whole robot ur_ur5e_wuji in the shared simulation (sim:). Its body model (the
+# Menagerie UR5e with the Wuji right hand attached at the flange, and gains for all
+# 26 joints) comes from ur_ur5e_wuji. The fingers are joints of that model, so the
+# hand driver does not run here. Fetch them first:
+#
+#   hirobot assets fetch wuji_hand        # also fetches the Menagerie UR5e
+#
+# make_robot("ur_ur5e_wuji_mujoco", sim=False) builds the real robot instead.
+
+defaults: [robots/ur_ur5e_wuji]
+
+sim:
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 1.0
+safety:
+  # Each joint's own range, from its position_limit (the fingers' MJCF ranges).
+  joint_limit: embodiment

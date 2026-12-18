@@ -25,6 +25,11 @@ def test_modes_and_shutdown(monkeypatch):
     obs = robot.get_observation()
     assert obs.ee_poses["tcp"].shape == (7,)  # 7-vector, not RTDE's axis-angle
     assert np.allclose(obs.ee_poses["tcp"], pose_from_axis_angle(arm.tcp))
+    # The F/T sensor is the declared wrench; the motor current is not a torque.
+    assert obs.wrench["tcp_force"].tolist() == [1.0, 2.0, -3.0, 0.1, 0.2, 0.3]
+    assert obs.stamps["tcp_force"] == obs.stamps["body"]
+    assert np.all(np.isnan(obs.joint_torque)) and obs.extra["joint_current"].tolist() == [0.1] * 6
+    assert [f.name for f in robot.embodiment.force_sensors] == ["tcp_force"]
     robot.send_action(Action(mode=ControlMode.VELOCITY, joint_target=np.zeros(6)))
     robot.send_action(Action(mode=ControlMode.CARTESIAN, ee_targets={"tcp": obs.ee_poses["tcp"]}))
     assert [c[0] for c in arm.calls if c[0] in MOTION] == ["speedJ", "servoL"]

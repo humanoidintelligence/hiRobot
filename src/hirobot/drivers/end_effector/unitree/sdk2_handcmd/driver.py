@@ -15,7 +15,8 @@ flag set. Default gains (kp 1.5, kd 0.2) are those xr_teleoperate uses.
 Torque: the ``tau_est`` this hand reports is not in Nm (we read values that are
 multiples of ~1674.6 on a hand whose joints are limited to 1.4-2.45 Nm), so
 :meth:`get_state` reports NaN torque. The fingertip and palm pressure arrays
-are returned as ``pressure`` (shape ``(sensors, 12)``, raw sensor units).
+are returned as the tactile reading ``pressure`` (shape ``(sensors, 12)``, raw
+sensor units; the device files declare it as a ``force_sensors:`` entry).
 """
 
 from __future__ import annotations
@@ -150,15 +151,16 @@ class UnitreeDex3Hand(EndEffectorDriver):
         if age > self._stale_s:
             raise TimeoutError(f"{self.name}: newest state is {age:.2f}s old (> {self._stale_s}s)")
         motors = msg.motor_state[:NUM_MOTORS]
-        extra = {}
+        tactile = {}
         if msg.press_sensor_state:
-            extra["pressure"] = np.array([s.pressure for s in msg.press_sensor_state], dtype=np.float32)
+            tactile["pressure"] = np.array([s.pressure for s in msg.press_sensor_state],
+                                           dtype=np.float32)
         return JointsState(
             q=np.array([m.q for m in motors], dtype=float),
             dq=np.array([m.dq for m in motors], dtype=float),
             tau=np.full(NUM_MOTORS, np.nan),
             stamp=stamp,
-            extra=extra,
+            tactile=tactile,
         )
 
     # ------------------------------------------------------------- commands

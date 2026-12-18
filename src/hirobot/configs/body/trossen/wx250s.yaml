@@ -20,7 +20,7 @@ joints:
   - {name: wrist_rotate, position_limit: [-3.14159, 3.14159]}
 
 frames:
-  - {name: ee}
+  - {name: ee, link: wx250s/gripper_link}
 grippers: [ee]
 
 mounts:

@@ -4,7 +4,9 @@
 e.g. with ``mcp.Client(server)`` in tests); :func:`serve_mcp` runs one over
 stdio or streamable HTTP until the client goes away or the process is stopped;
 :func:`start_mcp` runs one over streamable HTTP in a background thread and
-returns a handle (``url``, ``close()``), e.g. one server per benchmark episode.
+returns a handle (``url``, ``close()``), e.g. one server per benchmark episode;
+:func:`serve_while` wraps that episode pattern (caller-thread executor, server,
+blocking work on another thread, cleanup) in one call.
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ import base64
 import json
 import logging
 import time
-from typing import Any, Optional, Sequence
+from typing import Any, Callable, Optional, Sequence, TypeVar
 
 from hirobot.mcp.config import parse_mcp_config
 from hirobot.mcp.tools import CallerThreadExecutor, RobotTools, ToolError, ToolResult, ToolSpec
@@ -24,6 +26,8 @@ logger = logging.getLogger(__name__)
 NPY_MIME = "application/x-npy"
 #: JSON-RPC error code for an unknown resource URI (MCP specification).
 RESOURCE_NOT_FOUND = -32002
+
+T = TypeVar("T")
 
 
 
@@ -160,7 +164,8 @@ def serve_mcp(robot: Any, *, transport: str = "stdio", host: str = "127.0.0.1", 
               path: str = "/mcp", name: Optional[str] = None,
               tools: Optional[Sequence[str]] = None, max_steps: Optional[int] = None,
               image_max_side: Optional[int] = None, image_quality: Optional[int] = None,
-              depth_keep: Optional[int] = None, envelope: Optional[dict] = None) -> None:
+              depth_keep: Optional[int] = None, envelope: Optional[dict] = None,
+              token: Optional[str] = None) -> None:
     """Serve ``robot`` as an MCP server until the client disconnects (stdio) or the process stops.
 
     Args:
@@ -171,6 +176,9 @@ def serve_mcp(robot: Any, *, transport: str = "stdio", host: str = "127.0.0.1", 
         name: The server name the client sees; default ``hirobot-<robot name>``.
         tools, max_steps, image_max_side, image_quality, depth_keep, envelope: Override the
             robot's ``mcp:`` config section (see :mod:`hirobot.mcp.config`).
+        token: HTTP only: require ``Authorization: Bearer <token>`` on every request
+            (see :func:`start_mcp`). Refused with ``ValueError`` for stdio, which has
+            no requests to check.
 
     The robot is not disconnected on return; the MCP lease is released.
     For a server in the background that you close yourself, see :func:`start_mcp`.
@@ -179,12 +187,15 @@ def serve_mcp(robot: Any, *, transport: str = "stdio", host: str = "127.0.0.1", 
                          image_quality=image_quality, depth_keep=depth_keep, envelope=envelope)
     if transport not in ("stdio", "http"):
         raise ValueError(f"transport must be 'stdio' or 'http', got {transport!r}")
+    token = _check_token(token)
+    if token is not None and transport == "stdio":
+        raise ValueError("token applies to the http transport only")
     with RobotTools(robot, settings) as robot_tools:
         server = build_server(robot_tools, name)
         import anyio
 
         anyio.run(_serve_stdio if transport == "stdio" else _serve_http, server,
-                  *(() if transport == "stdio" else (host, port, path)))
+                  *(() if transport == "stdio" else (host, port, path, token)))
 
 
 async def _serve_stdio(server: Any) -> None:
@@ -194,18 +205,69 @@ async def _serve_stdio(server: Any) -> None:
         await server.run(read, write, server.create_initialization_options())
 
 
-def _uvicorn_server(server: Any, host: str, port: int, path: str, log_level: str = "info") -> Any:
+#: The environment variable ``hirobot mcp --transport http`` reads its bearer token from.
+TOKEN_ENV = "HIROBOT_MCP_TOKEN"
+
+
+def _check_token(token: Optional[str]) -> Optional[str]:
+    if token is None:
+        return None
+    if not isinstance(token, str) or not token:
+        # The value itself never goes into the message.
+        raise ValueError("token must be a non-empty string, or None for no authentication")
+    return token
+
+
+class _BearerAuth:
+    """ASGI middleware: every HTTP request must carry ``Authorization: Bearer <token>``;
+    anything else gets 401 and never reaches the MCP app. Other scopes (lifespan)
+    pass through."""
+
+    def __init__(self, app: Any, token: str) -> None:
+        self.app = app
+        self._expected = ("Bearer " + token).encode("utf-8")
+
+    def __repr__(self) -> str:  # never the token
+        return "_BearerAuth(...)"
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        import hmac
+
+        got = b""
+        for key, value in scope.get("headers") or ():
+            if key.lower() == b"authorization":
+                got = value
+                break
+        if hmac.compare_digest(got, self._expected):
+            await self.app(scope, receive, send)
+            return
+        body = b'{"error":"unauthorized"}'
+        await send({"type": "http.response.start", "status": 401,
+                    "headers": [(b"content-type", b"application/json"),
+                                (b"www-authenticate", b"Bearer"),
+                                (b"content-length", str(len(body)).encode("ascii"))]})
+        await send({"type": "http.response.body", "body": body})
+
+
+def _uvicorn_server(server: Any, host: str, port: int, path: str, log_level: str = "info",
+                    token: Optional[str] = None) -> Any:
     import uvicorn
 
     app = server.streamable_http_app(streamable_http_path=path, host=host)
+    if token is not None:
+        app = _BearerAuth(app, token)
     if host not in ("127.0.0.1", "localhost", "::1"):
-        logger.warning("MCP server on %s:%d: anyone who can reach it can command the robot",
-                       host, port)
+        logger.warning("MCP server on %s:%d: anyone who can reach it can command the robot%s",
+                       host, port, "" if token is None else " if it has the token")
     return uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level=log_level))
 
 
-async def _serve_http(server: Any, host: str, port: int, path: str) -> None:
-    await _uvicorn_server(server, host, port, path).serve()
+async def _serve_http(server: Any, host: str, port: int, path: str,
+                      token: Optional[str] = None) -> None:
+    await _uvicorn_server(server, host, port, path, token=token).serve()
 
 
 
@@ -264,7 +326,7 @@ def start_mcp(robot: Any, *, host: str = "127.0.0.1", port: int = 0, path: str =
               tools: Optional[Sequence[str]] = None, max_steps: Optional[int] = None,
               image_max_side: Optional[int] = None, image_quality: Optional[int] = None,
               depth_keep: Optional[int] = None, envelope: Optional[dict] = None,
-              startup_timeout: float = 10.0) -> McpServerHandle:
+              startup_timeout: float = 10.0, token: Optional[str] = None) -> McpServerHandle:
     """Start ``robot``'s MCP server (streamable HTTP) in a background thread.
 
     Returns once the server listens; close it with :meth:`McpServerHandle.close`
@@ -289,9 +351,17 @@ def start_mcp(robot: Any, *, host: str = "127.0.0.1", port: int = 0, path: str =
             the robot's ``mcp:`` config section (see :mod:`hirobot.mcp.config`). Leave
             ``"episode"`` out of ``tools`` and the client has no ``reset``.
         startup_timeout: Seconds to wait for the server to listen.
+        token: ``None`` (the default): no authentication, any process that can reach
+            the port can command the robot. A string: every HTTP request must carry
+            ``Authorization: Bearer <token>``; a missing or wrong one gets 401 with
+            ``WWW-Authenticate: Bearer`` and never reaches the tools. Compared in
+            constant time; kept out of ``url``, the handle's ``repr``, logs and
+            error messages. Hand it to the client yourself (e.g. an environment
+            variable).
 
     Raises ``ImportError`` without ``hirobot[mcp]``, ``OSError`` when the port is
-    taken, ``RuntimeError`` when the server does not start in time.
+    taken, ``RuntimeError`` when the server does not start in time, ``ValueError``
+    for an empty or non-string ``token``.
 
     Example (hiBench, per episode, the simulator created on this thread)::
 
@@ -305,6 +375,7 @@ def start_mcp(robot: Any, *, host: str = "127.0.0.1", port: int = 0, path: str =
     import socket
     import threading
 
+    token = _check_token(token)
     settings = _settings(robot, tools=tools, max_steps=max_steps, image_max_side=image_max_side,
                          image_quality=image_quality, depth_keep=depth_keep, envelope=envelope)
     _import_mcp()  # without hirobot[mcp]: fail here, before anything starts
@@ -322,7 +393,8 @@ def start_mcp(robot: Any, *, host: str = "127.0.0.1", port: int = 0, path: str =
     bound = sock.getsockname()[1]
     robot_tools = RobotTools(robot, settings, executor=executor)
     try:
-        uv = _uvicorn_server(build_server(robot_tools, name), host, bound, path, log_level="warning")
+        uv = _uvicorn_server(build_server(robot_tools, name), host, bound, path,
+                             log_level="warning", token=token)
     except BaseException:
         robot_tools.close()
         sock.close()
@@ -353,3 +425,104 @@ def start_mcp(robot: Any, *, host: str = "127.0.0.1", port: int = 0, path: str =
         raise RuntimeError(f"the MCP server did not start within {startup_timeout} s")
     shown = f"[{host}]" if ":" in host else host
     return McpServerHandle(f"http://{shown}:{bound}{path}", bound, robot_tools, uv, thread)
+
+
+def serve_while(robot: Any, work: Callable[[str], T], *, timeout: Optional[float] = None,
+                start_timeout: Optional[float] = 30.0, join_timeout: float = 5.0,
+                **server_kwargs: Any) -> T:
+    """Serve ``robot`` over MCP while ``work(url)`` runs, with every robot call on this thread.
+
+    The usual per-episode pattern in one call: a
+    :class:`~hirobot.mcp.tools.CallerThreadExecutor` owned by the calling thread,
+    :func:`start_mcp` on it, ``work`` on a thread of its own (it gets the server's
+    ``url`` and blocks, e.g. posting the episode to a remote agent), and this thread
+    running the agent's robot calls until ``work`` returns. Call it on the thread
+    that created the simulator (LIBERO / robosuite with EGL need that; see
+    :class:`~hirobot.mcp.tools.CallerThreadExecutor`). ``robot`` must already be
+    connected; connecting, resetting and disconnecting stay with the caller.
+
+    Args:
+        robot: A connected robot (from :func:`hirobot.make_robot`, or a hiBench referee).
+        work: Called once, as ``work(url)``, on a new daemon thread named
+            ``hirobot-mcp-work``. The server already accepts connections at ``url``
+            when it starts. It must not call ``robot`` itself: a robot call from that
+            thread would bypass the executor (go through ``url`` instead).
+        timeout: Seconds to wait for ``work`` at most; ``None`` waits as long as it takes.
+        start_timeout: The executor's: a tool call queued longer than this fails with
+            ``TIMEOUT`` (only possible if this thread is stuck in a long robot call).
+        join_timeout: After a timeout, seconds to wait for ``work`` to end once the
+            server is closed.
+        **server_kwargs: Passed to :func:`start_mcp` (``tools``, ``host``, ``port``,
+            ``image_max_side``, ``token``, ...); not ``executor``. With ``token``,
+            ``work``'s client must send ``Authorization: Bearer <token>`` (``url``
+            does not carry it).
+
+    Returns what ``work`` returns. If ``work`` raises, the same exception is raised
+    here, after the server is closed.
+
+    On every exit (``work`` returned, raised, the timeout, or an exception on this
+    thread such as ``KeyboardInterrupt``) the server is closed first, then the
+    executor: tool calls still queued fail with ``BACKEND_UNAVAILABLE`` and never
+    run, the MCP lease is released, the port is free again. The robot stays connected.
+
+    On a timeout the server is closed while ``work`` may still be running, so its
+    client loses the connection; then this waits up to ``join_timeout`` s for
+    ``work`` to end and raises :class:`TimeoutError` (chained to ``work``'s own
+    exception if it raised meanwhile). ``work``'s result, if it returns in that
+    window, is dropped. A ``work`` that ignores the lost connection (no network
+    timeout of its own) keeps running on its daemon thread after
+    :class:`TimeoutError`; the message says so. Give ``work`` its own way to
+    stop (a cancel request to the agent) if that matters.
+
+    Raises ``ImportError`` without ``hirobot[mcp]``, ``OSError`` when the port is
+    taken, ``RuntimeError`` when the server does not start (from :func:`start_mcp`,
+    before ``work`` is called).
+
+    Example (one episode for a remote agent; ``env`` created on this thread)::
+
+        from hirobot.mcp import serve_while
+
+        env.connect()
+        env.reset(seed)
+        reply = serve_while(env, lambda url: agent.run_episode(mcp_url=url),
+                            tools=["observe", "act"], timeout=600)   # no reset for the agent
+    """
+    import threading
+
+    if "executor" in server_kwargs:
+        raise TypeError("serve_while makes its own executor on this thread; do not pass executor")
+    executor = CallerThreadExecutor(start_timeout=start_timeout)
+    done = threading.Event()
+    out: dict = {}
+
+    def run(url: str) -> None:
+        try:
+            out["result"] = work(url)
+        except BaseException as exc:  # noqa: BLE001 - re-raised on the caller's thread
+            out["error"] = exc
+        finally:
+            done.set()
+
+    try:
+        srv = start_mcp(robot, executor=executor, **server_kwargs)
+    except BaseException:
+        executor.close()
+        raise
+    worker = threading.Thread(target=run, args=(srv.url,), name="hirobot-mcp-work", daemon=True)
+    timed_out = False
+    try:
+        worker.start()
+        executor.run_until(done, timeout=timeout)
+        timed_out = not done.is_set()  # decided before close: closing makes work's client fail
+    finally:
+        srv.close()  # queued calls fail with BACKEND_UNAVAILABLE; the client loses the connection
+        executor.close()
+    if timed_out:
+        worker.join(join_timeout)
+        still = "" if not worker.is_alive() else (
+            f"; work is still running on its daemon thread after {join_timeout} s")
+        raise TimeoutError(f"work did not finish within {timeout} s; the MCP server is closed"
+                           + still) from out.get("error")
+    if "error" in out:
+        raise out["error"]
+    return out["result"]

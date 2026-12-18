@@ -41,9 +41,10 @@ joints:
   - name: head_pitch            # 29
   - name: head_yaw              # 30
 
+# The link each hand pose is read from (wrist yaw link origin, as in the MJCF).
 frames:
-  - {name: left_hand}
-  - {name: right_hand}
+  - {name: left_hand,  link: left_wrist_yaw_link}
+  - {name: right_hand, link: right_wrist_yaw_link}
 
 # The MJCF comes from unitreerobotics/unitree_mujoco (unitree_robots/h2/h2_mujoco.xml,
 # BSD-3-Clause), which has one motor per joint. (unitree_ros's H2_loop.xml has
@@ -53,8 +54,41 @@ frames:
 #   pip install 'hirobot[assets]'
 #   hirobot assets fetch unitree_h2
 #
-# No gains here: there is no *_mujoco config for H2 yet.
+# Its actuators are listed waist yaw, roll, pitch and wrists roll, pitch, yaw; the
+# simulation matches them by joint name, so the SDK order above stays. The MJCF has
+# its own armature (0.01, replaced below), damping (0.05) and frictionloss (0.2) on
+# every joint. Gains are for the
+# simulation (sim:), not the real robot's. They start from Unitree's
+# unitree_sdk2_python example/h2/low_level/h2_ankle_swing_example.py (Kp, Kd). With
+# those the pelvis-welded model sagged up to 0.20 rad at the wrist pitch (kp 4) and
+# 0.14 rad at the waist pitch, so the waist, shoulder pitch / yaw, elbow, wrist and
+# head pitch are raised until every joint holds its home pose within 0.05 rad
+# (0.041 rad worst, waist_pitch; tests/test_sim_tracking.py). The legs keep the
+# example's values.
 model:
   mjcf: ~/.cache/hirobot/assets/unitree_mujoco/unitree_robots/h2/h2_mujoco.xml
+  #     hip_p hip_r hip_y knee ank_r ank_p   (left, then right)
+  kp: [150, 150, 150, 250, 60, 90,
+       150, 150, 150, 250, 60, 90,
+       300, 400, 200,                        # waist roll/pitch/yaw
+       150, 60, 40, 150, 20, 40, 20,         # left arm: shoulder p/r/y, elbow, wrist y/p/r
+       150, 60, 40, 150, 20, 40, 20,         # right arm
+       60, 30]                               # head pitch/yaw
+  kd: [2.0, 2.0, 2.0, 2.0, 0.3, 0.1,
+       2.0, 2.0, 2.0, 2.0, 0.3, 0.1,
+       6.0, 8.0, 5.0,
+       3.0, 1.0, 1.0, 2.0, 0.5, 0.5, 0.5,
+       3.0, 1.0, 1.0, 2.0, 0.5, 0.5, 0.5,
+       1.0, 1.0]
+  # Armature replaces the MJCF's 0.01 with the values the H2 walking policies are
+  # trained with: 0.02, the head 0.01 (AGILE H2 training armature, hiWBC 2026-12-16).
+  # The MJCF's frictionloss (0.2) and damping (0.05) stay; override with
+  # model: {frictionloss: ...} (hiWBC uses 0 for AGILE).
+  armature: [0.02, 0.02, 0.02, 0.02, 0.02, 0.02,
+             0.02, 0.02, 0.02, 0.02, 0.02, 0.02,
+             0.02, 0.02, 0.02,
+             0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,
+             0.02, 0.02, 0.02, 0.02, 0.02, 0.02, 0.02,
+             0.01, 0.01]
 
 driver: {type: unitree_sdk2}

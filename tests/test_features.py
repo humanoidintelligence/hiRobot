@@ -177,3 +177,25 @@ def test_parts_with_mixed_modes_raise():
 
 def test_image_features_list_cameras():
     assert image_features(_arm()) == {"observation.images.wrist_cam": "wrist_cam"}
+
+
+def test_wrench_and_tactile_summary_columns():
+    from hirobot import Embodiment, Observation
+    from hirobot.core.features import flatten_observation, observation_features
+
+    emb = Embodiment(name="e", joints=[{"name": "j"}], control_hz=10, force_sensors=[
+        {"name": "wrist", "kind": "wrench"},
+        {"name": "hand", "kind": "tactile", "shape": [2, 3],
+         "layout": [{"name": "tip", "index": [1, 0, 3], "grid": [1, 3]}]}])
+    feats = observation_features(emb)
+    assert feats["observation.wrench"] == ["wrist.fx", "wrist.fy", "wrist.fz",
+                                           "wrist.tx", "wrist.ty", "wrist.tz"]
+    assert feats["observation.tactile"] == ["hand.sum", "hand.max", "hand.tip.sum", "hand.tip.max"]
+    obs = Observation(joint_pos=np.zeros(1), wrench={"wrist": np.arange(6.0)},
+                      tactile={"hand": np.array([[1, 2, 3], [4, np.nan, 6]])})
+    flat = flatten_observation(obs, emb)
+    assert flat["observation.wrench"].tolist() == [0, 1, 2, 3, 4, 5]
+    assert flat["observation.tactile"].tolist() == [16, 6, 10, 6]
+    # No reading: the summary is NaN, the key stays (the dataset's columns do not change).
+    flat = flatten_observation(Observation(joint_pos=np.zeros(1), wrench={"wrist": np.zeros(6)}), emb)
+    assert "observation.tactile" not in flat

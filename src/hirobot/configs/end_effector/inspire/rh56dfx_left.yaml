@@ -44,6 +44,14 @@ joint_map:
     - {joint: L_thumb_distal_joint, offset: 1.2, scale: -1.2}
   left_hand_thumb_rotation:
     - {joint: L_thumb_proximal_yaw_joint, offset: 1.3, scale: -1.4}
+# Each finger's force sensor (force_act), in the joint order, as the register
+# gives it. In the robot it is left_hand_force (Observation.tactile).
+force_sensors:
+  - name: force
+    kind: tactile
+    shape: [6]
+    units: raw
+    labels: [pinky, ring, middle, index, thumb_bend, thumb_rotation]
 driver:
   type: unitree_motorcmds
   cmd_topic: rt/inspire/cmd

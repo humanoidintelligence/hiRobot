@@ -120,7 +120,10 @@ robot.disconnect()
 ```
 
 What the driver does: `get_observation()` reads
-`getActualQ/getActualQd/getActualCurrent` and `getActualTCPPose`. RTDE reports
+`getActualQ/getActualQd/getActualCurrent`, `getActualTCPPose` and `getActualTCPForce`.
+`joint_torque` is NaN (RTDE reports no joint torque); the motor currents (A) are in
+`extra["joint_current"]`. The built-in F/T sensor's `[Fx, Fy, Fz, Tx, Ty, Tz]` (N, N m,
+base frame, payload compensated by the controller) is `wrench["tcp_force"]`. RTDE reports
 the TCP as `[x,y,z,Rx,Ry,Rz]` (meters + axis-angle rad); the driver stores it in
 `ee_poses["tcp"]` as the 7-vector `[x, y, z, qx, qy, qz, qw]`. POSITION / PD use
 `servoJ`, VELOCITY uses `speedJ`, and CARTESIAN uses `servoL` (reading the

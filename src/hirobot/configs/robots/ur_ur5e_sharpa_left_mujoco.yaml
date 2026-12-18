@@ -1,0 +1,14 @@
+# UR5e with a Sharpa Wave left hand (28 joints) in MuJoCo, no hardware needed.
+#
+# The whole robot ur_ur5e_sharpa_left in the shared simulation (sim:): one MJCF with the arm
+# and the left hand, from its body's model: (see ur_ur5e_sharpa_left). Fetch the model first:
+#
+#   hirobot assets fetch menagerie_sharpa_wave
+#
+# make_robot("ur_ur5e_sharpa_left_mujoco", sim=False) builds the real robot instead.
+
+defaults: [robots/ur_ur5e_sharpa_left]
+
+sim:
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 1.0

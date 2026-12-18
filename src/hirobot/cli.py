@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 import yaml
@@ -65,7 +66,8 @@ def build_parser() -> argparse.ArgumentParser:
         "mcp", help="Serve a robot as an MCP server (stdio or streamable HTTP; needs hirobot[mcp]).")
     mcp.add_argument("config", help="Built-in config name or file path; its mcp: section applies.")
     mcp.add_argument("--transport", choices=("stdio", "http"), default="stdio",
-                     help="stdio (default; the client starts this command) or streamable HTTP.")
+                     help="stdio (default; the client starts this command) or streamable HTTP "
+                          "(set HIROBOT_MCP_TOKEN to require 'Authorization: Bearer <token>').")
     mcp.add_argument("--host", default="127.0.0.1",
                      help="HTTP host (default local only; another host exposes robot control).")
     mcp.add_argument("--port", type=int, default=8000, help="HTTP port.")
@@ -362,19 +364,25 @@ def _mcp(args: argparse.Namespace) -> int:
     logging.basicConfig(level=logging.INFO, stream=sys.stderr,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
     from hirobot import make_robot
-    from hirobot.mcp.server import serve_mcp
+    from hirobot.mcp.server import TOKEN_ENV, serve_mcp
 
     try:
         robot = make_robot(args.config)
     except (ValueError, FileNotFoundError) as exc:
         print(f"hirobot mcp: {exc}", file=sys.stderr)
         return 1
+    # The token comes from the environment only (a flag would show in ps).
+    token = (os.environ.get(TOKEN_ENV) or None) if args.transport == "http" else None
+    if args.transport == "http":
+        logging.getLogger(__name__).info(
+            "MCP over HTTP: %s", f"bearer token from {TOKEN_ENV}" if token else
+            f"no authentication (set {TOKEN_ENV} to require a bearer token)")
     robot.connect()
     try:
         if not args.no_reset:
             robot.reset()
         serve_mcp(robot, transport=args.transport, host=args.host, port=args.port,
-                  path=args.path, tools=args.tools, max_steps=args.max_steps)
+                  path=args.path, tools=args.tools, max_steps=args.max_steps, token=token)
     except (ValueError, TypeError) as exc:
         print(f"hirobot mcp: {exc}", file=sys.stderr)
         return 1

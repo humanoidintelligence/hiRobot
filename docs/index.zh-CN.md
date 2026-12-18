@@ -65,4 +65,5 @@ robot.disconnect()
 | [架构](architecture.zh-CN.md) | 驱动、组装、安全门、层和命令仲裁 |
 | [API 参考](api.zh-CN.md) | 每个调用和它的出错情况、配置、命令行 |
 | [MCP](mcp.zh-CN.md) | 用 AI agent 控制机器人 |
+| [实时查看](live.zh-CN.md) | 把机器人的状态、画面和事件推给查看器 |
 | [添加新机器人](add_a_robot.zh-CN.md) | 新机器人、末端执行器或相机 |

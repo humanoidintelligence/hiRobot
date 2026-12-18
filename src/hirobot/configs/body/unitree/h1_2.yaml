@@ -37,9 +37,10 @@ joints:
   - name: right_wrist_pitch     # 25
   - name: right_wrist_yaw       # 26
 
+# The link each hand pose is read from (wrist yaw link origin, as in the MJCF).
 frames:
-  - {name: left_hand}
-  - {name: right_hand}
+  - {name: left_hand,  link: left_wrist_yaw_link}
+  - {name: right_hand, link: right_wrist_yaw_link}
 
 # The MJCF is h1_2_handless_hirobot.xml from the hirobot-assets dataset: unitree_ros's
 # robots/h1_2_description/h1_2_handless.xml (BSD-3-Clause) with torso_joint renamed

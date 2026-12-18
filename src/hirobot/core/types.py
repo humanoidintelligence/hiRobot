@@ -196,12 +196,21 @@ class Observation(BaseModel):
         depth: Camera name -> HxW float32 depth in metres, registered to that
             camera's image (same size, same pixel grid); 0 where the sensor has
             no reading. Only cameras declared with ``depth: true`` fill it.
+        wrench: Force sensor name -> ``[fx, fy, fz, tx, ty, tz]`` (N, N m), float64,
+            for each ``kind: wrench`` sensor of ``Embodiment.force_sensors``, in
+            the frame its ``reference`` names. Readings are as the sensor gives
+            them (an F/T sensor that is not tared includes the tool's weight);
+            NaN where a value is unknown.
+        tactile: Force sensor name -> float32 array of the sensor's declared
+            ``shape`` and ``units``, for each ``kind: tactile`` sensor; NaN for
+            cells the device does not fill.
         stamps: Source name -> :class:`~hirobot.core.stamps.Stamp` (arrival time on
             the robot's clock, :meth:`~hirobot.core.robot.Robot.now`, and reading
             number) of the reading this snapshot holds. Sources are ``body``,
             ``odom`` (the reading ``base_position`` comes from; the same as
             ``body`` when read together with the body state),
-            each end-effector with its own driver (a hand), and each camera; a
+            each end-effector with its own driver (a hand), each camera, and
+            each force sensor (the stamp of the reading it came with); a
             robot group prefixes them (``left/body``). A source the snapshot has
             no reading from is absent. See :mod:`hirobot.core.stamps`.
         instruction: Optional natural-language task instruction.
@@ -226,6 +235,10 @@ class Observation(BaseModel):
     # Task space (arms / dexterous end-effectors).
     ee_poses: Dict[str, np.ndarray] = Field(default_factory=dict)
     gripper: Dict[str, float] = Field(default_factory=dict)
+
+    # Contact sensing (Embodiment.force_sensors).
+    wrench: Dict[str, np.ndarray] = Field(default_factory=dict)
+    tactile: Dict[str, np.ndarray] = Field(default_factory=dict)
 
     # Perception (VLA).
     images: Dict[str, np.ndarray] = Field(default_factory=dict)

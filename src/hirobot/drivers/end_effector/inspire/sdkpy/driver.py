@@ -15,6 +15,10 @@ Unitree-service path (``unitree_motorcmds``). The stock
 ``Headless_driver_485_double.py`` only publishes ``pos_act`` (``angle_act``
 stays 0), so run the hiRobot launcher.
 
+Each finger's force sensor (``force_act``, register FORCE_ACT 1582) is the
+tactile reading ``force``: 6 values in the joint order, as the register gives
+them (``units: raw`` in the device files).
+
 The hand has no passive mode and holds its last target when commands stop, so
 :meth:`InspireSdkpyHand.damp` sends nothing.
 
@@ -197,8 +201,10 @@ class InspireSdkpyHand(EndEffectorDriver):
             raise RuntimeError(f"{self.name}: angle_act has {angle.size} values, need {NUM_JOINTS}")
         extra = {"err": np.asarray(list(msg.err), dtype=float),
                  "pos_act": np.asarray(list(msg.pos_act), dtype=float)}
+        force = np.asarray(list(getattr(msg, "force_act", None) or []), dtype=np.float32)
+        tactile = {"force": force} if force.shape == (NUM_JOINTS,) else {}
         return JointsState(q=angle / SCALE, dq=np.zeros(NUM_JOINTS), tau=np.full(NUM_JOINTS, np.nan),
-                         stamp=stamp, extra=extra)
+                         stamp=stamp, extra=extra, tactile=tactile)
 
     # ------------------------------------------------------------- commands
 

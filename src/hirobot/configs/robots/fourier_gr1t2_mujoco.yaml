@@ -1,0 +1,20 @@
+# Fourier GR1T2 (32 DoF) in MuJoCo, no hardware needed.
+#
+# The whole robot fourier_gr1t2 in the shared simulation (sim:): the body from its
+# device file's model: (body/fourier/gr1t2.yaml). Fourier publishes no MJCF for GR1,
+# so MuJoCo compiles the URDF and the simulation adds a PD motor per joint with the
+# file's gains. A compiled URDF has no free joint: the robot hangs fixed in the
+# world, as on a gantry. MuJoCo drops the URDF's <visual> meshes, so the viewer
+# shows the collision shapes. safety.sim_check needs an MJCF and refuses this body.
+# Fetch the model first:
+#
+#   hirobot assets fetch fourier_gr1
+#
+# make_robot("fourier_gr1t2_mujoco", sim=False) builds robots/fourier_gr1t2 instead
+# (the toy body; drop its toy override for the real robot).
+
+defaults: [robots/fourier_gr1t2]
+
+sim:
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 2.0

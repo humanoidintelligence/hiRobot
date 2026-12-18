@@ -25,7 +25,7 @@ REPO_ID = "humanoidintelligence/hirobot-assets"
 REPO_ENV = "HIROBOT_ASSETS_REPO"
 # A tag, not a branch, so a later upload never changes what a given hiRobot version
 # downloads. Every copy of the dataset carries the same tags on the same files.
-REVISION = "v4"
+REVISION = "v5"
 
 _DIR = "~/.cache/hirobot/assets"
 
@@ -79,6 +79,10 @@ ASSETS: Dict[str, List[str]] = {
                    "unitree_mujoco/LICENSE", "unitree_mujoco/SOURCE.md"],
     "unitree_dex3": _unitree_ros("dexterous_hand_description"),
     **{f"menagerie_{d}": _menagerie(d) for d in _MENAGERIE},
+    # The Sharpa Wave hands, and ur5e_sharpa_{right,left}_hirobot.xml: the UR5e with the right
+    # or the left hand attached, which read the UR5e's meshes from the sibling directory.
+    "menagerie_sharpa_wave": ["menagerie/sharpa_wave/*", "menagerie/universal_robots_ur5e/*",
+                              "menagerie/SOURCE.md", "README.md"],
     "fourier_gr1": _fourier("GR1_legacy/GR1", "GRX/GR1"),
     "fourier_gr2": _fourier("GRX/GR2"),
     "inspire_rh56dfx": _vendor("inspire", "rh56dfx_description"),
@@ -97,6 +101,11 @@ ASSETS: Dict[str, List[str]] = {
         "engineai_robotics_native_sdk/assets/resource/environment/ground.xml")
        for name, robot in (("pm01", "pm01_edu"), ("t800", "t800"))},
     "roboparty_rpo": _vendor("roboparty", "rpo_description"),
+    # wuji/hirobot/ holds ur5e_wuji_{right,left}.xml (the Menagerie UR5e with the right or
+    # the left hand attached), which read the arm meshes from menagerie/universal_robots_ur5e/,
+    # so that comes along.
+    "wuji_hand": [*_vendor("wuji", "wuji_description"), "wuji/hirobot/*",
+                  *_menagerie("universal_robots_ur5e")],
 }
 
 # Models the built-in configs read from assets_dir() that the dataset does not carry
@@ -120,6 +129,8 @@ DESCRIPTIONS: Dict[str, str] = {
     "unitree_h2": "Unitree H2 (unitree_ros URDF + MJCF; unitree_mujoco MJCF)",
     "unitree_dex3": "Unitree Dex3-1 hand (unitree_ros dexterous_hand_description)",
     **{f"menagerie_{d}": text + ", MJCF" for d, text in _MENAGERIE.items()},
+    "menagerie_sharpa_wave": ("Sharpa Wave 22-DoF hands, left and right, and a UR5e with "
+                              "each (MuJoCo Menagerie, Apache-2.0)"),
     "fourier_gr1": "Fourier GR1T1 and GR1T2 (Wiki-GRx-Models, URDF, GPL-3.0)",
     "fourier_gr2": "Fourier GR2 (Wiki-GRx-Models, URDF + MJCF, GPL-3.0)",
     "inspire_rh56dfx": "Inspire RH56DFX hands, left and right (URDF)",
@@ -131,6 +142,8 @@ DESCRIPTIONS: Dict[str, str] = {
     "engineai_pm01": "EngineAI PM01 (engineai_robotics_native_sdk, MJCF + URDF)",
     "engineai_t800": "EngineAI T800 (engineai_robotics_native_sdk, MJCF + URDF)",
     "roboparty_rpo": "RoboParty RPO / Roboto Origin (rpo_description, MJCF + URDF)",
+    "wuji_hand": "Wuji Hand, first generation, left and right (wuji-description, MJCF + URDF), "
+                 "and a UR5e with each hand attached",
 }
 
 

@@ -234,7 +234,7 @@ class NodeParts:
                 for k, v in p.ee_poses.items():
                     obs.ee_poses[self.out_name(m, k)] = (np.asarray(v, dtype=float) if identity
                                                          else pose_compose(frame, v))
-            for key in ("gripper", "images", "depth", "stamps"):
+            for key in ("gripper", "wrench", "tactile", "images", "depth", "stamps"):
                 target = getattr(obs, key)
                 for k, v in getattr(p, key).items():
                     target[self.out_name(m, k)] = v

@@ -69,4 +69,5 @@ robot.disconnect()
 | [Architecture](architecture.md) | Drivers, the assembly, the safety gate, layers and the command arbiter |
 | [API reference](api.md) | Every call with its failure modes, configs, the CLI |
 | [MCP](mcp.md) | Control a robot from an AI agent |
+| [Watch live](live.md) | Stream a robot's state, frames and events to a viewer |
 | [Add a robot](add_a_robot.md) | A new robot, end-effector or camera |

@@ -16,7 +16,12 @@ Config (``layers:`` entry)::
 
 **Frame.** Targets and the ``ee_poses`` this layer reports are in the robot's
 base frame: the root body of the tree the joints are on (a humanoid's pelvis,
-an arm's base link), the frame the MuJoCo driver reports ``ee_poses`` in. A
+an arm's base link), the frame the MuJoCo driver reports ``ee_poses`` in. On an
+assembly simulated in one shared world (``franka_ur5e_dual`` with ``sim:``) the
+joints are on several trees, one per part, and the frame is the assembly's:
+each part's root body placed by its fixed ``placement:`` pose
+(``RobotAssembly.part_frame``), as the assembly's own ``ee_poses`` are. The model then is the world's (``RobotAssembly.model``),
+names prefixed by part: ``frames: {left/ee: {name: left/fr3_link7}}``. A
 floating base's free joint is frozen (a constraint in the QP) and never solved
 for; since targets are relative to the base, the base pose does not enter.
 
@@ -25,7 +30,9 @@ qz, qw]``. ``CARTESIAN_DELTA``: ``[dx, dy, dz, dax, day, daz]`` per tick,
 position plus an axis-angle rotation applied in the base frame, added to the
 last target of that end-effector (not to the measured pose, so a small delta is
 not lost to tracking error). An end-effector the action does not name keeps its
-last target, i.e. stays where it is. The targets are seeded from the measured
+last target, i.e. stays where it is, except one whose frame is on the same
+model body as a named one (a UR's ``tcp`` and the gripper on its flange): that
+one moves with it. The targets are seeded from the measured
 pose on first use, after :meth:`reset`, after :meth:`hold` and after a
 passed-through command. ``joint_names`` / ``joint_target`` may set joints the
 IK model does not have (``direct_joints``, e.g. fingers); ``gripper`` is passed on.
@@ -168,6 +175,7 @@ class MinkIkLayer(Layer):
             raise ValueError("mink_ik: the robot below must take POSITION actions")
         self._mink, self._mujoco = _import_ik()
         self._frames = self._frame_specs(frames)
+        self._same_body = self._same_body_map()  # end-effector -> others on its body
         hz = self.inner.embodiment.control_hz
         self._dt = float(dt) if dt is not None else (1.0 / hz if hz else 0.02)
         if self._dt <= 0 or int(iterations) < 1:
@@ -284,11 +292,20 @@ class MinkIkLayer(Layer):
             limits.append(mink.VelocityLimit(model, vel))
         lo = np.where(model.jnt_limited[jids], model.jnt_range[jids, 0], -np.inf)
         hi = np.where(model.jnt_limited[jids], model.jnt_range[jids, 1], np.inf)
+        # The joints the robot does not drive stay at qpos0, inside their range: a
+        # finger whose qpos0 is off its range (wx250s: 0, range 0.015 .. 0.037) would
+        # make every QP infeasible under ConfigurationLimit.
+        q0 = model.qpos0.copy()
+        for j in range(model.njnt):
+            if model.jnt_limited[j] and int(model.jnt_type[j]) in (
+                    int(mj.mjtJoint.mjJNT_HINGE), int(mj.mjtJoint.mjJNT_SLIDE)):
+                a = int(model.jnt_qposadr[j])
+                q0[a] = np.clip(q0[a], *model.jnt_range[j])
         self._ik = {
-            "model": model, "index": index,
+            "model": model, "index": index, "q0": q0,
             "emb_idx": np.array(list(index.values()), dtype=int),
             "qadr": np.array(qadr, dtype=int), "range": (lo, hi),
-            "root": int(model.body_rootid[model.jnt_bodyid[jids[0]]]),
+            "bases": self._bases(model, jids),
             "tasks": {ee: mink.FrameTask(fname, kind, position_cost=pos_cost,
                                          orientation_cost=ori_cost, lm_damping=self._lm_damping)
                       for ee, (fname, kind, _) in self._frames.items()},
@@ -308,6 +325,59 @@ class MinkIkLayer(Layer):
                 "limits": [mink.ConfigurationLimit(model)] if self._joint_limits else [],
             },
         }
+
+    def _bases(self, model: Any, jids: List[int]) -> Dict[str, Tuple[int, np.ndarray]]:
+        """End-effector -> (base body, that body's pose in the robot's frame).
+
+        Default: the root of the tree the first joint is on, at the identity, where
+        the MuJoCo driver reports ``ee_poses``. An assembly simulated in one shared
+        world has a tree per part (``left/base``, ``right/base``): a frame on the tree
+        of a fixed part takes that tree's root, placed by ``part_frame(<part>)``, so
+        targets and ``ee_poses`` are in the assembly's frame, as its own
+        ``get_observation`` reports them.
+        """
+        mj = self._mujoco
+        first = int(model.body_rootid[model.jnt_bodyid[jids[0]]])
+        place = getattr(self.inner, "part_frame", None)
+        out: Dict[str, Tuple[int, np.ndarray]] = {}
+        for ee, (fname, kind, _) in self._frames.items():
+            fid = mj.mj_name2id(model, getattr(mj.mjtObj, f"mjOBJ_{kind.upper()}"), fname)
+            body = fid if kind == "body" else int(
+                model.site_bodyid[fid] if kind == "site" else model.geom_bodyid[fid])
+            root = int(model.body_rootid[body])
+            name = model.body(root).name
+            pose = None
+            if place is not None and "/" in name:
+                try:
+                    pose = place(name.rsplit("/", 1)[0])
+                except KeyError:  # not a part: one model with several trees (aloha)
+                    pose = None
+            out[ee] = (first, _IDENTITY.copy()) if pose is None else \
+                (root, np.asarray(pose, dtype=float))
+        return out
+
+    def _same_body_map(self) -> Dict[str, List[str]]:
+        """End-effector -> the other end-effectors whose frame is on the same model body."""
+        groups: Dict[Tuple[str, str], List[str]] = {}
+        for ee, (fname, kind, _) in self._frames.items():
+            groups.setdefault((fname, kind), []).append(ee)
+        return {ee: [o for o in g if o != ee] for g in groups.values() for ee in g if len(g) > 1}
+
+    def _carry(self, targets: Dict[str, np.ndarray], named: Any) -> Dict[str, np.ndarray]:
+        """Move the frames on the body of a named end-effector with it.
+
+        Two frames on one body (a UR's ``tcp`` and a gripper on its flange) are one
+        rigid target: an end-effector the action does not name, on the body of one
+        it does, gets the target the named one implies, not its last one (which the
+        two tasks would otherwise fight over).
+        """
+        for ee in named:
+            for other in self._same_body.get(ee, ()):
+                if other in named:
+                    continue
+                link = pose_compose(targets[ee], pose_inverse(self._frames[ee][2]))
+                targets[other] = pose_compose(link, self._frames[other][2])
+        return targets
 
     def _need_ik(self) -> Dict[str, Any]:
         if self._ik is None:
@@ -434,13 +504,13 @@ class MinkIkLayer(Layer):
             q[ik["qadr"]] = np.clip(q[ik["qadr"]], lo, hi)
             cfg = chk["cfg"]
             cfg.update(q)
-            root = self._root_pose(cfg)
             # Every frame gets a target: the named ones theirs, the others where they are.
-            wanted = {**self._poses(cfg), **goals}
+            wanted = self._carry({**self._poses(cfg), **goals}, goals)
             tasks = [chk["posture"]]
             chk["posture"].set_target(q)
             for ee, pose in wanted.items():
-                world = pose_compose(pose_compose(root, pose), pose_inverse(self._frames[ee][2]))
+                world = pose_compose(pose_compose(self._base_pose(cfg, ee), pose),
+                                     pose_inverse(self._frames[ee][2]))
                 task = chk["tasks"][ee]
                 task.set_target(mink.SE3.from_rotation_and_translation(
                     mink.SO3(_wxyz(world[3:])), world[:3]))
@@ -516,25 +586,28 @@ class MinkIkLayer(Layer):
     def _qpos(self, joint_pos: Optional[np.ndarray]) -> np.ndarray:
         """A ``qpos`` of the IK model with the robot's joints from ``joint_pos``."""
         ik = self._need_ik()
-        q = ik["model"].qpos0.copy()
+        q = ik["q0"].copy()
         if joint_pos is not None:
             measured = np.asarray(joint_pos, dtype=float)[ik["emb_idx"]]
             ok = np.isfinite(measured)
             q[ik["qadr"][ok]] = measured[ok]
         return q
 
-    def _root_pose(self, cfg: Any) -> np.ndarray:
-        data, root = cfg.data, self._ik["root"]
-        return np.concatenate([data.xpos[root], _xyzw(data.xquat[root])])
+    def _base_pose(self, cfg: Any, ee: str) -> np.ndarray:
+        """The world pose of ``ee``'s base frame (the robot's frame), for ``cfg``."""
+        root, place = self._ik["bases"][ee]
+        data = cfg.data
+        body = np.concatenate([data.xpos[root], _xyzw(data.xquat[root])])
+        return pose_compose(body, pose_inverse(place))
 
     def _poses(self, cfg: Any) -> Dict[str, np.ndarray]:
         """Each frame's pose in the base frame, for ``cfg`` (already updated)."""
-        to_base = pose_inverse(self._root_pose(cfg))
         out = {}
         for ee, (fname, kind, offset) in self._frames.items():
             T = cfg.get_transform_frame_to_world(fname, kind)
             world = np.concatenate([T.translation(), _xyzw(T.rotation().wxyz)])
-            out[ee] = pose_compose(to_base, pose_compose(world, offset))
+            out[ee] = pose_compose(pose_inverse(self._base_pose(cfg, ee)),
+                                   pose_compose(world, offset))
         return out
 
     def get_observation(self) -> Observation:
@@ -592,7 +665,7 @@ class MinkIkLayer(Layer):
                 targets[ee] = np.concatenate([old[:3] + v[:3], quat_normalize(quat)])
             else:
                 targets[ee] = np.concatenate([v[:3], quat_normalize(v[3:])])
-        return targets
+        return self._carry(targets, action.ee_targets)
 
     def _send_ik(self, action: Action) -> None:
         ik = self._need_ik()
@@ -602,13 +675,13 @@ class MinkIkLayer(Layer):
         mink = self._mink
         cfg = ik["solve"]
         cfg.update(self._q)
-        root = self._root_pose(cfg)  # fixed: the base is frozen
         tasks = [ik["posture"]]
         for ee, pose in targets.items():
             # The target is the end-effector frame (link pose composed with its
             # offset, as _poses reports it); the task moves the link itself.
             offset = self._frames[ee][2]
-            world = pose_compose(pose_compose(root, pose), pose_inverse(offset))
+            world = pose_compose(pose_compose(self._base_pose(cfg, ee), pose),  # base frozen
+                                 pose_inverse(offset))
             task = ik["tasks"][ee]
             task.set_target(mink.SE3.from_rotation_and_translation(
                 mink.SO3(_wxyz(world[3:])), world[:3]))

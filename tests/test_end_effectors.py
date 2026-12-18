@@ -131,7 +131,8 @@ def test_observation_joins_body_and_hands(monkeypatch):
     assert obs.joint_pos.shape == (43,)
     assert np.allclose(obs.joint_pos[29:36], LEFT_Q) and np.allclose(obs.joint_pos[36:], RIGHT_Q)
     assert np.allclose(obs.joint_pos[:29], body.get_observation().joint_pos)
-    assert obs.extra["left_hand_pressure"].shape == (9, 12)
+    assert obs.tactile["left_hand_pressure"].shape == (9, 12)
+    assert "left_hand_pressure" not in obs.extra
 
 
 def test_action_is_split_by_joint(monkeypatch):

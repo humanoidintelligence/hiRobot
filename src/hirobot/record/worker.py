@@ -347,7 +347,9 @@ class Worker:
             config = ep.meta.get("robot_config", cfg["robot_config"])
             hi_info = {"hi.robot_config": config, "hi.hirobot_version": __version__,
                        "hi.control_hz": emb.control_hz, "hi.recorder_fps": cfg["options"].fps,
-                       "hi.base_frame": _base_frame(ep)}
+                       "hi.base_frame": _base_frame(ep),
+                       "hi.force_sensors": [f.model_dump(mode="json", exclude_defaults=True)
+                                            for f in emb.force_sensors]}
             meta = dict(ep.meta, task=ep.task, episode=ep.number,
                         wall_start=ep.wall_start, wall_stop=ep.wall_stop,
                         t_start=ep.t_start, t_stop=ep.t_stop)

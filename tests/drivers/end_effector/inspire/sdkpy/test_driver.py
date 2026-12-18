@@ -43,6 +43,7 @@ def test_sdkpy_reads_angle_act_scaled(monkeypatch):
     st = hands["right_hand"].get_state()
     assert np.allclose(st.q, [1, 0, 0, 0, 0, 1])
     assert st.extra["err"][2] == 4
+    assert st.tactile["force"].tolist() == [10, 20, 30, 40, 50, 60]
     with pytest.raises(RuntimeError):
         hands["left_hand"].command(np.ones(6))
 

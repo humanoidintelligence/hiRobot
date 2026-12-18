@@ -4,6 +4,57 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.17] - 2026-12-18
+
+`Observation` 里有了力和触觉读数（仿真、录制、live 和 MCP 都带），接入 Sharpa Wave 和 Wuji 灵巧手，MuJoCo 里多了几台人形，
+新的 live 监视器给另一个进程里的查看器用，双臂仿真可以用一个 IK 层控制。
+
+### 新增
+
+- Sharpa Wave 灵巧手（22 关节）：驱动 `sharpa_wave_sdk`（Sharpa 的 Wave SDK）、左右手配置，以及装左手或右手的 UR5e，
+  真机（`ur_ur5e_sharpa`、`ur_ur5e_sharpa_left`）和 MuJoCo（`ur_ur5e_sharpa_mujoco`、`ur_ur5e_sharpa_left_mujoco`）都有。
+- Wuji 灵巧手一代（20 关节）：驱动 `wuji_sdk`（wuji-sdk，USB，新 extra `wuji`；还没上过真机）、左右手配置，以及装左手或右手的
+  UR5e（`ur_ur5e_wuji`、`ur_ur5e_wuji_left` 和它们的 `_mujoco` 配置）。
+- Unitree H1-2、H2（`unitree_h1_2_mujoco`、`unitree_h2_mujoco`）和 Fourier GR1T1、GR1T2、GR2（`fourier_gr1t1_mujoco`、
+  `fourier_gr1t2_mujoco`、`fourier_gr2_mujoco`）的 MuJoCo 配置。
+- 仿真资产 v5（`hirobot assets fetch`）：加入 Sharpa Wave 和 Wuji 灵巧手的模型。
+- `hirobot.mcp.serve_while(robot, work)`：`work(url)` 在另一个线程里跑的时候通过 MCP 提供这台机器人，机器人的调用留在调用方线程；
+  不管 `work` 怎么结束，服务都会关掉。见 docs/mcp.zh-CN.md。
+- MCP over HTTP：可选的 bearer token（`start_mcp`、`serve_mcp`、`serve_while` 的 `token=`；`hirobot mcp` 读 `HIROBOT_MCP_TOKEN`），
+  以及错误码 `EPISODE_OVER`：评测结束回合后再发命令时返回。
+- `hirobot.record.live`：`LiveMonitor` / `attach()` 在一个 Unix socket 上以 JSON 行的形式提供运行中机器人的
+  状态、相机画面（小 JPEG）、命令和调用方发的事件，供另一个进程里的查看器（hiUI）使用。某个客户端连续
+  `heartbeat_s`（1 秒）没收到消息时给它发 `heartbeat`。新 extra `live`（Pillow）。见 docs/live.zh-CN.md。
+- 本体的 `model: {frictionloss: ...}`：仿真里关节的干摩擦，一个数或逐关节列表，覆盖 MJCF 里的值（和 `armature`
+  一样）。H2 保留它 MJCF 里的 0.2；robot config 可以在本体的 `overrides: {model: ...}` 下写 `frictionloss: 0`。
+- 力和触觉：`Observation.wrench`（每个传感器 `[fx, fy, fz, tx, ty, tz]`）和 `Observation.tactile`（每个传感器
+  一个数组），在 body 和末端的设备文件里用 `force_sensors:` 声明（`ForceSensor`：`kind`、`link` / `pos` / `quat`、
+  `shape`、`units`、显示量程、分区 `layout`）。MuJoCo 里六维力是一个 site 加 `force` + `torque`（读的是下面子树作用
+  在它上面的力，含工具自重），触觉是 `touch` 小球（`sim:`）。数据集多了 `observation.wrench` 和
+  `observation.tactile` 摘要（每个传感器和分区的和 / 最大值），`meta/hi/info.json` 里有 `hi.force_sensors`。
+  live：`hello.force_sensors`、`state.wrench`、`state.tactile`（摘要），`tactile_full=True` 时发整个阵列（最多 5 Hz）。
+  MCP 观测两个都带。
+- UR e 系列：内置六维力传感器是 `wrench["tcp_force"]`（base 系）。Inspire RH56DFX：每指力是 `tactile["<hand>_force"]`。
+- `RobotAssembly.model`：在同一个仿真世界里（`sim:`）时是合并后的 `MjModel`，所以根上一个不写 `model:` 的
+  `mink_ik` 能解双臂配置（`franka_ur5e_dual`、`ur5e_dual`）的每条臂；`part_frame(path)` 给出部件的 placement
+  位姿。layer 都会转发。
+- UR e 系列（工具法兰）、PiPER、SO-100、SO-101、WX250s、FR3（DROID，法兰）、GR1T1、GR1T2 的末端补了 frame
+  （`link` 和 `pose`），仿真里有 `ee_poses`，`mink_ik` 不写 `frames:` 就能用。
+
+### 变更
+
+- **不兼容** UR（`ur_rtde`）：`joint_torque` 改为 NaN；它原来填的是电机电流，现在在 `extra["joint_current"]`。
+- **不兼容** Unitree Dex3：压力阵列从 `extra["<hand>_pressure"]` 移到 `tactile["<hand>_pressure"]`。
+- UR e 系列的 `tcp` frame：改到工具法兰（MJCF 的 `attachment_site`），原来是 `wrist_3_link` 原点；FR3（DROID）的 `ee`
+  也改到法兰，在 `fr3_link7` 外 107 mm。
+- 仿真里的 Unitree H2：逐关节 armature 改为 0.02（头部 0.01），和 H2 行走策略训练时用的值一致，替换 MJCF 里的 0.01。
+- `mink_ik`：同一个 link 上的两个末端（UR 的 `tcp` 和装在法兰上的夹爪）现在一起移动，不再互相拉扯。
+- 从 PyPI 安装：README 和文档改用 `pip install 'hirobot[...]'`，源码安装留作一行注释。
+
+### 修复
+
+- WX250s 上的 `mink_ik`：MJCF 里手指的初值在关节范围之外，每次求解都失败；起始姿态现在先裁剪进范围。
+
 ## [0.0.16] - 2026-12-13
 
 `hirobot setup` 安装并检查一份机器人配置在这台电脑上需要的东西，`hirobot scan` 能认出摄像头、串口适配器和机械臂控制器，
@@ -538,6 +589,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.17]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15
 [0.0.14]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.13...v0.0.14

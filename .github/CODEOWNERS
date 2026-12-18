@@ -28,6 +28,8 @@
 /src/hirobot/drivers/body/unitree/sdk2/             @artpli
 /src/hirobot/drivers/body/ur/rtde/                  @artpli
 /src/hirobot/drivers/end_effector/inspire/sdkpy/            @artpli
+/src/hirobot/drivers/end_effector/sharpa/wave_sdk/          @artpli
+/src/hirobot/drivers/end_effector/wuji/wuji_sdk/            @artpli
 /src/hirobot/drivers/end_effector/unitree/sdk2_handcmd/     @artpli
 /src/hirobot/drivers/end_effector/unitree/sdk2_motorcmds/   @artpli
 /src/hirobot/drivers/camera/agibot/cosine/          @artpli
@@ -55,6 +57,8 @@
 /tests/drivers/body/unitree/sdk2/                   @artpli
 /tests/drivers/body/ur/rtde/                        @artpli
 /tests/drivers/end_effector/inspire/sdkpy/                  @artpli
+/tests/drivers/end_effector/sharpa/wave_sdk/                @artpli
+/tests/drivers/end_effector/wuji/wuji_sdk/                  @artpli
 /tests/drivers/end_effector/unitree/sdk2_handcmd/           @artpli
 /tests/drivers/end_effector/unitree/sdk2_motorcmds/         @artpli
 /tests/drivers/camera/agibot/cosine/                @artpli

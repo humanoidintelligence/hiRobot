@@ -217,6 +217,25 @@
    }
   }
  },
+ "robots/fourier_gr1t1_mujoco": {
+  "assembly": {
+   "name": "fourier-gr1t1",
+   "parts": {
+    "body": {
+     "from": "body/fourier/gr1t1",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 2.0
+  }
+ },
  "robots/fourier_gr1t2": {
   "assembly": {
    "name": "fourier-gr1t2",
@@ -230,6 +249,25 @@
      }
     }
    }
+  }
+ },
+ "robots/fourier_gr1t2_mujoco": {
+  "assembly": {
+   "name": "fourier-gr1t2",
+   "parts": {
+    "body": {
+     "from": "body/fourier/gr1t2",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 2.0
   }
  },
  "robots/fourier_gr2": {
@@ -253,6 +291,36 @@
      "true": "body.head_camera"
     }
    }
+  }
+ },
+ "robots/fourier_gr2_mujoco": {
+  "assembly": {
+   "name": "fourier-gr2",
+   "parts": {
+    "body": {
+     "from": "body/fourier/gr2",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    },
+    "head": {
+     "from": "camera/intel/d435i"
+    }
+   },
+   "placement": {
+    "head": {
+     "true": "body.head_camera"
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 2.0
+  },
+  "safety": {
+   "joint_limit": "embodiment"
   }
  },
  "robots/franka_fr3_droid": {
@@ -1317,6 +1385,32 @@
    }
   }
  },
+ "robots/unitree_h1_2_mujoco": {
+  "assembly": {
+   "name": "unitree-h1-2",
+   "parts": {
+    "body": {
+     "from": "body/unitree/h1_2",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "fixed_base": [
+    "body"
+   ],
+   "base_height": {
+    "body": 1.03
+   },
+   "viewer": false,
+   "ramp_seconds": 2.0,
+   "damping_kd": 8.0
+  }
+ },
  "robots/unitree_h1_inspire": {
   "assembly": {
    "name": "unitree-h1-inspire",
@@ -1439,6 +1533,32 @@
    }
   }
  },
+ "robots/unitree_h2_mujoco": {
+  "assembly": {
+   "name": "unitree-h2",
+   "parts": {
+    "body": {
+     "from": "body/unitree/h2",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    }
+   }
+  },
+  "sim": {
+   "fixed_base": [
+    "body"
+   ],
+   "base_height": {
+    "body": 1.2
+   },
+   "viewer": false,
+   "ramp_seconds": 2.0,
+   "damping_kd": 8.0
+  }
+ },
  "robots/ur5e_dual": {
   "assembly": {
    "name": "ur5e_dual",
@@ -1532,6 +1652,968 @@
      "true": "body.flange"
     }
    }
+  }
+ },
+ "robots/ur_ur5e_sharpa": {
+  "assembly": {
+   "name": "ur5e-sharpa",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/menagerie/sharpa_wave/ur5e_sharpa_right_hirobot.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        6.95,
+        13.2,
+        4.76,
+        6.62,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        1.38,
+        4.76,
+        6.62,
+        0.9,
+        0.9
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.332,
+        0.4672,
+        0.1433,
+        0.169,
+        0.03486,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.02893,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "hand": {
+     "from": "end_effector/sharpa/wave_right"
+    }
+   },
+   "placement": {
+    "hand": {
+     "true": "body.flange",
+     "pose": [
+      0,
+      0.1,
+      0,
+      0.707107,
+      0,
+      0,
+      -0.707107
+     ]
+    }
+   }
+  }
+ },
+ "robots/ur_ur5e_sharpa_left": {
+  "assembly": {
+   "name": "ur5e-sharpa-left",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/menagerie/sharpa_wave/ur5e_sharpa_left_hirobot.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        6.95,
+        13.2,
+        4.76,
+        6.62,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        1.38,
+        4.76,
+        6.62,
+        0.9,
+        0.9
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.332,
+        0.4672,
+        0.1433,
+        0.169,
+        0.03486,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.02893,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "hand": {
+     "from": "end_effector/sharpa/wave_left"
+    }
+   },
+   "placement": {
+    "hand": {
+     "true": "body.flange",
+     "pose": [
+      0,
+      0.1,
+      0,
+      0.707107,
+      0,
+      0,
+      -0.707107
+     ]
+    }
+   }
+  }
+ },
+ "robots/ur_ur5e_sharpa_left_mujoco": {
+  "assembly": {
+   "name": "ur5e-sharpa-left",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/menagerie/sharpa_wave/ur5e_sharpa_left_hirobot.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        6.95,
+        13.2,
+        4.76,
+        6.62,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        1.38,
+        4.76,
+        6.62,
+        0.9,
+        0.9
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.332,
+        0.4672,
+        0.1433,
+        0.169,
+        0.03486,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.02893,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "hand": {
+     "from": "end_effector/sharpa/wave_left"
+    }
+   },
+   "placement": {
+    "hand": {
+     "true": "body.flange",
+     "pose": [
+      0,
+      0.1,
+      0,
+      0.707107,
+      0,
+      0,
+      -0.707107
+     ]
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 1.0
+  }
+ },
+ "robots/ur_ur5e_sharpa_mujoco": {
+  "assembly": {
+   "name": "ur5e-sharpa",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/menagerie/sharpa_wave/ur5e_sharpa_right_hirobot.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        6.95,
+        13.2,
+        4.76,
+        6.62,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        4.76,
+        6.62,
+        0.9,
+        0.9,
+        1.38,
+        4.76,
+        6.62,
+        0.9,
+        0.9
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.332,
+        0.4672,
+        0.1433,
+        0.169,
+        0.03486,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577,
+        0.02893,
+        0.1489,
+        0.1758,
+        0.03533,
+        0.008577
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "hand": {
+     "from": "end_effector/sharpa/wave_right"
+    }
+   },
+   "placement": {
+    "hand": {
+     "true": "body.flange",
+     "pose": [
+      0,
+      0.1,
+      0,
+      0.707107,
+      0,
+      0,
+      -0.707107
+     ]
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 1.0
+  }
+ },
+ "robots/ur_ur5e_wuji": {
+  "assembly": {
+   "name": "ur5e_wuji",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/wuji/hirobot/ur5e_wuji_right.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        0.41,
+        0.69,
+        0.24,
+        0.21,
+        0.37,
+        0.46,
+        0.24,
+        0.18,
+        0.37,
+        0.42,
+        0.22,
+        0.19,
+        0.36,
+        0.43,
+        0.25,
+        0.23,
+        0.37,
+        0.41,
+        0.23,
+        0.2
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.021,
+        0.031,
+        0.01,
+        0.009,
+        0.019,
+        0.02,
+        0.01,
+        0.008,
+        0.018,
+        0.018,
+        0.01,
+        0.009,
+        0.018,
+        0.019,
+        0.011,
+        0.01,
+        0.019,
+        0.019,
+        0.01,
+        0.009
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0.0475,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "right_hand": {
+     "from": "end_effector/wuji/hand_right"
+    }
+   },
+   "placement": {
+    "right_hand": {
+     "true": "body.flange"
+    }
+   }
+  }
+ },
+ "robots/ur_ur5e_wuji_left": {
+  "assembly": {
+   "name": "ur5e_wuji_left",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/wuji/hirobot/ur5e_wuji_left.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        0.41,
+        0.69,
+        0.24,
+        0.21,
+        0.37,
+        0.46,
+        0.24,
+        0.18,
+        0.37,
+        0.42,
+        0.22,
+        0.19,
+        0.36,
+        0.43,
+        0.25,
+        0.23,
+        0.37,
+        0.41,
+        0.23,
+        0.2
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.021,
+        0.031,
+        0.01,
+        0.009,
+        0.019,
+        0.02,
+        0.01,
+        0.008,
+        0.018,
+        0.018,
+        0.01,
+        0.009,
+        0.018,
+        0.019,
+        0.011,
+        0.01,
+        0.019,
+        0.019,
+        0.01,
+        0.009
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0.0475,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "left_hand": {
+     "from": "end_effector/wuji/hand_left"
+    }
+   },
+   "placement": {
+    "left_hand": {
+     "true": "body.flange"
+    }
+   }
+  }
+ },
+ "robots/ur_ur5e_wuji_left_mujoco": {
+  "assembly": {
+   "name": "ur5e_wuji_left",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/wuji/hirobot/ur5e_wuji_left.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        0.41,
+        0.69,
+        0.24,
+        0.21,
+        0.37,
+        0.46,
+        0.24,
+        0.18,
+        0.37,
+        0.42,
+        0.22,
+        0.19,
+        0.36,
+        0.43,
+        0.25,
+        0.23,
+        0.37,
+        0.41,
+        0.23,
+        0.2
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.021,
+        0.031,
+        0.01,
+        0.009,
+        0.019,
+        0.02,
+        0.01,
+        0.008,
+        0.018,
+        0.018,
+        0.01,
+        0.009,
+        0.018,
+        0.019,
+        0.011,
+        0.01,
+        0.019,
+        0.019,
+        0.01,
+        0.009
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0.0475,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "left_hand": {
+     "from": "end_effector/wuji/hand_left"
+    }
+   },
+   "placement": {
+    "left_hand": {
+     "true": "body.flange"
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 1.0
+  },
+  "safety": {
+   "joint_limit": "embodiment"
+  }
+ },
+ "robots/ur_ur5e_wuji_mujoco": {
+  "assembly": {
+   "name": "ur5e_wuji",
+   "parts": {
+    "body": {
+     "from": "body/ur/ur5e",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/wuji/hirobot/ur5e_wuji_right.xml",
+       "kp": [
+        2000,
+        2000,
+        2000,
+        500,
+        500,
+        500,
+        0.41,
+        0.69,
+        0.24,
+        0.21,
+        0.37,
+        0.46,
+        0.24,
+        0.18,
+        0.37,
+        0.42,
+        0.22,
+        0.19,
+        0.36,
+        0.43,
+        0.25,
+        0.23,
+        0.37,
+        0.41,
+        0.23,
+        0.2
+       ],
+       "kd": [
+        400,
+        400,
+        400,
+        100,
+        100,
+        100,
+        0.021,
+        0.031,
+        0.01,
+        0.009,
+        0.019,
+        0.02,
+        0.01,
+        0.008,
+        0.018,
+        0.018,
+        0.01,
+        0.009,
+        0.018,
+        0.019,
+        0.011,
+        0.01,
+        0.019,
+        0.019,
+        0.01,
+        0.009
+       ],
+       "home": [
+        -1.5708,
+        -1.5708,
+        1.5708,
+        -1.5708,
+        -1.5708,
+        0.0,
+        0.0475,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    },
+    "right_hand": {
+     "from": "end_effector/wuji/hand_right"
+    }
+   },
+   "placement": {
+    "right_hand": {
+     "true": "body.flange"
+    }
+   }
+  },
+  "sim": {
+   "viewer": false,
+   "ramp_seconds": 1.0
+  },
+  "safety": {
+   "joint_limit": "embodiment"
   }
  }
 }

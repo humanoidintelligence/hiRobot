@@ -77,6 +77,8 @@ from hirobot.core.stamps import Stamp
 from hirobot.geometry.transforms import (pose_compose, pose_inverse, quat_multiply,
                                          quat_to_matrix)
 from hirobot.core.types import Action, ControlMode, Observation
+from hirobot.sim.force_sensors import add_force_sensors
+from hirobot.sim.force_sensors import reader as force_reader
 from hirobot.sim.sim_world import (SIM_CAMERA_FPS, FrameClock, camera_fps_option,
                                    exclude_hand_contacts, rename_joints, render_rgbd)
 from hirobot.control.watchdog import DEFAULT_COMMAND_TIMEOUT_S, CommandWatchdog
@@ -208,6 +210,8 @@ class MujocoRobot(Robot):
             or per joint; ``None`` keeps the model's values. Models exported
             from URDF often have none, which makes light links (wrists) unstable
             under PD at a 2 ms timestep.
+        frictionloss: Dry joint friction (N m, MuJoCo ``frictionloss``), scalar or
+            per joint; ``None`` keeps the model's values.
         command_timeout_s: Simulated seconds without a new ``VELOCITY``
             command before the held velocity is dropped (the joints then hold
             where they are, damped); ``None`` turns it off.
@@ -249,6 +253,7 @@ class MujocoRobot(Robot):
         damping_kd: float = 8.0,
         initial_joint_pos: Optional[Sequence[float]] = None,
         armature: Union[None, float, Sequence[float]] = None,
+        frictionloss: Union[None, float, Sequence[float]] = None,
         command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S,
         camera_fps: Optional[float] = SIM_CAMERA_FPS,
         joint_names: Optional[Mapping[str, str]] = None,
@@ -258,6 +263,7 @@ class MujocoRobot(Robot):
         self._embodiment = embodiment
         self._sensors = dict(sensors or {})
         self._sensor_adr: Dict[str, Tuple[int, int]] = {}
+        self._forces = None
         drift = odom_option(odom)
         self._drift = None if drift is None else OdomDrift(**drift, key=self._drift_key())
         self._joint_names = dict(joint_names or {})
@@ -273,6 +279,8 @@ class MujocoRobot(Robot):
         self._ramp_seconds = float(ramp_seconds)
         self._damping_kd = float(damping_kd)
         self._armature = None if armature is None else self._per_joint(armature, "armature")
+        self._frictionloss = (None if frictionloss is None
+                              else self._per_joint(frictionloss, "frictionloss"))
         self._initial = (None if initial_joint_pos is None
                          else self._per_joint(initial_joint_pos, "initial_joint_pos"))
 
@@ -356,6 +364,7 @@ class MujocoRobot(Robot):
         add_default_stage(mj, spec)
         exclude_hand_contacts(mj, spec, self._mapped_hands())
         self._add_cameras(spec)
+        add_force_sensors(mj, spec, self._embodiment.force_sensors, where=self._model_path)
         return spec.compile()
 
     def _add_cameras(self, spec) -> None:
@@ -521,8 +530,11 @@ class MujocoRobot(Robot):
                 raise ValueError(f"Sensor {name!r} (model.sensors {key!r}) not found in "
                                  f"{self._model_path}")
             self._sensor_adr[key] = (int(m.sensor_adr[sid]), int(m.sensor_dim[sid]))
+        self._forces = force_reader(mj, m, self._embodiment.force_sensors, self._prefix, root)
         if self._armature is not None:
             m.dof_armature[self._mv] = self._armature[self._src]
+        if self._frictionloss is not None:
+            m.dof_frictionloss[self._mv] = self._frictionloss[self._src]
         # Torque limits per model joint: the joint's actuatorfrcrange, else the
         # actuator's forcerange/ctrlrange, else unlimited. Clamped in _advance so
         # the reported joint_torque is the torque actually applied.
@@ -741,6 +753,10 @@ class MujocoRobot(Robot):
                 # Filled by the last mj_step / mj_forward, with the body state above.
                 obs.extra[key] = d.sensordata[adr:adr + dim].copy()
             obs.stamps["body"] = Stamp(float(d.time), self._ticks + 1)
+            if self._forces is not None:
+                obs.wrench, obs.tactile = self._forces.read(d)
+                for name in self._forces.names:
+                    obs.stamps[name] = obs.stamps["body"]  # read with the body state
             if obs.base_position is not None:
                 obs.stamps["odom"] = obs.stamps["body"]  # read with the body state
             self._render_images(obs)
@@ -850,6 +866,7 @@ class MujocoView(MujocoRobot):
                  ramp_seconds: float = 2.0, damping_kd: float = 8.0,
                  initial_joint_pos: Optional[Sequence[float]] = None,
                  armature: Union[None, float, Sequence[float]] = None,
+                 frictionloss: Union[None, float, Sequence[float]] = None,
                  command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S,
                  odom: Optional[Mapping[str, Any]] = None,
                  sensors: Optional[Mapping[str, str]] = None) -> None:
@@ -858,7 +875,8 @@ class MujocoView(MujocoRobot):
                          realtime=world.realtime, default_kp=default_kp,
                          default_kd=default_kd, ramp_seconds=ramp_seconds,
                          damping_kd=damping_kd, initial_joint_pos=initial_joint_pos,
-                         armature=armature, command_timeout_s=command_timeout_s, odom=odom,
+                         armature=armature, frictionloss=frictionloss,
+                         command_timeout_s=command_timeout_s, odom=odom,
                          sensors=sensors)
         self.world = world
         self._prefix = prefix

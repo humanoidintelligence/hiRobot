@@ -44,8 +44,10 @@ joints:
   - name: right_wrist_pitch_joint
 
 frames:
-  - {name: left_hand}
-  - {name: right_hand}
+  # The URDF's left/right_end_effector_link: 23 mm below the wrist pitch link (a fixed
+  # joint, which MuJoCo merges into that link when it compiles the URDF).
+  - {name: left_hand,  link: left_hand_pitch_link,  pose: [0, 0, -0.023, 0, 0, 0, 1]}
+  - {name: right_hand, link: right_hand_pitch_link, pose: [0, 0, -0.023, 0, 0, 0, 1]}
 
 # The model is Fourier's URDF from FFTAI/Wiki-GRx-Models (GRX/GR1/gr1t2, GPL-3.0),
 # with the 6-DoF Fourier hands; the hand joints are not part of this body. Fourier

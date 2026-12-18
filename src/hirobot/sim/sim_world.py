@@ -423,6 +423,11 @@ class SimWorld:
         exclude_hand_contacts(mj, spec, [h for v in self._views for h in v._mapped_hands()])
         self._as_motors(spec)
         self._add_cameras(spec)
+        from hirobot.sim.force_sensors import add_force_sensors
+
+        for v in self._views:
+            add_force_sensors(mj, spec, v.embodiment.force_sensors, v._prefix,
+                              where="the simulation world")
         return spec.compile()
 
     def _as_motors(self, spec: Any) -> None:
@@ -911,7 +916,8 @@ def build_world(spec: Any, layout: Any, options: Mapping[str, Any]) -> TreeWorld
             if options.get("odom") is not None:
                 kw["odom"] = options["odom"]
             for key, arg in (("kp", "default_kp"), ("kd", "default_kd"),
-                             ("armature", "armature"), ("home", "initial_joint_pos"),
+                             ("armature", "armature"), ("frictionloss", "frictionloss"),
+                             ("home", "initial_joint_pos"),
                              ("sensors", "sensors")):
                 if model.get(key) is not None:
                     kw[arg] = model[key]
