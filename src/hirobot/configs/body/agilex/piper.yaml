@@ -21,6 +21,15 @@ frames:
   - {name: ee, link: link6}            # the flange (the fingers, link7/8, are below it)
 grippers: [ee]
 
+mounts:
+  # A wrist camera on the flange (link6, z along the fingers, which open along y):
+  # 7.5 cm off the axis, 3 cm past the flange, tilted to look at the fingertips
+  # 17 cm out. Nominal, not a vendor bracket: put a measured pose in the robot
+  # config's placement.
+  wrist_camera:
+    link: link6
+    pose: [-0.075, 0.0, 0.03, 0.1721, -0.1721, 0.6858, -0.6858]
+
 # The MJCF comes from MuJoCo Menagerie (agilex_piper, MIT); it is not shipped with
 # hiRobot. Fetch it with
 #
@@ -28,13 +37,16 @@ grippers: [ee]
 #   hirobot assets fetch menagerie_agilex_piper
 #
 # which downloads it to ~/.cache/hirobot/assets/menagerie/agilex_piper. Gains are the
-# MJCF's position actuators (kp, kv); home is its home keyframe. The gripper fingers
-# (joint7, joint8) are in the model but the simulation does not drive them:
-# Action.gripper has no effect in MuJoCo.
+# MJCF's position actuators (kp, kv); home is its home keyframe. In simulation
+# Action.gripper["ee"] drives the MJCF's gripper actuator (a position servo on
+# joint7; joint8 follows through an equality), 0 closed .. 1 open = 35 mm per
+# finger, the 70 mm stroke; Observation.gripper["ee"] is joint7 on that scale.
 model:
   mjcf: ~/.cache/hirobot/assets/menagerie/agilex_piper/piper.xml
   kp: [80, 80, 80, 40, 10, 10]
   kd: [5, 5, 5, 5, 1.5, 1.5]
   home: [0.0, 1.57, -1.3485, 0.0, 0.0, 0.0]
+  grippers:
+    ee: {actuator: gripper, ctrl: [0.0, 0.035], joint: joint7, qpos: [0.0, 0.035]}
 
 driver: {type: agilex_piper_sdk, can: can0}

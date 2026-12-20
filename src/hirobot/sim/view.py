@@ -85,7 +85,21 @@ def open_read_only(config: Any, driver: Optional[Mapping[str, Any]] = None) -> R
     if "read_only" not in inspect.signature(cls.__init__).parameters:
         raise ValueError(f"body driver {name!r} has no read_only mode, so hirobot view will "
                          "not open it (it could command the robot)")
-    return make_robot(config, overrides={path: {"driver": dict(driver or {}, read_only=True)}})
+    return make_robot(config, overrides={path: {"driver": read_only_driver(dev.driver, driver)}})
+
+
+def read_only_driver(own: Optional[Mapping[str, Any]],
+                     extra: Optional[Mapping[str, Any]] = None) -> dict:
+    """The ``driver:`` override that opens a body read-only.
+
+    ``read_only: true``, and ``builtin_skills: null`` when the body's driver
+    sets it (Unitree; a read-only robot runs no onboard skills, and the driver
+    refuses the two together).
+    """
+    out = dict(extra or {}, read_only=True)
+    if (own or {}).get("builtin_skills") is not None:
+        out["builtin_skills"] = None
+    return out
 
 
 def open_model(config: Any, window: bool = True) -> Robot:

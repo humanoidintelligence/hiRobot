@@ -34,7 +34,14 @@ ZED 相机用 `stereolabs_zed` 相机驱动，跑在插着相机的那台计算�
 
 这个 body 写了模型（`model:`）：`hirobot assets fetch menagerie_franka_fr3` 下载的 `fr3_hirobot.xml`，
 即 MuJoCo Menagerie 的 FR3 机械臂，关节改名为 `joint1`…`joint7` 以对上本配置。`hirobot.model_path`
-返回它。FR3 还没有 `*_mujoco` 配置。
+返回它。
+
+没有真机时，`franka_fr3_hand_mujoco` 在 MuJoCo 里把带 Franka Hand 的 FR3 放在桌前：模型是
+`hirobot assets fetch menagerie_franka_emika_panda` 下载的 `fr3_hand_hirobot.xml`（同一条机械臂，
+在法兰上装了 Menagerie 的 `hand.xml`）。`Action.gripper["ee"]`（0 闭合，1 张开）驱动手指，每指
+0 到 40 mm；坐标系 `ee` 是两指尖中点。一个腕部相机和两个按 DROID 布局摆放的场景相机拍工作区。DROID
+平台上的夹爪是 Robotiq 2F-85，所以 TCP 偏移和夹爪都与真机不同。
+`franka_fr3_hand_mujoco_ik` 是同一台机器人加上 `mink_ik` 层，可以给 `ee` 发笛卡尔目标（要 `pip install "hirobot[ik]"`）。
 
 ## 驱动做了什么
 

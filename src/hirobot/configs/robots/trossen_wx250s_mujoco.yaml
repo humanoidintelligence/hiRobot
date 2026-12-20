@@ -2,9 +2,9 @@
 #
 # The whole robot trossen_wx250s in the shared simulation (sim:): the arm from
 # its device file's model: (body/trossen/wx250s.yaml: the MuJoCo Menagerie MJCF,
-# its gains and home pose), the wrist and scene cameras rendered from their
-# mounts. The gripper does not move: the simulation does not drive gripper
-# joints. Fetch the model first:
+# its gains, home pose and gripper), the wrist and scene cameras rendered from
+# their mounts. Action.gripper["ee"] (0 closed, 1 open) drives the fingers.
+# Fetch the model first:
 #
 #   hirobot assets fetch menagerie_trossen_wx250s
 #

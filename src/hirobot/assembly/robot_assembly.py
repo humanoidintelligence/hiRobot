@@ -13,8 +13,12 @@ and the components mounted on it:
 * **End-effector drivers** (:class:`~hirobot.devices.end_effector.EndEffectorDriver`):
   dexterous hands and grippers with a driver of their own. One on the
   ``opening`` interface is read into ``Observation.gripper[<name>]`` and takes
-  ``Action.gripper[<name>]`` in any mode; the body never sees that key. The rest
-  of this item is about the ``joints`` interface. The assembly's
+  ``Action.gripper[<name>]`` in any mode; the body never sees that key. A hand
+  on the ``joints`` interface with ``grasp`` poses does the same through its
+  joints: ``Action.gripper[<name>]`` becomes its joint targets
+  (:func:`~hirobot.devices.end_effector.grasp_targets`, replacing any the action
+  gives those joints) and ``Observation.gripper[<name>]`` is read from its
+  measured joints. The rest of this item is about the ``joints`` interface. The assembly's
   embodiment lists the body's joints and the end-effectors' joints together; the
   body driver is built with the body joints only. ``joint_pos`` / ``joint_vel``
   / ``joint_torque`` are gathered from the body and every end-effector into one
@@ -58,7 +62,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional
 import numpy as np
 
 from hirobot.core.embodiment import Embodiment
-from hirobot.devices.end_effector import check_opening
+from hirobot.devices.end_effector import Grasps, check_opening
 from hirobot.geometry.transforms import IDENTITY_POSE, pose_compose
 from hirobot.assembly.node import OWN, NodeParts
 from hirobot.assembly.parts import PartView
@@ -156,6 +160,9 @@ class RobotAssembly(Robot):
         self._body_idx = np.array([index[n] for n in body_names], dtype=int)
         self._ee_idx = {k: np.array([index[n] for n in h.joint_names], dtype=int)
                         for k, h in self._joint_ees.items()}
+        # Hands with a driver of their own and grasp poses: Action.gripper -> their joints.
+        self._grasps = Grasps(self._embodiment.model_copy(update={"end_effectors": [
+            e for e in self._embodiment.end_effectors if e.name in self._joint_ees]}))
 
     def _init_node(self, parts, cameras, embodiment, first_frame_timeout_s, microphones,
                    speakers, first_audio_timeout_s, placement, collision, own=None) -> None:
@@ -173,6 +180,7 @@ class RobotAssembly(Robot):
         self._first_frame_timeout_s = first_frame_timeout_s
         self._first_audio_timeout_s = first_audio_timeout_s
         self._joint_ees, self._opening_ees = {}, {}
+        self._grasps = None  # each part drives its own hands
         if embodiment is None:
             from hirobot.core.embodiment import AudioDevice, Camera
 
@@ -526,6 +534,8 @@ class RobotAssembly(Robot):
                 if obs.joint_torque is not None:
                     obs.joint_torque[idx] = state.tau
                 _merge_ee(obs, key, state)
+        if self._grasps:
+            obs.gripper.update(self._grasps.openings(obs.joint_pos))
         for key, ee in self._opening_ees.items():
             state = ee.get_state()
             obs.gripper[key] = state.opening
@@ -612,11 +622,22 @@ class RobotAssembly(Robot):
             return
         openings = {k: check_opening(v) for k, v in (action.gripper or {}).items()
                     if k in self._opening_ees}
-        if openings:
-            # The body does not drive these grippers; it never sees their keys.
+        hands = self._grasps.targets(action.gripper) if self._grasps else {}
+        if openings or hands:
+            # The body does not drive these grippers and hands; it never sees their keys.
             action = action.model_copy(update={"gripper": {
-                k: v for k, v in action.gripper.items() if k not in openings}})
+                k: v for k, v in action.gripper.items() if k not in openings and k not in hands}})
+        if hands and action.joint_target is not None and action.joint_names is None \
+                and action.mode in _EE_MODES:
+            # A full joint vector: the hand's targets go in it, one command per hand.
+            target = np.array(action.joint_target, dtype=float)
+            for idx, q in hands.values():
+                target[idx] = q
+            action = action.model_copy(update={"joint_target": target})
+            hands = {}
         self._send_joints(action)
+        for key, (_, q) in hands.items():
+            self._joint_ees[key].command(q)
         for key, value in openings.items():
             self._opening_ees[key].command_opening(value)
 

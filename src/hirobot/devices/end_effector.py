@@ -26,6 +26,13 @@ driver of its own, separate from the body driver. How it shows up in
 
 A driver class lists the interfaces it supports in :attr:`EndEffectorDriver.interfaces`.
 
+A hand on the ``joints`` interface may also give an open pose and a fist pose
+(``grasp: {open: [...], closed: [...]}``, one value per joint). Then
+``Action.gripper[<name>]`` (0 fist, 1 open) commands its joints to
+:func:`grasp_targets` and ``Observation.gripper[<name>]`` is
+:func:`grasp_opening` of the measured pose, on a real hand driver
+(:class:`~hirobot.assembly.RobotAssembly`) and in simulation alike.
+
 With a real body driver, ``make_robot`` builds one driver per end-effector with
 a ``driver:`` and wraps everything in a :class:`~hirobot.assembly.RobotAssembly`,
 which gives the body only its own joints and routes each end-effector's part
@@ -35,6 +42,7 @@ joints of its own and ignores ``driver``.
 
 from __future__ import annotations
 
+import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
@@ -104,6 +112,66 @@ def check_opening(value: Any) -> float:
     if not np.isfinite(v) or not 0.0 <= v <= 1.0:
         raise ValueError(f"gripper opening must be in [0, 1] (0 closed, 1 open); got {value!r}")
     return v
+
+
+def grasp_targets(grasp: Any, opening: float) -> np.ndarray:
+    """A hand's joint targets at ``opening`` (0 fist, 1 open) between its ``grasp`` poses."""
+    closed = np.asarray(grasp.closed, dtype=float)
+    return closed + check_opening(opening) * (np.asarray(grasp.open, dtype=float) - closed)
+
+
+def grasp_opening(grasp: Any, q: Any) -> float:
+    """Where the joint positions ``q`` sit between ``grasp``'s fist (0) and open (1) poses.
+
+    ``q`` is projected on the line from the fist to the open pose and clipped to
+    [0, 1]; NaN readings give NaN.
+    """
+    closed = np.asarray(grasp.closed, dtype=float)
+    span = np.asarray(grasp.open, dtype=float) - closed
+    t = float(np.dot(np.asarray(q, dtype=float) - closed, span) / np.dot(span, span))
+    return t if math.isnan(t) else min(1.0, max(0.0, t))
+
+
+class Grasps:
+    """The hands of an embodiment that have ``grasp`` poses, by end-effector name.
+
+    One table for every robot that runs them (the assembly with real hand
+    drivers, the simulators): :meth:`targets` turns ``Action.gripper`` into joint
+    targets, :meth:`openings` turns joint positions into ``Observation.gripper``.
+
+    Args:
+        embodiment: The embodiment; only end-effectors with a ``grasp`` count.
+        joint_names: The joints the indices refer to (default: the embodiment's).
+    """
+
+    def __init__(self, embodiment: Any, joint_names: Optional[Sequence[str]] = None) -> None:
+        names = list(embodiment.joint_names if joint_names is None else joint_names)
+        pos = {n: i for i, n in enumerate(names)}
+        #: name -> (indices of the hand's joints in ``joint_names``, its Grasp)
+        self.hands: Dict[str, Tuple[np.ndarray, Any]] = {
+            ee.name: (np.array([pos[j] for j in ee.joints], dtype=int), ee.grasp)
+            for ee in embodiment.end_effectors
+            if ee.grasp is not None and all(j in pos for j in ee.joints)}
+
+    def __bool__(self) -> bool:
+        return bool(self.hands)
+
+    def targets(self, gripper: Optional[Dict[str, Any]]) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
+        """``{hand: (joint indices, joint targets)}`` for the hands ``gripper`` names.
+
+        ``ValueError`` for an opening outside [0, 1] (:func:`check_opening`).
+        """
+        return {k: (self.hands[k][0], grasp_targets(self.hands[k][1], v))
+                for k, v in (gripper or {}).items() if k in self.hands}
+
+    def openings(self, joint_pos: Any) -> Dict[str, float]:
+        """``{hand: opening}`` of every hand, from the joint positions (:func:`grasp_opening`)."""
+        q = np.asarray(joint_pos, dtype=float)
+        return {k: grasp_opening(g, q[idx]) for k, (idx, g) in self.hands.items()}
+
+    def without(self, gripper: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """``gripper`` minus the hands this table drives."""
+        return {k: v for k, v in (gripper or {}).items() if k not in self.hands}
 
 
 class EndEffectorDriver(Stoppable, ABC):
@@ -227,8 +295,8 @@ def body_embodiment(embodiment: Any) -> Any:
 
     Joint order is kept, so the body joints must be listed in the body's motor
     order. End-effectors keep their names but lose their joints and drivers; one
-    on the ``opening`` interface also loses ``has_gripper``, since its own
-    driver, not the body, drives that gripper.
+    with a driver also loses ``has_gripper`` and ``grasp``, since its own
+    driver, not the body, drives that gripper or hand.
     """
     if not has_end_effector_drivers(embodiment):
         return embodiment
@@ -237,7 +305,8 @@ def body_embodiment(embodiment: Any) -> Any:
         "joints": [j for j in embodiment.joints if j.name not in owned],
         "end_effectors": [
             ee.model_copy(update={"joints": [], "driver": None,
-                                  "has_gripper": ee.has_gripper and not (ee.driver and not ee.joints)})
+                                  "has_gripper": ee.has_gripper and not ee.driver,
+                                  "grasp": None if ee.driver else ee.grasp})
             for ee in embodiment.end_effectors],
     })
 

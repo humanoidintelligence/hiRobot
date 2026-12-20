@@ -185,7 +185,7 @@ def test_builtin_skills_excludes_lowcmd_modes():
     for kw in ({"read_only": True}, {"release_motion_mode": True}):
         with pytest.raises(ValueError, match="builtin_skills"):
             get_body("unitree_sdk2")(emb, builtin_skills="g1", **kw)
-    with pytest.raises(ValueError, match="'g1' or None"):
+    with pytest.raises(ValueError, match="'g1', 'go2' or None"):
         get_body("unitree_sdk2")(emb, builtin_skills="h1")
 
 

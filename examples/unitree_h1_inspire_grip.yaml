@@ -1,0 +1,19 @@
+# Unitree H1 + Inspire hands in MuJoCo, each hand with a bar in front of it: close a
+# hand (its six joints to 0) and Observation.tactile["<side>_hand_force"] reads the
+# touch on each finger, in N (about 20-30 N on a finger closed around the bar; the
+# thumb tip reads about 0, the thumb's first segment about 30 N).
+#
+# The pelvis is welded to the world so the hands stay in front of their bars. Close
+# the hands once the arms have settled at their start pose, about 1 s after connect():
+# closed earlier, a hand that is still moving can miss its bar. The scene path is taken
+# from the working directory: load this file from the repository root
+# (make_robot("examples/unitree_h1_inspire_grip.yaml")). The H1 models come from
+# `hirobot assets fetch unitree_h1`.
+
+defaults: [robots/unitree_h1_inspire]
+
+sim:
+  scene: {mjcf: examples/scenes/inspire_grip.xml}
+  fixed_base: [body]
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 1.0

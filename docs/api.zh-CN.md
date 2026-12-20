@@ -373,7 +373,7 @@ maintainers: []
 | `send_action(action)` | concrete | 先 `check_action`，再调驱动的 `_send_action`（[SPI](#编写驱动和层spi)）。被拒绝时抛出 `SafetyError` 且不发送任何内容，`action.joint_names` 列出了 `direct_joints` 之外的关节时也一样。处于故障状态时抛出 `RobotFaultError`；别人持有机器人的[命令租约](#命令仲裁)时（例如它是某个 assembly 的部件而调用不经过 assembly）抛出 `RobotBusyError`（`RuntimeError` 子类） |
 | `check_action(action) -> Action` | concrete | 执行 `send_action` 的全部检查但不发送；返回（可能被裁剪过的）动作。assembly 在发送给任何部件之前对每个部件那部分都运行它 |
 | `fault` | property | 机器人拒绝指令的原因，或 `None`。驱动或 layer 自己进入阻尼或停止时设置，`estop()` 也会设置。`reset()` 返回时清除，期间来过 `estop()` 则不清除。包装器（`RobotAssembly`）也会报告内层机器人的故障。也见 `get_status().fault` |
-| `estop()` | concrete | 立即停下；任何线程、任何时候都能调，不走安全闸，也不受[命令仲裁](#命令仲裁)限制。别的线程上的长调用（`reset` ramp、`connect` 里的等待）在下一步抛出 `RobotStoppedError`；机器人进入故障状态；正在下发的指令先发完（最多等 `ESTOP_LOCK_TIMEOUT_S`，0.2 s），之后不会再有指令发出；然后执行驱动自己的停止。Unitree 和 MuJoCo 进阻尼（Unitree 开着 `builtin_skills` 时改为停掉 skill），AgiBot G1 发 `MotionStop`，UR 减速停下（`servoStop` / `speedStop` / `stopJ`），Franka 停掉位置控制器；没有 `damp()` 的驱动（`toy`、`fourier_grx`、`ros2`）只拒绝后续指令。`RobotAssembly` 对它的本体和每个末端执行器、或每个部件都调急停。在 layer 上调时，先直接急停栈最底下的机器人，再从外往里让每一层停下自己的工作（见[层的钩子](#层的钩子)、[Layer](#layer)） |
+| `estop()` | concrete | 立即停下；任何线程、任何时候都能调，不走安全闸，也不受[命令仲裁](#命令仲裁)限制。别的线程上的长调用（`reset` ramp、`connect` 里的等待）在下一步抛出 `RobotStoppedError`；机器人进入故障状态；正在下发的指令先发完（最多等 `ESTOP_LOCK_TIMEOUT_S`，0.2 s），之后不会再有指令发出；然后执行驱动自己的停止。Unitree 和 MuJoCo 进阻尼（Unitree 开着 `builtin_skills` 时改为停掉 skill，Go2 上是 `StopMove`），AgiBot G1 发 `MotionStop`，UR 减速停下（`servoStop` / `speedStop` / `stopJ`），Franka 停掉位置控制器；没有 `damp()` 的驱动（`toy`、`fourier_grx`、`ros2`）只拒绝后续指令。`RobotAssembly` 对它的本体和每个末端执行器、或每个部件都调急停。在 layer 上调时，先直接急停栈最底下的机器人，再从外往里让每一层停下自己的工作（见[层的钩子](#层的钩子)、[Layer](#layer)） |
 | `claim(name, priority=Priority.CALLER, on_preempt=None, envelope=None, parts=None) -> CommandLease` | concrete | 拿机器人的命令流。见[命令仲裁](#命令仲裁) |
 | `command_events() -> List[CommandEvent]` | concrete | 仲裁器的审计事件，从旧到新；没有仲裁器时为空。见[审计](#审计) |
 | `add_listener(on_observation=None, on_command=None) -> ListenerHandle` | concrete | 每次顶层 `get_observation()` 和 `send_action` / `hold` 都回调一次。见[旁听回调](#旁听回调) |
@@ -388,7 +388,7 @@ maintainers: []
 | `accepts_joint_velocity` | class attribute | `send_action` 是否接受 `Action.joint_velocity`：`mujoco`（仿真 PD 的 `dq*`）和 `unitree_sdk2`（LowCmd `dq`）为 `True`，套在它们外面、没有关节型末端执行器也没有子部件的 assembly 和 layer 也是；其余为 `False`，`check_action` 拒绝这个字段 |
 | `now()` | optional | 机器人时钟（秒），`Observation.stamps` 的时间在它上面：默认 `time.monotonic()`，`toy` / `mujoco` 是仿真时间。包装层返回内层机器人的 |
 | `idle_step()` | concrete | 仿真里在最后一条指令下走一个控制周期（每个 layer 推进它的控制器）；真机上什么都不做。给没有新命令要发、但要仿真世界继续走的调用方（没有输入的界面、正在播放的 layer 技能）。它不发命令，所以不经 arbiter：别的租约（layer 技能）持有时也能调。只在一个线程里调，每个周期最多一次，发了命令的周期不调 |
-| `hold()` | optional | 让机器人保持在原处，例如在 policy 停止之后。默认情况下，驱动接受 POSITION 时把当前 `joint_pos` 作为 POSITION 动作发送，否则什么都不做。只接受笛卡尔增量的仿真器什么都不做；带 `builtin_skills` 的 Unitree 什么都不做（运动服务会让机器人保持站立）。有自己平衡回路的驱动（全身控制的人形机器人）必须覆盖它，指挥机器人站定（基座速度 `[0, 0, 0]`）：发送 `joint_pos` 会把关节冻住，人形机器人会摔倒。经过安全门 |
+| `hold()` | optional | 让机器人保持在原处，例如在 policy 停止之后。默认情况下，驱动接受 POSITION 时把当前 `joint_pos` 作为 POSITION 动作发送，否则什么都不做。只接受笛卡尔增量的仿真器什么都不做；带 `builtin_skills: g1` 的 Unitree 什么都不做（运动服务会让机器人保持站立）；`builtin_skills: go2` 时发基座速度 `[0, 0, 0]`。有自己平衡回路的驱动（全身控制的人形机器人）必须覆盖它，指挥机器人站定（基座速度 `[0, 0, 0]`）：发送 `joint_pos` 会把关节冻住，人形机器人会摔倒。经过安全门 |
 | `set_gains(kp, kd)` | optional | 每个关节的 PD 增益。默认什么都不做 |
 | `has_onboard_skills` | property | 驱动是否提供机载 skill。默认 `False` |
 | `list_onboard_skills() -> List[RobotSkillSpec]` | optional | 机器人自身控制器运行的 skill。默认为空。见[机载 skill](#机载-skill) |
@@ -448,10 +448,12 @@ maintainers: []
 | | `drive` | `"position"`（默认）或 `"velocity"` | 这个关节的命令跟踪什么。`velocity`：没有位置环，关节跟随 `Action.joint_velocity` 的速度目标（例如轮子），位置目标对它没有意义。设备文件写了 `velocity` 的关节，`model:` 里的 `kp` 必须是 0，否则加载报错。`kp` 为 0 的关节不写 `velocity` 就不算速度关节。目前只有 Mondo Beni 的 `LW`、`RW` |
 | | `temperature_limit` | `(warn, shutdown)` or `None` | 电机温度（摄氏度）：`warn` 是监控该标为过热的温度，`shutdown` 是不能再继续命令的温度。两档都 > 0，`warn <= shutdown`。`safety:` 没写 `max_joint_temperature` 时安全门用 `shutdown` |
 | `EndEffector` | `name` | `str` | `ee_poses` / `ee_targets` / `gripper` 中的键 |
-| | `has_gripper` | `bool` | 有通过 `Action.gripper` 控制的夹爪。末端执行器驱动不列 `joints`（`opening` 接口）时必须为 true，列了 `joints` 时不能为 true |
+| | `has_gripper` | `bool` | 有通过 `Action.gripper` 控制的夹爪。末端执行器驱动不列 `joints`（`opening` 接口）时必须为 true；列了 `joints` 时只能和 `grasp` 一起为 true |
 | | `joints` | `List[str]` | 该末端执行器驱动的 embodiment 关节（手指关节），按其驱动的电机顺序排列 |
 | | `driver` | `dict` or `None` | 末端执行器驱动规格：`type` 指定一个已注册的末端执行器驱动，其他键是它的参数。需要 `joints` 或 `has_gripper: true` |
 | | `joint_map` | `Dict[str, List[JointMapEntry]]` | 只用于仿真：每个手部关节驱动的模型关节，各自到 `offset + scale * value`（`joint`，`scale` 默认 1，`offset` 默认 0）；读数取第一个。没有条目的关节驱动同名的模型关节。真实手的驱动忽略它；`safety.sim_check` 目前拒绝它 |
+| | `sim` | `Optional[GripperSim]` | 只用于仿真：驱动这个夹爪手指的 MJCF 执行器，和读回开度的关节（`actuator`、`ctrl`、`joint`、`qpos`，见“仿真里的夹爪”）。来自 `model.grippers` / `model.gripper`；名字按仿真世界里的写 |
+| | `grasp` | `Optional[Grasp]` | 手的 `open`（张开）和 `closed`（握拳）姿态，按 `joints` 顺序每个关节一个值：手的 `Action.gripper` / `Observation.gripper`，真实手部驱动和仿真里都一样（见[配置文件参考](#配置文件参考)中的“灵巧手的张开与握拳”）。会设上 `has_gripper` |
 | | `frame` | `EndEffectorFrame` or `None` | 读取位姿的连杆：`body`（连杆名）、`pos`（m，在该连杆中）、`quat` `[x, y, z, w]`（在该连杆中）。`mujoco` 本体为带 frame 的末端执行器填写 `ee_poses`；SDK 自己报告位姿的驱动（UR、Franka）忽略它；`Kinematics` 由关节角算出同一个位姿 |
 | `Camera` | `name` | `str` | `Observation.images` 中的键 |
 | | `width`, `height` | `int` | 交付的画面尺寸 |
@@ -511,7 +513,8 @@ force_sensors:
 **仿真里。** `mujoco` 驱动给每个有 `link` 的 wrench 加一个 site 和 `force` + `torque`
 传感器，给 `sim:` 的每项加一个 `touch` 球；其他传感器不填。仿真的 wrench 是本体子树（工具及其接触的东西）
 对传感器的作用力：静止挂着的 2 kg 工具在 z 朝上的坐标系里 `fz` 约为 -19.6 N。没去皮的真实六维力传感器读数一样；
-UR 控制器会减去示教器上设的负载。只要接触力就减去一次无接触时的读数。`touch` 值是球内接触的法向力之和（N）。
+UR 控制器会减去示教器上设的负载。只要接触力就减去一次无接触时的读数。`touch` 值是球内接触的法向力之和（N）。所以仿真机器人的 embodiment 里，带 `sim:` 的 tactile 传感器 `units` 是 `N`，
+不管 device 文件给真机声明的是什么（Inspire 手是 `raw`）。`examples/unitree_h1_inspire_grip.yaml` 让 H1 的两只 Inspire 手各握一根 bar。
 
 ## Observation, Action, ActionChunk, ControlMode
 
@@ -1270,12 +1273,41 @@ driver: {type: ur_rtde}     # 注册的驱动名 + 它的构造参数
 `joint_names`（模型关节 -> 新名字）在模型编译前给 MJCF 关节改名，引用它们的执行器一起改。
 `sensors`（`Observation.extra` 的键 -> MJCF 传感器名）把这个传感器的读数放进每次仿真观测，按 MuJoCo 给的原样（陀螺：rad/s，在它所在 site 的坐标系里）；模型里没有这个名字时 `connect()` 报错。Mondo Beni 的头部陀螺：`sensors: {head_angular_velocity: head_imu_gyro}` 给出 `extra["head_angular_velocity"]`，3 个值。在 assembly 里键会带部件前缀（`left/head_angular_velocity`），和其他 `extra` 项一样。
 
+**仿真里的夹爪。** 本体的 `model.grippers` 把 `grippers:` 里的每个 frame 对应到 MJCF 里驱动手指的执行器；自带模型的 `opening`
+末端执行器在 `model.mjcf` 旁写 `model.gripper`，格式相同。每项是 `{actuator, ctrl: [闭合, 张开], joint, qpos: [闭合, 张开]}`。
+在 `mujoco` 驱动和共享仿真里，`Action.gripper[ee]`（0 闭合、1 张开）在任何控制模式下（单独发或与关节目标一起发）把执行器的控制量设为
+`ctrl[0] + opening * (ctrl[1] - ctrl[0])`；`Observation.gripper[ee]` 是该关节在 `qpos[0]` 到 `qpos[1]` 这条线上的位置，截到 [0, 1]。
+执行器保留 MJCF 自己的伺服和传动，所以靠 equality 或 tendon 联动的手指按模型的定义一起动。没有收到命令的夹爪保持当前开度。
+共享仿真把末端执行器的模型挂在它的安装点上，名字加 `<path>/` 前缀（`gripper/fingers_actuator`）；单机器人 `mujoco` 驱动只加载本体的
+MJCF，那里没有这种夹爪（会打印警告）。`gripper_range` 和 SafetyGate 照常生效，与真实夹爪相同。
+
+```yaml
+# body/agilex/piper.yaml：joint7 上的位置伺服，joint8 经 equality 跟随
+grippers: [ee]
+model:
+  grippers:
+    ee: {actuator: gripper, ctrl: [0.0, 0.035], joint: joint7, qpos: [0.0, 0.035]}
+# end_effector/robotiq/2f85_urcap.yaml：一根 tendon 带动两侧连杆，ctrl 255 为闭合
+model:
+  mjcf: ~/.cache/hirobot/assets/menagerie/robotiq_2f85/2f85.xml
+  gripper: {actuator: fingers_actuator, ctrl: [255, 0], joint: right_driver_joint, qpos: [0.8, 0.0]}
+```
+
+**灵巧手的张开与握拳。** `joints` 接口的手可以在设备文件里写 `grasp: {open: [...], closed: [...]}`，按 `joints` 顺序每个关节一个值，每个值都在该关节的 `position_limit` 内。这时 `Action.gripper[hand]`（0 握拳、1 张开）在任何控制模式下把手的关节目标设为 `closed + opening * (open - closed)`，替换动作里给这些关节的目标；`Observation.gripper[hand]` 是测得的关节向量在 `closed` 到 `open` 这条线上的投影，裁剪到 [0, 1]。同一段代码（`hirobot.devices.end_effector.Grasps`）用在 `RobotAssembly` 里自带驱动的手（`unitree_handcmd` 上的 Dex3）、`mujoco` 驱动和共享仿真，以及 `toy`。`gripper_range` 和 SafetyGate 照常适用；手收到的关节目标照常由手部驱动裁剪到 `position_limit`。
+
+```yaml
+# end_effector/unitree/dex3_1_left.yaml（电机顺序 thumb 0-2、middle 0-1、index 0-1）
+grasp:
+  open:   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  closed: [0.0, 0.6, 1.0, -1.3, -1.2, -1.3, -1.2]
+```
+
 | 路径写法 | 示例 | 解析为 |
 | --- | --- | --- |
 | `pkg://<package>/<path>` | `pkg://reachy_mini/descriptions/reachy_mini/mjcf/reachy_mini.xml` | 已安装的 Python 包 `<package>` 里的这个文件（`mjcf`、`urdf`、`package_roots` 都可用）。用 `importlib.util.find_spec` 找包，不 import 它。包没装时路径保持原样，配置照常加载，打开模型时抛 `FileNotFoundError` 并提示 `pip install`。指向包外的路径（`..`、`//`）报错 |
 
 相机文件带 `width` / `height` / `fps` / `depth` / `fovy` / `intrinsics`（`{fx, fy, cx, cy}`，可选 `width`、`height`、`model`、`coeffs`）；末端执行器文件带 `interface`（`joints` 或
-`opening`）、`joints`、`tcp`；麦克风或扬声器只带 `driver`。
+`opening`）、`joints`、`grasp`、`tcp`；麦克风或扬声器只带 `driver`。
 
 **机器人配置**有一个 `assembly:` 节点列出它的部件。部件是一个设备或另一个节点，用 `from:`（内置名字或路径，
 相对于引用它的文件）引用，或内联写出（`device:` 或 `assembly:`）：
@@ -1307,13 +1339,17 @@ arbiter:
   audit_size: 256          # 可选；审计环形缓冲保留的事件数
 sim:                       # 可选；make_robot(..., sim=True) 构建一个共享的 MuJoCo 世界
   realtime: true
+  scene: {mjcf: "pkg://hirobot/configs/scenes/table.xml"}   # 可选；部件挂入的世界
   camera_fps: 30           # 没有 fps 的相机；null 为每次观测都渲染
   odom: {drift: {pos_std: 0.01, yaw_std: 0.005, seed: 0}}   # 可选；会漂的 odom 基座位姿
 mcp:                       # 可选；`hirobot mcp` / serve_mcp 提供什么（见“MCP 服务器”）
   tools: [observe]
 ```
 
-单机器人配置就是只有一个 `body` 部件的 `assembly:`（见 `robots/ur_ur5e`）。设备引用上的 `overrides` 合并进
+单机器人配置就是只有一个 `body` 部件的 `assembly:`（见 `robots/ur_ur5e`）。`sim.scene` 是部件挂入的
+MJCF（桌子、物体），它的选项优先于各模型的选项。相对路径从工作目录算起；`pkg://<package>/<path>`
+指已安装包里的文件，因此通过 `defaults:` 引用该配置的配置也能找到它。hiRobot 自带
+`scenes/table.xml`（`robots/agilex_piper_dual_mujoco`）。设备引用上的 `overrides` 合并进
 设备文件；节点引用上的 `overrides` 把子部件名映射到该部件的 overrides，逐层下去。
 `make_robot(cfg, overrides={"left/body": {"driver": {"ip": ...}}})` 用同样的方式从命令行合并与主机相关的值。
 

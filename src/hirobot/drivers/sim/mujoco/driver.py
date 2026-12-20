@@ -77,6 +77,7 @@ from hirobot.core.stamps import Stamp
 from hirobot.geometry.transforms import (pose_compose, pose_inverse, quat_multiply,
                                          quat_to_matrix)
 from hirobot.core.types import Action, ControlMode, Observation
+from hirobot.devices.end_effector import Grasps, check_opening
 from hirobot.sim.force_sensors import add_force_sensors
 from hirobot.sim.force_sensors import reader as force_reader
 from hirobot.sim.sim_world import (SIM_CAMERA_FPS, FrameClock, camera_fps_option,
@@ -308,6 +309,10 @@ class MujocoRobot(Robot):
         self._renderers: dict = {}
         self._clocks: dict = {}      # camera name -> FrameClock
         self._ee_frames: list = []   # (name, body id, offset pose) per end-effector with a frame
+        #: Per simulated gripper (EndEffector.sim): (name, actuator id, ctrl line, qpos adr, qpos line).
+        self._grippers: list = []
+        #: Hands with grasp poses (EndEffector.grasp): Action.gripper -> their joint targets.
+        self._grasps = Grasps(embodiment)
         self._root = 0
 
     # ------------------------------------------------------------------ setup
@@ -565,6 +570,53 @@ class MujocoRobot(Robot):
                                  f"body of {self._model_path}")
             offset = np.array([*ee.frame.pos, *ee.frame.quat], dtype=float)
             self._ee_frames.append((ee.name, bid, offset))
+        self._map_grippers()
+
+    def _map_grippers(self) -> None:
+        """Find each simulated gripper's actuator and joint (``EndEffector.sim``).
+
+        The names are as in the model (prefixed in a shared world); a missing one is an
+        error, except for a gripper with a driver of its own in a single-robot
+        model, which has only the body.
+        """
+        m, mj = self.model, self._mj
+        self._grippers = []
+        for ee in self._embodiment.end_effectors:
+            g = ee.sim
+            if g is None:
+                continue
+            aid = mj.mj_name2id(m, mj.mjtObj.mjOBJ_ACTUATOR, g.actuator)
+            jid = mj.mj_name2id(m, mj.mjtObj.mjOBJ_JOINT, g.joint)
+            if aid < 0 and jid < 0 and ee.driver and not isinstance(self, MujocoView):
+                # A gripper with a driver and a model of its own (a Robotiq on a UR
+                # flange) is attached only in the shared world (sim:).
+                logger.warning("gripper %r: %s has no %r; it moves only in the shared "
+                               "simulation (sim:)", ee.name, self._model_path, g.actuator)
+                continue
+            if aid < 0 or jid < 0:
+                what = (f"actuator {g.actuator!r}" if aid < 0 else f"joint {g.joint!r}")
+                raise ValueError(f"gripper {ee.name!r}: {what} (its sim) not found in "
+                                 f"{self._model_path}")
+            self._grippers.append((ee.name, aid, g.ctrl, int(m.jnt_qposadr[jid]), g.qpos))
+
+    def _gripper_openings(self) -> Dict[str, float]:
+        """Each simulated gripper's measured opening, 0 closed .. 1 open (caller holds the lock)."""
+        out = {}
+        for name, _, _, adr, (q0, q1) in self._grippers:
+            out[name] = float(np.clip((float(self.data.qpos[adr]) - q0) / (q1 - q0), 0.0, 1.0))
+        return out
+
+    def _command_grippers(self, openings: Mapping[str, float]) -> None:
+        """Set each named simulated gripper's actuator to its opening (0 .. 1)."""
+        with self._lock:
+            for name, aid, (c0, c1), _, _ in self._grippers:
+                if name in openings:
+                    self.data.ctrl[aid] = c0 + float(openings[name]) * (c1 - c0)
+
+    def _hold_grippers(self) -> None:
+        """Every simulated gripper stays at the opening it has now (connect, set_state)."""
+        if self._grippers:
+            self._command_grippers(self._gripper_openings())
 
     def _read_q(self) -> np.ndarray:
         """Joint positions in embodiment units, from each joint's first model joint."""
@@ -600,6 +652,9 @@ class MujocoRobot(Robot):
         self._mj = self._import_mujoco()
         self.model = self._build_model()
         self.data = self._mj.MjData(self.model)
+        from hirobot.sim.stage import into_joint_ranges
+
+        into_joint_ranges(self._mj, self.model, self.data)
         self._map_joints()
         if self._initial is not None:
             self._write_q(self._initial)
@@ -616,6 +671,7 @@ class MujocoRobot(Robot):
             self._viewer = mujoco.viewer.launch_passive(self.model, self.data)
             self._lock = self._viewer.lock()
             atexit.register(self._close_viewer)  # scripts that never disconnect()
+        self._hold_grippers()
         self._connected = True
         self.render(force=True)
 
@@ -666,7 +722,17 @@ class MujocoRobot(Robot):
         self.render()
 
     def _send_action(self, action: Action) -> None:
+        openings = {k: check_opening(v) for k, v in (action.gripper or {}).items()
+                    if any(k == g[0] for g in self._grippers)}
+        if openings:
+            # In every mode, as a real arm's gripper; it moves under its own actuator.
+            self._command_grippers(openings)
+        hands = self._grasps.targets(action.gripper) if self._grasps else {}
         if action.joint_target is None:
+            if hands:
+                self._hold_hands(hands)
+            if openings or hands:
+                self._idle_step()  # the joints hold their command for the period
             return
         target = np.asarray(action.joint_target, dtype=float)
         kp = self._kp if action.kp is None else np.asarray(action.kp, dtype=float)
@@ -681,8 +747,28 @@ class MujocoRobot(Robot):
             self._set_command(None, np.zeros(self._n), np.zeros(self._n), None, target)
         else:
             raise ValueError(f"MujocoRobot does not support mode {action.mode!r}")
+        if hands:
+            self._hold_hands(hands)
         self._watchdog.feed(action.mode)
         self._advance()
+
+    def _hold_hands(self, hands) -> None:
+        """Put each hand's joints on position targets under the default gains, in any mode.
+
+        ``hands`` is :meth:`~hirobot.devices.end_effector.Grasps.targets`'s output; the
+        other joints keep the command just set.
+        """
+        kp = np.broadcast_to(self._kp, (self._n,))
+        kd = np.broadcast_to(self._kd, (self._n,))
+        for buf in ("_cmd_q", "_cmd_dq", "_cmd_tau", "_cmd_kp", "_cmd_kd"):
+            setattr(self, buf, np.array(np.broadcast_to(getattr(self, buf), (self._n,)),
+                                        dtype=float))
+        for idx, q in hands.values():
+            self._cmd_q[idx] = q
+            self._cmd_dq[idx] = 0.0
+            self._cmd_tau[idx] = 0.0
+            self._cmd_kp[idx] = kp[idx]
+            self._cmd_kd[idx] = kd[idx]
 
     def _idle_step(self) -> None:
         """Step physics one control period under the held command (no new target)."""
@@ -749,6 +835,9 @@ class MujocoRobot(Robot):
                 # so ee_poses match joint_pos (mj_kinematics only touches derived positions).
                 self._mj.mj_kinematics(self.model, d)
                 obs.ee_poses = self._ee_poses()
+            obs.gripper.update(self._gripper_openings())
+            if self._grasps:
+                obs.gripper.update(self._grasps.openings(obs.joint_pos))
             for key, (adr, dim) in self._sensor_adr.items():
                 # Filled by the last mj_step / mj_forward, with the body state above.
                 obs.extra[key] = d.sensordata[adr:adr + dim].copy()
@@ -798,6 +887,7 @@ class MujocoRobot(Robot):
                 if norm > 0:
                     d.qpos[self._fq + 3:self._fq + 7] = q[[3, 0, 1, 2]] / norm  # MuJoCo [w,x,y,z]
             mj.mj_forward(self.model, d)
+        self._hold_grippers()
         self._restart_cameras()
         z = np.zeros(self._n)
         self._set_command(np.asarray(joint_pos, dtype=float), z, z, None, None)
@@ -936,6 +1026,7 @@ class MujocoView(MujocoRobot):
         """
         z = np.zeros(self._n)
         self._set_command(self._read_q(), self._kp, self._kd, z, z)
+        self._hold_grippers()
 
     def disconnect(self) -> None:
         if self._connected:

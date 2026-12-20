@@ -1,4 +1,4 @@
-# Unitree setup (G1 / H1-2 / H2 / H1)
+# Unitree setup (G1 / H1-2 / H2 / H1 / Go2)
 
 English | [简体中文](./unitree.zh-CN.md)
 
@@ -6,7 +6,7 @@ Driver: `unitree_sdk2` (`src/hirobot/drivers/body/unitree/sdk2/`). Talks over th
 interface: publishes `rt/lowcmd` and subscribes to `rt/lowstate`.
 
 - **G1 / H1-2 / H2** use the `unitree_hg` message family (`msg_family: hg`, the default).
-- **Legacy H1 (19 DoF)** uses the `unitree_go` message family (`msg_family: go`).
+- **Legacy H1 (19 DoF)** and the **Go2** quadruped use the `unitree_go` message family (`msg_family: go`).
 - **G1 onboard skills** (walk, sit, arm gestures run by the built-in controller)
   are an alternative to joint control: `builtin_skills: g1`, see
   [Onboard skills (G1)](#onboard-skills-g1).
@@ -271,6 +271,16 @@ about 1674.6). The raw pressure-sensor arrays are in
 `tactile["<hand>_pressure"]`, shape `(9, 12)`, declared as a `force_sensors:` entry
 of the hand's device file. Which pad each of the 9 rows is has not been checked on
 hardware yet, so the declaration has no `layout`.
+
+Each hand's device file also gives an open pose and a fist pose (`grasp:`; see
+"Hand open and fist" in [api.md](../api.md#config-file-reference)), so a
+caller can treat a hand like a gripper: `Action.gripper["left_hand"]` (0 fist,
+1 open) sends the hand to that point between the two, and
+`Observation.gripper["left_hand"]` reads back where it is. This works on the
+real hands and in `unitree_g1_dex3_mujoco` alike. Open is every joint at 0; the
+fist curls the fingers and brings the thumb across, about 3 cm from the finger
+tips in the MJCF. The poses come from the model and have not been tried on a
+real hand yet.
 
 `unitree_g1_dex3_mujoco` runs the same 43 joints in MuJoCo
 with `g1_29dof_with_hand_rev_1_0.xml` (from the same unitree_ros checkout as
@@ -633,7 +643,73 @@ balance them and they fall; standing needs a balance or walking controller under
 `layers:`, which hiRobot does not have for these two yet. Neither has been run on a
 real robot through hiRobot.
 
-### Model notes
+### Simulated Go2 (no robot)
+
+`unitree_go2_mujoco` is the Go2 quadruped (12 joints) free on a flat floor, with its
+front camera rendered. The model is unitree_mujoco's `go2.xml` with `scene.xml`'s
+floor merged in, without its steps and boxes (`go2_hirobot.xml`).
+
+```bash
+hirobot assets fetch unitree_go2
+hirobot sim unitree_go2_mujoco --viewer
+```
+
+Joint names and order are the `rt/lowcmd` motor order (FR, FL, RR, RL legs; hip,
+thigh, calf each), so code written against them runs unchanged on `unitree_go2`. The
+simulation runs at 0.005 s and 50 Hz control, the rate unitree_rl_gym trains Go2 at.
+At the default pose (unitree_rl_gym's) with the stand gains (unitree_rl_lab's
+FixStand, kp 60 / 80 / 80, kd 5 / 4 / 4) PD alone holds it upright at 0.31 m; a
+policy that sends its own `kp` / `kd` with each action uses those instead. The
+simulation also gives:
+
+- `extra["imu_quat"]`, `extra["imu_gyro"]`, `extra["imu_acc"]`: go2.xml's IMU sensors;
+- `tactile["foot_force"]`: contact force per foot in N (FR, FL, RR, RL);
+- `ee_poses`: the four foot frames `FL_foot` ... `RR_foot`;
+- `images["front"]`: the front camera, 1280x720.
+
+Walking needs a policy on top: hiWBC's `unitree_go2_loco` config adds one as a `wbc`
+layer. `safety.max_base_velocity` is `[3.0, 1.0, 2.0]` (vx, vy m/s, wz rad/s) here,
+about what that layer's fast policy reached in this simulation; the real robot's
+`unitree_go2` keeps `[1.0, 0.5, 1.5]`.
+
+### Go2 on the real robot (not tested)
+
+`unitree_go2` with `driver: {type: unitree_sdk2}` drives the Go2 (`unitree_go`
+messages, motor slots 0-11). None of it has run on a Go2 through hiRobot yet.
+
+The body file keeps the robot in sport mode (`builtin_skills: go2`). The driver
+then creates no `rt/lowcmd` publisher and takes `BASE_VELOCITY` only, sent as
+`SportClient.Move(vx, vy, wz)`. The gate clamps it to `safety.max_base_velocity`
+first, and `hold()` sends zero. The command watchdog, `estop()` and `disconnect()`
+send `StopMove`. Joint commands raise `SafetyError`. The onboard skills are a
+fixed list from unitree_sdk2_python (a035ade), with no arguments:
+
+| Skill | SportClient call | |
+|---|---|---|
+| `stand_up` | `StandUp` (1004) | stand up with the joints locked; no balance |
+| `stand_down` | `StandDown` (1005) | lie down |
+| `recovery_stand` | `RecoveryStand` (1006) | get up from lying or a fall, balanced |
+| `balance_stand` | `BalanceStand` (1002) | stand balanced, ready for `Move` |
+| `stop_move` | `StopMove` (1003) | stop walking |
+| `damp` | `Damp` (1001) | limp with damping; a standing robot sinks |
+
+A skill fails with RPC code 3102 and an error that says sport mode is not
+running when the `sport` service does not answer.
+
+Low-level control and sport mode exclude each other. For joint commands set
+`builtin_skills: null`. With the file's `check_motion_mode: true`, `connect()`
+then asks the motion switcher (`CheckMode`) before it creates the publisher. It
+raises, having sent nothing, while a service runs or when the switcher does not
+answer. Turn sport mode off first (lie the robot down with `stand_down` and
+`damp`, then use the Unitree app), or set `release_motion_mode: true` with the
+robot lying down or hung, as `example/go2/low_level/go2_stand_example.py` does.
+
+- `tactile["foot_force"]` comes from `LowState.foot_force` (`foot_force_sensor`),
+  four raw int16 counts (FR, FL, RR, RL), not N as in simulation.
+- The front camera uses the same videohub client as the G1 (`unitree_videohub`).
+  Its resolution and field of view in `camera/unitree/go2_front.yaml` are nominal.
+- `hirobot scan` offers `robots/unitree_go2` when a `unitree_go` LowState reports
+  motor slots 0-11, and `robots/unitree_h1` for slots 0-8 and 10-19.
 
 The unitree_ros MJCF has no joint armature (rotor inertia). Without it the light
 wrist links oscillate under PD at the 2 ms timestep, so the G1 configs add an
@@ -874,7 +950,7 @@ action's mode, computes the CRC, and publishes.
   unknown action id.
 - **No LowState:** `connect()` times out after about 5 s. Check the NIC name,
   the subnet, and that the robot is powered on.
-- **Joint count / order:** G1 = 29, H1-2 = 27, H2 = 31, H1 = 19. Using the wrong
+- **Joint count / order:** G1 = 29, H1-2 = 27, H2 = 31, H1 = 19, Go2 = 12. Using the wrong
   config gives a dimension mismatch.
 - **Parallel ankles (`mode_pr` on hg):** on some models the ankle runs in PR or
   AB mode, PR by default. AB (parallel) control requires extending the driver

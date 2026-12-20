@@ -1,4 +1,4 @@
-"""Read-only probe: which Unitree humanoid is on a network interface.
+"""Read-only probe: which Unitree robot (humanoid or Go2) is on a network interface.
 
 :func:`probe` joins the robot's DDS domain on one NIC and only listens: it
 subscribes to ``rt/lowstate`` (``unitree_hg`` and ``unitree_go`` types at once;
@@ -25,11 +25,15 @@ from hirobot.loading.sdk import require_sdk
 _LOWSTATE_TOPIC = "rt/lowstate"
 _HAND_TOPICS = {"dex3_left": "rt/dex3/left/state", "dex3_right": "rt/dex3/right/state"}
 # Motors of each built-in model (its body's joint count; tests check them against
-# load_embodiment). The legacy H1 is the only go-family robot.
+# load_embodiment). The legacy H1 and the Go2 are the go-family robots.
 _MOTORS = {"robots/unitree_g1": 29, "robots/unitree_h1_2": 27, "robots/unitree_h2": 31,
-           "robots/unitree_h1": 19}
+           "robots/unitree_h1": 19, "robots/unitree_go2": 12}
 _G1, _G1_DEX3 = "robots/unitree_g1", "robots/unitree_g1_dex3"
 _H1, _H1_2, _H2 = "robots/unitree_h1", "robots/unitree_h1_2", "robots/unitree_h2"
+_GO2 = "robots/unitree_go2"
+# The H1 uses go slots 0-8 and 10-19; the Go2 slots 0-11 (FR, FL, RR, RL legs).
+_H1_SLOTS = frozenset(i for i in range(20) if i != 9)
+_GO2_SLOTS = frozenset(range(12))
 # A G1 29-DoF with its waist locked reads 0 temperature and 0 voltage on these slots.
 _G1_WAIST_SLOTS = {13, 14}
 # mode_machine read on a G1 29-DoF (2026-11). Other models' values are not known yet.
@@ -239,6 +243,26 @@ def _cand(config: str, confidence: float, why: str) -> Dict[str, Any]:
     return {"config": config, "confidence": round(confidence, 2), "why": why}
 
 
+def _rank_go(total: Optional[int], live: Optional[set], notes: List[str]) -> List[Dict[str, Any]]:
+    """``unitree_go`` LowState: the legacy H1 (19 motors, slots 0-8 and 10-19) or the Go2 (12, slots 0-11)."""
+    go = "unitree_go LowState"
+    if live == _GO2_SLOTS:
+        return [_cand(_GO2, 0.9, f"{go} with slots 0-11 live: Go2")]
+    if live == _H1_SLOTS:
+        return [_cand(_H1, 0.9, f"{go} with slots 0-8, 10-19 live: 19-DoF H1")]
+    if live is None and total == _MOTORS[_GO2]:
+        return [_cand(_GO2, 0.8, f"{go} with 12 motors reporting: Go2")]
+    if live is None and total == _MOTORS[_H1]:
+        return [_cand(_H1, 0.8, f"{go} with 19 motors reporting: 19-DoF H1")]
+    notes.append(f"{total} motors report on unitree_go, which is neither the H1's 19 nor the "
+                 "Go2's 12; please confirm the model")
+    if live is not None and live <= _GO2_SLOTS:  # nothing past slot 11: a Go2 with silent motors
+        return [_cand(_GO2, 0.6, f"{go}, {total} motors in slots 0-11 reporting"),
+                _cand(_H1, 0.3, f"{go}, {total} motors reporting")]
+    return [_cand(_H1, 0.6 if live is not None else 0.4, f"{go}, {total} motors reporting"),
+            _cand(_GO2, 0.2 if live is not None else 0.4, f"{go}, {total} motors reporting")]
+
+
 def _rank(u: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[str]]:
     """``(candidates, notes)`` for a probe result."""
     if u.get("status") != "found":
@@ -255,19 +279,14 @@ def _rank(u: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[str]]:
             return total
         return sum(1 for i in live if i < _MOTORS[config])
 
-    if family == "go":
-        n = reporting(_H1)
-        why = "unitree_go LowState: only the 19-DoF H1 uses that message family"
-        if n != _MOTORS[_H1]:
-            notes.append(f"{n} of {_MOTORS[_H1]} H1 motors report; please confirm the model")
-            return [_cand(_H1, 0.7, why)], notes
-        return [_cand(_H1, 0.9, why)], notes
-    if family != "hg":
+    if family not in ("hg", "go"):
         return [], [f"unknown message family {family!r}; please confirm the model"]
 
     mode_machine = u.get("mode_machine")
     out: List[Dict[str, Any]] = []
-    if reporting(_H2) == _MOTORS[_H2]:
+    if family == "go":
+        out = _rank_go(total, live, notes)
+    elif reporting(_H2) == _MOTORS[_H2]:
         out.append(_cand(_H2, 0.8, "unitree_hg with 31 motors reporting: H2"))
     elif reporting(_G1) == _MOTORS[_G1]:
         out.append(_cand(_G1, 0.85, "unitree_hg with 29 motors reporting: G1 29-DoF"))

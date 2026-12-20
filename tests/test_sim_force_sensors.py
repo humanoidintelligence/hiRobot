@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import textwrap
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -147,6 +148,53 @@ def test_reference_base_turns_the_wrench_into_the_base_frame(tmp_path):
     sensor, in_base = out
     assert abs(sensor[2]) < 0.5 and abs(sensor[0]) == pytest.approx(2 * 9.81, abs=0.3)
     assert in_base[2] == pytest.approx(-2 * 9.81, abs=0.3)
+
+
+def test_a_simulated_tactile_sensor_reads_in_newton(tmp_path):
+    # The device file declares the real sensor's units (raw counts); a MuJoCo touch is in N.
+    body = _write(tmp_path)
+    body.write_text(body.read_text().replace("units: N", "units: raw"))
+    assert {f.name: f.units for f in load_embodiment(str(body)).force_sensors}["pad"] == "raw"
+    robot = _robot(body)
+    try:
+        assert {f.name: f.units for f in robot.embodiment.force_sensors}["pad"] == "N"
+    finally:
+        robot.disconnect()
+
+
+H1_INSPIRE_MJCF = Path("~/.cache/hirobot/assets/unitree_ros/robots/h1_description/mjcf/"
+                       "h1_with_hand.xml").expanduser()
+REPO = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.skipif(not H1_INSPIRE_MJCF.is_file(),
+                    reason="H1 models not downloaded (hirobot assets fetch unitree_h1)")
+def test_inspire_fingers_read_the_bar_they_close_on(monkeypatch):
+    monkeypatch.chdir(REPO)  # the example's scene path is from the repository root
+    robot = make_robot("examples/unitree_h1_inspire_grip.yaml",
+                       sim={"realtime": False, "ramp_seconds": 0.0})
+    try:
+        robot.connect()
+        names = robot.embodiment.joint_names
+        q = np.array(robot.get_observation().joint_pos)
+        for _ in range(150):  # let the arms settle at their start pose (3 s at 50 Hz)
+            robot.send_action(Action(mode=ControlMode.POSITION, joint_target=q))
+        q = np.array(robot.get_observation().joint_pos)
+        out = {}
+        for value in (1.0, 0.0):  # open, then closed
+            for i, n in enumerate(names):
+                if "_hand_" in n:
+                    q[i] = value
+            for _ in range(800):
+                robot.send_action(Action(mode=ControlMode.POSITION, joint_target=q))
+            out[value] = robot.get_observation().tactile
+    finally:
+        robot.disconnect()
+    for side in ("left", "right"):
+        assert not out[1.0][f"{side}_hand_force"].any()
+        closed = out[0.0][f"{side}_hand_force"]
+        assert closed.shape == (6,)
+        assert (closed[:4] > 5.0).all() and closed[5] > 5.0  # four fingers, thumb base
 
 
 @pytest.mark.parametrize("config, names", [

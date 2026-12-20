@@ -85,6 +85,231 @@
    }
   }
  },
+ "robots/agilex_piper_dual_mujoco": {
+  "assembly": {
+   "name": "agilex-piper-dual",
+   "control_hz": 50,
+   "parts": {
+    "left": {
+     "assembly": {
+      "name": "agilex-piper",
+      "parts": {
+       "body": {
+        "from": "body/agilex/piper",
+        "overrides": {
+         "driver": {
+          "type": "toy"
+         }
+        }
+       },
+       "wrist": {
+        "from": "camera/intel/d405",
+        "overrides": {
+         "fovy": 58,
+         "driver": null
+        }
+       }
+      },
+      "placement": {
+       "wrist": {
+        "true": "body.wrist_camera"
+       }
+      }
+     }
+    },
+    "right": {
+     "assembly": {
+      "name": "agilex-piper",
+      "parts": {
+       "body": {
+        "from": "body/agilex/piper",
+        "overrides": {
+         "driver": {
+          "type": "toy"
+         }
+        }
+       },
+       "wrist": {
+        "from": "camera/intel/d405",
+        "overrides": {
+         "fovy": 58,
+         "driver": null
+        }
+       }
+      },
+      "placement": {
+       "wrist": {
+        "true": "body.wrist_camera"
+       }
+      }
+     }
+    },
+    "scene": {
+     "from": "camera/intel/d435i_realsense",
+     "overrides": {
+      "driver": null
+     }
+    }
+   },
+   "placement": {
+    "left": {
+     "pose": [
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "right": {
+     "pose": [
+      0.0,
+      -0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "scene": {
+     "pose": [
+      1.3,
+      0.0,
+      0.85,
+      0.6272,
+      0.6272,
+      -0.3265,
+      -0.3265
+     ]
+    }
+   }
+  },
+  "sim": {
+   "scene": {
+    "mjcf": "pkg://hirobot/configs/scenes/table.xml"
+   },
+   "viewer": false,
+   "ramp_seconds": 1.0
+  }
+ },
+ "robots/agilex_piper_dual_mujoco_ik": {
+  "assembly": {
+   "name": "agilex-piper-dual",
+   "control_hz": 50,
+   "parts": {
+    "left": {
+     "assembly": {
+      "name": "agilex-piper",
+      "parts": {
+       "body": {
+        "from": "body/agilex/piper",
+        "overrides": {
+         "driver": {
+          "type": "toy"
+         }
+        }
+       },
+       "wrist": {
+        "from": "camera/intel/d405",
+        "overrides": {
+         "fovy": 58,
+         "driver": null
+        }
+       }
+      },
+      "placement": {
+       "wrist": {
+        "true": "body.wrist_camera"
+       }
+      }
+     }
+    },
+    "right": {
+     "assembly": {
+      "name": "agilex-piper",
+      "parts": {
+       "body": {
+        "from": "body/agilex/piper",
+        "overrides": {
+         "driver": {
+          "type": "toy"
+         }
+        }
+       },
+       "wrist": {
+        "from": "camera/intel/d405",
+        "overrides": {
+         "fovy": 58,
+         "driver": null
+        }
+       }
+      },
+      "placement": {
+       "wrist": {
+        "true": "body.wrist_camera"
+       }
+      }
+     }
+    },
+    "scene": {
+     "from": "camera/intel/d435i_realsense",
+     "overrides": {
+      "driver": null
+     }
+    }
+   },
+   "placement": {
+    "left": {
+     "pose": [
+      0.0,
+      0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "right": {
+     "pose": [
+      0.0,
+      -0.25,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0
+     ]
+    },
+    "scene": {
+     "pose": [
+      1.3,
+      0.0,
+      0.85,
+      0.6272,
+      0.6272,
+      -0.3265,
+      -0.3265
+     ]
+    }
+   }
+  },
+  "sim": {
+   "scene": {
+    "mjcf": "pkg://hirobot/configs/scenes/table.xml"
+   },
+   "viewer": false,
+   "ramp_seconds": 1.0
+  },
+  "layers": [
+   {
+    "type": "mink_ik"
+   }
+  ]
+ },
  "robots/agilex_piper_mujoco": {
   "assembly": {
    "name": "agilex-piper",
@@ -379,6 +604,229 @@
     1
    ]
   }
+ },
+ "robots/franka_fr3_hand_mujoco": {
+  "assembly": {
+   "name": "franka-fr3-hand",
+   "control_hz": 50,
+   "parts": {
+    "body": {
+     "from": "body/franka/fr3_droid",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "frames": [
+       {
+        "name": "ee",
+        "link": "fr3_link7",
+        "pose": [
+         0,
+         0,
+         0.2104,
+         0,
+         0,
+         -0.3826834,
+         0.9238795
+        ]
+       }
+      ],
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/menagerie/franka_emika_panda/fr3_hand_hirobot.xml",
+       "home": [
+        0.0,
+        -0.4,
+        0.0,
+        -2.85,
+        0.0,
+        2.45,
+        0.785
+       ],
+       "grippers": {
+        "ee": {
+         "actuator": "panda_actuator8",
+         "ctrl": [
+          0,
+          255
+         ],
+         "joint": "panda_finger_joint1",
+         "qpos": [
+          0.0,
+          0.04
+         ]
+        }
+       }
+      }
+     }
+    },
+    "wrist": {
+     "from": "camera/stereolabs/zed_mini",
+     "overrides": {
+      "driver": null
+     }
+    },
+    "left": {
+     "from": "camera/stereolabs/zed2i",
+     "overrides": {
+      "driver": null
+     }
+    },
+    "right": {
+     "from": "camera/stereolabs/zed2i",
+     "overrides": {
+      "driver": null
+     }
+    }
+   },
+   "placement": {
+    "wrist": {
+     "true": "body.wrist_camera"
+    },
+    "left": {
+     "pose": [
+      1.2,
+      0.6,
+      0.8,
+      0.4024,
+      0.7765,
+      -0.4305,
+      -0.2231
+     ]
+    },
+    "right": {
+     "pose": [
+      1.2,
+      -0.6,
+      0.8,
+      0.7765,
+      0.4024,
+      -0.2231,
+      -0.4305
+     ]
+    }
+   }
+  },
+  "sim": {
+   "scene": {
+    "mjcf": "pkg://hirobot/configs/scenes/table.xml"
+   },
+   "viewer": false,
+   "ramp_seconds": 1.0
+  }
+ },
+ "robots/franka_fr3_hand_mujoco_ik": {
+  "assembly": {
+   "name": "franka-fr3-hand",
+   "control_hz": 50,
+   "parts": {
+    "body": {
+     "from": "body/franka/fr3_droid",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      },
+      "frames": [
+       {
+        "name": "ee",
+        "link": "fr3_link7",
+        "pose": [
+         0,
+         0,
+         0.2104,
+         0,
+         0,
+         -0.3826834,
+         0.9238795
+        ]
+       }
+      ],
+      "model": {
+       "mjcf": "~/.cache/hirobot/assets/menagerie/franka_emika_panda/fr3_hand_hirobot.xml",
+       "home": [
+        0.0,
+        -0.4,
+        0.0,
+        -2.85,
+        0.0,
+        2.45,
+        0.785
+       ],
+       "grippers": {
+        "ee": {
+         "actuator": "panda_actuator8",
+         "ctrl": [
+          0,
+          255
+         ],
+         "joint": "panda_finger_joint1",
+         "qpos": [
+          0.0,
+          0.04
+         ]
+        }
+       }
+      }
+     }
+    },
+    "wrist": {
+     "from": "camera/stereolabs/zed_mini",
+     "overrides": {
+      "driver": null
+     }
+    },
+    "left": {
+     "from": "camera/stereolabs/zed2i",
+     "overrides": {
+      "driver": null
+     }
+    },
+    "right": {
+     "from": "camera/stereolabs/zed2i",
+     "overrides": {
+      "driver": null
+     }
+    }
+   },
+   "placement": {
+    "wrist": {
+     "true": "body.wrist_camera"
+    },
+    "left": {
+     "pose": [
+      1.2,
+      0.6,
+      0.8,
+      0.4024,
+      0.7765,
+      -0.4305,
+      -0.2231
+     ]
+    },
+    "right": {
+     "pose": [
+      1.2,
+      -0.6,
+      0.8,
+      0.7765,
+      0.4024,
+      -0.2231,
+      -0.4305
+     ]
+    }
+   }
+  },
+  "sim": {
+   "scene": {
+    "mjcf": "pkg://hirobot/configs/scenes/table.xml"
+   },
+   "viewer": false,
+   "ramp_seconds": 1.0
+  },
+  "layers": [
+   {
+    "type": "mink_ik"
+   }
+  ]
  },
  "robots/franka_ur5e_dual": {
   "assembly": {
@@ -1347,6 +1795,75 @@
    "joint_limit": "embodiment"
   }
  },
+ "robots/unitree_go2": {
+  "assembly": {
+   "name": "unitree-go2",
+   "parts": {
+    "body": {
+     "from": "body/unitree/go2",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    },
+    "front": {
+     "from": "camera/unitree/go2_front"
+    }
+   },
+   "placement": {
+    "front": {
+     "true": "body.front_camera"
+    }
+   }
+  },
+  "safety": {
+   "max_base_velocity": [
+    1.0,
+    0.5,
+    1.5
+   ]
+  }
+ },
+ "robots/unitree_go2_mujoco": {
+  "assembly": {
+   "name": "unitree-go2",
+   "parts": {
+    "body": {
+     "from": "body/unitree/go2",
+     "overrides": {
+      "driver": {
+       "type": "toy"
+      }
+     }
+    },
+    "front": {
+     "from": "camera/unitree/go2_front"
+    }
+   },
+   "placement": {
+    "front": {
+     "true": "body.front_camera"
+    }
+   }
+  },
+  "safety": {
+   "max_base_velocity": [
+    3.0,
+    1.0,
+    2.0
+   ]
+  },
+  "sim": {
+   "timestep": 0.005,
+   "base_height": {
+    "body": 0.31
+   },
+   "viewer": false,
+   "ramp_seconds": 0.02,
+   "damping_kd": 3.0
+  }
+ },
  "robots/unitree_h1": {
   "assembly": {
    "name": "unitree-h1",
@@ -1649,7 +2166,16 @@
    },
    "placement": {
     "gripper": {
-     "true": "body.flange"
+     "true": "body.flange",
+     "pose": [
+      0,
+      0.1,
+      0,
+      -0.7071068,
+      0,
+      0,
+      0.7071068
+     ]
     }
    }
   }

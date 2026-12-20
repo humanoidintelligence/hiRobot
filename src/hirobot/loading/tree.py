@@ -56,8 +56,8 @@ DEVICE_KINDS = ("body", "end_effector", "camera", "microphone", "speaker")
 DEVICE_FIELDS: Dict[str, Tuple[str, ...]] = {
     "body": ("control_hz", "floating_base", "battery_soc_limit", "joints", "frames", "mounts",
              "grippers", "force_sensors", "model", "driver"),
-    "end_effector": ("interface", "joints", "joint_map", "tcp", "mounts", "force_sensors",
-                     "model", "driver"),
+    "end_effector": ("interface", "joints", "joint_map", "grasp", "tcp", "mounts",
+                     "force_sensors", "model", "driver"),
     "camera": ("width", "height", "fps", "depth", "fovy", "intrinsics", "driver"),
     "microphone": ("driver",),
     "speaker": ("driver",),
@@ -68,7 +68,9 @@ REF_KEYS = ("from", "overrides", "safety")
 #: Top-level keys of a robot config used as the root (``defaults:`` is expanded first).
 ROOT_KEYS = ("assembly", "safety", "layers", "arbiter", "sim", "mcp")
 MODEL_KEYS = ("mjcf", "urdf", "package_roots", "joint_names", "kp", "kd", "armature",
-              "frictionloss", "home", "sensors")
+              "frictionloss", "home", "sensors", "grippers", "gripper")
+#: Keys of one simulated gripper (``model.grippers.<frame>`` / an end effector's ``model.gripper``).
+GRIPPER_SIM_KEYS = ("actuator", "ctrl", "joint", "qpos")
 #: ``safety:`` keys that only the root config may set.
 ROOT_ONLY_SAFETY = ("sim_check",)
 #: Every ``safety:`` key (the gate's arguments, ``sim_check``).
@@ -279,6 +281,11 @@ def load_robot(config: Union[ConfigRef, Mapping[str, Any]],
     sim = data.get("sim")
     if sim is not None and not isinstance(sim, Mapping):
         raise ValueError(f"sim: must be a mapping, got {sim!r}")
+    scene = (sim or {}).get("scene")
+    if isinstance(scene, Mapping) and str(scene.get("mjcf", "")).startswith(PKG_SCHEME):
+        # A scene shipped in a package (pkg://hirobot/configs/scenes/table.xml); it
+        # stays valid in a config that takes this one through defaults:.
+        sim = dict(sim, scene=dict(scene, mjcf=package_path(scene["mjcf"])))
     mcp = data.get("mcp")
     if mcp is not None:
         from hirobot.mcp.config import parse_mcp_config
@@ -456,6 +463,12 @@ def _device(data: Mapping[str, Any], source: Optional[Path], base: Path, where: 
             raise ValueError(f"{where}: grippers lists frame names; frames: {names}, got "
                              f"{grippers!r}")
         out["grippers"] = list(grippers)
+        sims = ((data.get("model") or {}).get("grippers") or {}) \
+            if isinstance(data.get("model"), Mapping) else {}
+        extra = sorted(set(sims) - set(grippers)) if isinstance(sims, Mapping) else []
+        if extra:
+            raise ValueError(f"{where}: model.grippers lists {extra}, which are not in "
+                             f"grippers: {list(grippers)}")
         out.setdefault("driver", {"type": "toy"})
     elif kind == "end_effector":
         interface = data.get("interface")
@@ -475,6 +488,11 @@ def _device(data: Mapping[str, Any], source: Optional[Path], base: Path, where: 
                                  "effector on the opening interface has no joints")
             out["joint_map"] = _joint_map(data["joint_map"], [j["name"] for j in joints],
                                           f"{where}: joint_map")
+        if data.get("grasp") is not None:
+            if interface != "joints":
+                raise ValueError(f"{where}: grasp gives a hand's open and fist poses; an end "
+                                 "effector on the opening interface has no joints")
+            out["grasp"] = _grasp(data["grasp"], joints, f"{where}: grasp")
         out["tcp"] = None if data.get("tcp") is None else _pose(data["tcp"], f"{where}: tcp")
         out["mounts"] = _mounts(data.get("mounts") or {}, where)
     elif kind == "camera":
@@ -491,6 +509,15 @@ def _device(data: Mapping[str, Any], source: Optional[Path], base: Path, where: 
         out["force_sensors"] = _force_sensors(data.get("force_sensors") or [], where)
     if "model" in data and data["model"] is not None:
         out["model"] = _model(data["model"], base, f"{where}: model")
+        if kind != "body" and "grippers" in out["model"]:
+            raise ValueError(f"{where}: model.grippers is for a body (one per gripper frame); "
+                             "an end effector gives its own as model.gripper")
+        if kind != "end_effector" and "gripper" in out["model"]:
+            raise ValueError(f"{where}: model.gripper is for an end effector; a body lists "
+                             "model.grippers by frame")
+        if "gripper" in out["model"] and out.get("interface") != "opening":
+            raise ValueError(f"{where}: model.gripper is for an end effector on the opening "
+                             "interface")
     _check_velocity_drive(out, where)
     return DeviceSpec(kind=kind, fields=out, source=source)
 
@@ -678,7 +705,74 @@ def _model(value: Any, base: Path, where: str) -> Dict[str, Any]:
             raise ValueError(f"{where}: sensors must map Observation.extra keys to MJCF sensor "
                              f"names, got {sensors!r}")
         out["sensors"] = dict(sensors)
+    if out.get("grippers") is not None:
+        g = out["grippers"]
+        if not isinstance(g, Mapping):
+            raise ValueError(f"{where}: grippers must map gripper frames to "
+                             f"{{{', '.join(GRIPPER_SIM_KEYS)}}}, got {g!r}")
+        out["grippers"] = {str(k): _gripper_sim(v, f"{where}: grippers.{k}")
+                           for k, v in g.items()}
+    if out.get("gripper") is not None:
+        out["gripper"] = _gripper_sim(out["gripper"], f"{where}: gripper")
     return out
+
+
+def _gripper_sim(value: Any, where: str) -> Dict[str, Any]:
+    """One simulated gripper: ``{actuator, ctrl: [closed, open], joint, qpos: [closed, open]}``.
+
+    ``Action.gripper`` (0 closed, 1 open) sets the MJCF ``actuator``'s control on
+    the line ``ctrl``; ``Observation.gripper`` reads ``joint`` on the line ``qpos``.
+    """
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{where} must be {{{', '.join(GRIPPER_SIM_KEYS)}}}, got {value!r}")
+    unknown = sorted(set(value) - set(GRIPPER_SIM_KEYS))
+    missing = [k for k in GRIPPER_SIM_KEYS if k not in value]
+    if unknown or missing:
+        raise ValueError(f"{where}: it takes {list(GRIPPER_SIM_KEYS)}"
+                         + (f"; unknown {unknown}" if unknown else "")
+                         + (f"; missing {missing}" if missing else ""))
+    out: Dict[str, Any] = {}
+    for key in ("actuator", "joint"):
+        if not isinstance(value[key], str) or not value[key]:
+            raise ValueError(f"{where}: {key} is an MJCF name, got {value[key]!r}")
+        out[key] = value[key]
+    for key in ("ctrl", "qpos"):
+        pair = value[key]
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2 or not all(
+                _is_number(x) for x in pair) or float(pair[0]) == float(pair[1]):
+            raise ValueError(f"{where}: {key} is [closed, open], two different numbers, "
+                             f"got {pair!r}")
+        out[key] = [float(pair[0]), float(pair[1])]
+    return out
+
+
+def _grasp(value: Any, joints: List[Dict[str, Any]], where: str) -> Dict[str, List[float]]:
+    """A hand's ``grasp: {open: [...], closed: [...]}``: one value per joint, each within
+    the joint's ``position_limit``; the two poses differ."""
+    n = len(joints)
+    if not isinstance(value, Mapping) or sorted(value) != ["closed", "open"]:
+        raise ValueError(f"{where} must be {{open: [...], closed: [...]}}, one value per "
+                         f"joint, got {value!r}")
+    out: Dict[str, List[float]] = {}
+    for key in ("open", "closed"):
+        pose = value[key]
+        if not isinstance(pose, list) or len(pose) != n or not all(_is_number(x) for x in pose):
+            raise ValueError(f"{where}: {key} must list {n} numbers (one per joint), got "
+                             f"{pose!r}")
+        out[key] = [float(x) for x in pose]
+    if out["open"] == out["closed"]:
+        raise ValueError(f"{where}: open and closed are the same pose")
+    for key in ("open", "closed"):
+        for j, x in zip(joints, out[key]):
+            lim = j.get("position_limit")
+            if lim is not None and not lim[0] <= x <= lim[1]:
+                raise ValueError(f"{where}: {key} puts {j['name']} at {x}, outside its "
+                                 f"position_limit {list(lim)}")
+    return out
+
+
+def _is_number(x: Any) -> bool:
+    return not isinstance(x, bool) and isinstance(x, (int, float)) and math.isfinite(x)
 
 
 #: Prefix of a model path inside an installed Python package: ``pkg://<package>/<path>``.

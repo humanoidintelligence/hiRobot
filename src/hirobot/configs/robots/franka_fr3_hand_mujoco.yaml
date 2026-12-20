@@ -1,0 +1,53 @@
+# Franka FR3 (7 DoF) with the Franka Hand, at a table in MuJoCo, no hardware needed.
+#
+# The arm is body/franka/fr3_droid on the model fr3_hand_hirobot.xml: MuJoCo
+# Menagerie's FR3 with Menagerie's franka_emika_panda/hand.xml attached at the
+# flange, turned as on a Panda (fr3_hand_hirobot.py in the asset dataset). The
+# frame "ee" is the fingertip centre (TCP, 0.1034 m past the hand's flange
+# face), and Action.gripper["ee"] (0 closed, 1 open) drives the hand's actuator,
+# 0 .. 40 mm per finger. The arm starts with the hand pointing down, 20 cm above
+# the table between two blocks (scenes/table.xml); the base sits on the table
+# top. A wrist camera on the flange and two scene cameras in the DROID layout
+# (front left and front right) look at the workspace. Fetch the model first:
+#
+#   hirobot assets fetch menagerie_franka_emika_panda
+#
+# For Cartesian control use robots/franka_fr3_hand_mujoco_ik, which stacks
+# mink_ik on this config.
+#
+# make_robot("franka_fr3_hand_mujoco", sim=False) runs the arm on the toy driver.
+# The real FR3 behind DROID is robots/franka_fr3_droid (a Robotiq 2F-85 there).
+
+assembly:
+  name: franka-fr3-hand
+  control_hz: 50
+  parts:
+    body:
+      from: body/franka/fr3_droid
+      overrides:
+        driver: {type: toy}
+        frames:
+          # the hand turned -45 deg about the flange axis, its fingertips 0.1034 m out
+          - {name: ee, link: fr3_link7, pose: [0, 0, 0.2104, 0, 0, -0.3826834, 0.9238795]}
+        model:
+          mjcf: ~/.cache/hirobot/assets/menagerie/franka_emika_panda/fr3_hand_hirobot.xml
+          # hand down, TCP at (0.35, 0, 0.20) m in the base frame
+          home: [0.0, -0.4, 0.0, -2.85, 0.0, 2.45, 0.785]
+          grippers:
+            ee: {actuator: panda_actuator8, ctrl: [0, 255], joint: panda_finger_joint1,
+                 qpos: [0.0, 0.04]}
+    wrist: {from: camera/stereolabs/zed_mini, overrides: {driver: null}}
+    left: {from: camera/stereolabs/zed2i, overrides: {driver: null}}
+    right: {from: camera/stereolabs/zed2i, overrides: {driver: null}}
+  placement:
+    wrist: {on: body.wrist_camera}
+    # pose: [x, y, z, qx, qy, qz, qw] of the optical frame (z forward, y down) in
+    # the arm's base frame: 1.2 m forward, 0.6 m to each side, 0.8 m up, aimed at
+    # (0.35, 0, 0.15), above the blocks.
+    left:  {pose: [1.2, 0.6, 0.8, 0.4024, 0.7765, -0.4305, -0.2231]}
+    right: {pose: [1.2, -0.6, 0.8, 0.7765, 0.4024, -0.2231, -0.4305]}
+
+sim:
+  scene: {mjcf: "pkg://hirobot/configs/scenes/table.xml"}
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 1.0

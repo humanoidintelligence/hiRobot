@@ -2,8 +2,8 @@
 #
 # The whole robot agilex_piper in the shared simulation (sim:): the arm from its
 # device file's model: (body/agilex/piper.yaml: the MuJoCo Menagerie MJCF, its
-# gains and home pose), the scene camera rendered from its mount. The gripper
-# does not move: the simulation does not drive gripper joints. Fetch the model
+# gains, home pose and gripper), the scene camera rendered from its mount.
+# Action.gripper["ee"] (0 closed, 1 open) drives the fingers. Fetch the model
 # first:
 #
 #   hirobot assets fetch menagerie_agilex_piper

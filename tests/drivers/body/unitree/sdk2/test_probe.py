@@ -88,6 +88,33 @@ def test_go_family_is_the_h1(monkeypatch):
     _assert_read_only(bus)
 
 
+def test_go_family_with_slots_0_11_is_the_go2(monkeypatch):
+    bus = fake_sdk.install(monkeypatch, fake_sdk.low_state([0.1] * 12, slots=20,
+                                                           reporting=range(12)), mode="normal")
+    r = probe("eth0", timeout=0.5)
+    assert r["msg_family"] == "go" and r["motors_reporting"] == 12
+    assert _configs(r) == ["robots/unitree_go2"]
+    assert r["candidates"][0]["confidence"] == 0.9
+    # Sport mode running: the probe says so, and sends nothing.
+    assert any("'normal' owns rt/lowcmd" in n for n in r["notes"])
+    _assert_read_only(bus)
+
+
+def test_candidates_go_with_odd_slots():
+    # A Go2 with two silent motors: still below slot 12, Go2 first.
+    c = candidates(_found("go", slots=list(range(10)), mode_machine=None))
+    assert [x["config"] for x in c] == ["robots/unitree_go2", "robots/unitree_h1"]
+    # An H1 with a silent motor: slots past 11 live, H1 first.
+    h1 = candidates(_found("go", slots=[i for i in range(20) if i not in (9, 15)],
+                           mode_machine=None))
+    assert [x["config"] for x in h1] == ["robots/unitree_h1", "robots/unitree_go2"]
+    # A bare count that fits neither: both, equally, and a note.
+    u = _found("go", n=7, mode_machine=None)
+    assert {x["config"] for x in candidates(u)} == {"robots/unitree_h1", "robots/unitree_go2"}
+    assert all(x["confidence"] <= 0.4 for x in candidates(u))
+    assert any("please confirm" in n for n in probe_mod._rank(u)[1])
+
+
 def test_silent_bus_is_not_seen(monkeypatch):
     bus = fake_sdk.install(monkeypatch, fake_sdk.low_state([0.1] * 29), hands=DEX3,
                            silent={"rt/lowstate", "rt/dex3/left/state", "rt/dex3/right/state"})
@@ -196,6 +223,8 @@ def test_candidates_27_motors():
 def test_candidates_go_and_unknown_counts():
     assert [c["config"] for c in candidates(_found("go", n=19, mode_machine=None))] == \
         ["robots/unitree_h1"]
+    assert [c["config"] for c in candidates(_found("go", n=12, mode_machine=None))] == \
+        ["robots/unitree_go2"]
     odd = candidates(_found(n=12))
     assert {c["config"] for c in odd} == {"robots/unitree_g1", "robots/unitree_h1_2",
                                           "robots/unitree_h2"}

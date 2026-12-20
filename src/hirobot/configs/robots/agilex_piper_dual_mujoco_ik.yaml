@@ -1,0 +1,10 @@
+# robots/agilex_piper_dual_mujoco with the mink_ik layer: Cartesian control of
+# left/ee and right/ee (ControlMode.CARTESIAN / CARTESIAN_DELTA), both arms
+# solved on the world's model, as well as joint control, and Action.gripper for
+# each gripper (0 closed, 1 open). Needs the ik extra (pip install
+# "hirobot[ik]") and the model:
+#
+#   hirobot assets fetch menagerie_agilex_piper
+
+defaults: [robots/agilex_piper_dual_mujoco]
+layers: [{type: mink_ik}]

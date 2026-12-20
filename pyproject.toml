@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hirobot"
-version = "0.0.17"
+version = "0.0.18"
 description = "A unified interface layer for controlling diverse robots."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -111,7 +111,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "hirobot.drivers" = ["**/manifest.yaml"]
-"hirobot" = ["configs/**/*.yaml"]
+"hirobot" = ["configs/**/*.yaml", "configs/scenes/*.xml"]
 
 [tool.ruff]
 line-length = 100

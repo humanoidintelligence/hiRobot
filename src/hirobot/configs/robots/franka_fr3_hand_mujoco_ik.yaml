@@ -1,0 +1,9 @@
+# robots/franka_fr3_hand_mujoco with the mink_ik layer: Cartesian control of
+# the fingertip frame "ee" (ControlMode.CARTESIAN / CARTESIAN_DELTA) as well as
+# joint control, and Action.gripper["ee"] (0 closed, 1 open) for the hand.
+# Needs the ik extra (pip install "hirobot[ik]") and the model:
+#
+#   hirobot assets fetch menagerie_franka_emika_panda
+
+defaults: [robots/franka_fr3_hand_mujoco]
+layers: [{type: mink_ik}]

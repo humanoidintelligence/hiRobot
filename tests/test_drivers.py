@@ -29,7 +29,7 @@ from hirobot.loading.tree import DeviceSpec, load_robot
 CONFIGS = available_configs("robots")
 # Configs whose driver runs without an SDK install (toy bodies). A `sim:` section
 # puts them into a shared MuJoCo world, so those need mujoco and skip without it.
-# They also need every body's MJCF (`hirobot assets fetch`) and skip without it.
+# They also need every body's MJCF or URDF (`hirobot assets fetch`) and skip without it.
 _NO_MUJOCO = pytest.mark.skipif(importlib.util.find_spec("mujoco") is None, reason="mujoco not installed")
 
 
@@ -40,7 +40,8 @@ def _bodies(cfg):
 
 def _sim_param(cfg):
     missing = [os.path.expanduser(m) for d in _bodies(cfg)
-               if (m := (d.fields.get("model") or {}).get("mjcf"))
+               if (m := (d.fields.get("model") or {}).get("mjcf")
+                       or (d.fields.get("model") or {}).get("urdf"))
                and not os.path.isfile(os.path.expanduser(m))]
     marks = [_NO_MUJOCO]
     if missing:
@@ -73,12 +74,19 @@ def _make_robot(cfg):
     A controller plugin (hiWBC) registers its configs here as soon as it is
     installed, and its layers import their own packages (torch) at build time.
     Those are not hiRobot's dependencies, so a missing one is not a failure of
-    this repo.
+    this repo. The ``*_ik`` configs need hiRobot's own ``ik`` extra: without
+    mink, ``mink_ik`` raises ImportError (with the install hint) from the
+    ModuleNotFoundError for ``mink``. Only that case is skipped.
     """
     try:
         return make_robot(cfg)
     except ModuleNotFoundError as exc:  # pragma: no cover - depends on the env
         pytest.skip(f"{cfg} needs a plugin dependency that is not installed: {exc.name}")
+    except ImportError as exc:  # pragma: no cover - depends on the env
+        cause = exc.__cause__
+        if not (isinstance(cause, ModuleNotFoundError) and cause.name == "mink"):
+            raise
+        pytest.skip(f"{cfg} needs the ik extra (pip install 'hirobot[ik]'): no module mink")
 
 
 @pytest.mark.parametrize("cfg", CONFIGS)

@@ -43,7 +43,7 @@ frame's link, the hand replaces the frame. Any other repeated name is an error.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
 
 import numpy as np
 
@@ -57,6 +57,8 @@ from hirobot.core.embodiment import (
     EndEffector,
     EndEffectorFrame,
     ForceSensor,
+    Grasp,
+    GripperSim,
     Joint,
     JointMapEntry,
     ModelRef,
@@ -261,6 +263,14 @@ def _resolve(p: str, node: NodeSpec, moving: Dict[str, bool],
 # ---------------------------------------------------------------- embodiment
 
 
+def _gripper_sim(value: Optional[Mapping[str, Any]], prefix: str = "") -> Optional[GripperSim]:
+    """A device file's simulated gripper (checked by the loader), names under ``prefix``."""
+    if not value:
+        return None
+    return GripperSim(actuator=prefix + value["actuator"], ctrl=tuple(value["ctrl"]),
+                      joint=prefix + value["joint"], qpos=tuple(value["qpos"]))
+
+
 def _frame(anchor: Optional[str], pose: np.ndarray) -> Optional[Tuple[str, tuple, tuple]]:
     if anchor is None:
         return None
@@ -290,7 +300,8 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
             pre = f"{p}{SEP}"
             start = len(joints)
             joints += [j.model_copy(update={"name": pre + j.name}) for j in child.joints]
-            # Links are named in full by the child (link_prefix): not renamed here.
+            # Links (and simulated gripper names) are named in full by the child
+            # (link_prefix): not renamed here.
             ees += [e.model_copy(update={
                 "name": pre + e.name, "driver": None, "joints": [pre + j for j in e.joints],
                 "joint_map": {pre + k: [m.model_copy(update={"joint": pre + m.joint})
@@ -335,8 +346,10 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
                     frame = EndEffectorFrame(body=link_prefix + fr["link"],
                                              pos=tuple(float(v) for v in pose[:3]),
                                              quat=tuple(float(v) for v in pose[3:]))
+                sims = (f.get("model") or {}).get("grippers") or {}
                 ees.append(EndEffector(name=fr["name"], has_gripper=fr["name"] in f["grippers"],
-                                       frame=frame))
+                                       frame=frame,
+                                       sim=_gripper_sim(sims.get(fr["name"]), link_prefix)))
         elif part.kind == "end_effector":
             joints += [Joint(**j) for j in f["joints"]]
             pose = lay.pose
@@ -345,8 +358,12 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
             fr = _frame(lay.anchor, pose)
             sensors += [_sensor(fs, f"{p}_{fs['name']}", link_prefix, fr)
                         for fs in f["force_sensors"]]
+            # A gripper with a model of its own is attached to the simulation world
+            # under "<part>/" (hirobot.sim.sim_world.build_world).
+            sim = _gripper_sim((f.get("model") or {}).get("gripper"), f"{link_prefix}{p}{SEP}")
             ees.append(EndEffector(
-                name=p, has_gripper=f["interface"] == "opening",
+                name=p, has_gripper=f["interface"] == "opening" or f.get("grasp") is not None,
+                sim=sim, grasp=None if f.get("grasp") is None else Grasp(**f["grasp"]),
                 joints=[j["name"] for j in f["joints"]], driver=part.driver,
                 joint_map={k: [JointMapEntry(**m) for m in v]
                            for k, v in (f.get("joint_map") or {}).items()},

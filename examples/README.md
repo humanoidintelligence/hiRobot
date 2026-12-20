@@ -22,6 +22,7 @@ robot = make_robot("examples/humanoid.yaml")
 | `mink_ik_g1.py` | The `mink_ik` IK layer on the MuJoCo G1: `CARTESIAN_DELTA` moves the right hand (`hirobot[sim,ik]`) |
 | `record_g1.py` | Record a few seconds of the MuJoCo G1 with its head camera as a LeRobot v3.0 dataset and read it back (`hirobot[sim,record]`) |
 | `unitree_h1_inspire_camera.yaml` | Change one part (the head camera's address and size) with `overrides` |
+| `unitree_h1_inspire_grip.yaml`, `scenes/inspire_grip.xml` | The H1's Inspire hands close on a bar each in MuJoCo: `sim.scene`, and the fingers' touch values in `Observation.tactile` (N). Load from the repository root |
 | `franka_ur5e_dual_real.yaml` | A built-in robot of two robots on hardware: `overrides` per arm |
 | `ur5e_dual_real.yaml` | Two UR5e arms, one config for real and `sim=True`: `overrides` per arm, a `sim:` section |
 | `ur5e_dual_checked.yaml` | The same arms with the `sim_check` guarding each command from a private MuJoCo world |

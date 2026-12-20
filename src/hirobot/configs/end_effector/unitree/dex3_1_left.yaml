@@ -15,6 +15,14 @@ joints:
   - {name: left_hand_middle_1,  position_limit: [-1.7453, 0.0],    torque_limit: 1.4}
   - {name: left_hand_index_0,   position_limit: [-1.5708, 0.0],    torque_limit: 1.4}
   - {name: left_hand_index_1,   position_limit: [-1.7453, 0.0],    torque_limit: 1.4}
+# Action.gripper["left_hand"] (0 fist, 1 open) moves the joints between these two
+# poses, in motor order; Observation.gripper reads back where the hand sits. Open:
+# fingers straight, thumb at its middle. Fist: fingers curled, thumb across to meet
+# them, about 3 cm between the thumb tip and the finger tips. Both are from the
+# MJCF; not yet checked on a real hand.
+grasp:
+  open:   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  closed: [0.0, 0.6, 1.0, -1.3, -1.2, -1.3, -1.2]
 # The hand's pressure sensors: 9 pads of 12 values (press_sensor_state[i].pressure),
 # raw sensor units. Which pad each row is (fingertips, finger pads, palm) and which
 # of the 12 values a pad uses are not checked on hardware yet, so no layout here.

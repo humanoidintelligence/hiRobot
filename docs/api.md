@@ -456,7 +456,7 @@ promise that two threads sending at once get any particular order.
 | `send_action(action)` | concrete | `check_action`, then the driver's `_send_action` ([SPI](#writing-a-driver-or-a-layer-spi)). Raises `SafetyError` on refusal and nothing is sent, including when `action.joint_names` lists a joint outside `direct_joints`. Raises `RobotFaultError` in the fault state, and `RobotBusyError` (a `RuntimeError`) when someone else holds the robot's [command lease](#command-arbiter), e.g. it is a part of an assembly and the call does not come through the assembly |
 | `check_action(action) -> Action` | concrete | Every check `send_action` runs, without sending; returns the (possibly clamped) action. An assembly checks every part's piece before sending to any |
 | `fault` | property | Why the robot refuses commands, or `None`. Set when a driver or layer damped or stopped itself, and by `estop()`. Cleared when `reset()` returns, unless `estop()` ran meanwhile. A wrapper (`RobotAssembly`) reports its inner robot's too. Also `get_status().fault` |
-| `estop()` | concrete | Stop now; safe from any thread at any time, skips the safety gate and the [command arbiter](#command-arbiter). A long call on another thread (a `reset` ramp, a wait in `connect`) raises `RobotStoppedError` at its next step; the robot enters the fault state; a command already being sent finishes (at most `ESTOP_LOCK_TIMEOUT_S`, 0.2 s) and none goes out after; then the driver's own stop runs. Unitree and MuJoCo damp (Unitree with `builtin_skills` stops the skill), AgiBot G1 sends `MotionStop`, UR decelerates (`servoStop` / `speedStop` / `stopJ`), Franka stops its position controller; drivers without `damp()` (`toy`, `fourier_grx`, `ros2`) only refuse further commands. `RobotAssembly` e-stops its body and every end-effector, or every part. On a layer, the robot at the bottom of the stack is e-stopped first, then each layer stops its own work, outermost first (see [Layer hooks](#layer-hooks); [Layers](#layers)) |
+| `estop()` | concrete | Stop now; safe from any thread at any time, skips the safety gate and the [command arbiter](#command-arbiter). A long call on another thread (a `reset` ramp, a wait in `connect`) raises `RobotStoppedError` at its next step; the robot enters the fault state; a command already being sent finishes (at most `ESTOP_LOCK_TIMEOUT_S`, 0.2 s) and none goes out after; then the driver's own stop runs. Unitree and MuJoCo damp (Unitree with `builtin_skills` stops the skill; on a Go2 that is `StopMove`), AgiBot G1 sends `MotionStop`, UR decelerates (`servoStop` / `speedStop` / `stopJ`), Franka stops its position controller; drivers without `damp()` (`toy`, `fourier_grx`, `ros2`) only refuse further commands. `RobotAssembly` e-stops its body and every end-effector, or every part. On a layer, the robot at the bottom of the stack is e-stopped first, then each layer stops its own work, outermost first (see [Layer hooks](#layer-hooks); [Layers](#layers)) |
 | `claim(name, priority=Priority.CALLER, on_preempt=None, envelope=None, parts=None) -> CommandLease` | concrete | Take the robot's command stream. See [Command arbiter](#command-arbiter) |
 | `command_events() -> List[CommandEvent]` | concrete | The arbiter's audit events, oldest first; empty without an arbiter. See [Audit](#audit) |
 | `add_listener(on_observation=None, on_command=None) -> ListenerHandle` | concrete | Callbacks for every top-level `get_observation()` and `send_action` / `hold`. See [Listeners](#listeners) |
@@ -471,7 +471,7 @@ promise that two threads sending at once get any particular order.
 | `accepts_joint_velocity` | class attribute | Whether `send_action` takes `Action.joint_velocity`: `True` on `mujoco` (the sim PD's `dq*`) and `unitree_sdk2` (LowCmd `dq`), and on an assembly or layer over them without joint end-effectors or child parts; `False` elsewhere, where `check_action` refuses the field |
 | `now()` | optional | The robot's clock in seconds, what `Observation.stamps` times are on: `time.monotonic()` by default, simulated time in `toy` / `mujoco`. Wrappers return the inner robot's |
 | `idle_step()` | concrete | In simulation, let one control period pass under the last command (each layer steps its controller); on a real robot, nothing. For a caller with nothing new to send that wants the simulated world to keep going (a UI with no input, a layer skill playing). Sends no command, so it is not arbitrated: it may be called while another lease (a layer skill) holds the robot. Call it from one thread, at most once per period, not in a period where you send |
-| `hold()` | optional | Keep the robot where it is, e.g. after a policy is stopped. By default sends the current `joint_pos` as a POSITION action when the driver accepts POSITION, otherwise does nothing. A simulator that takes only Cartesian deltas does nothing; Unitree with `builtin_skills` does nothing (the motion service keeps the robot standing). A driver with its own balance loop (a whole-body-controlled humanoid) must override it to command standing still (base velocity `[0, 0, 0]`): sending `joint_pos` freezes the joints and the humanoid falls. Goes through the safety gate |
+| `hold()` | optional | Keep the robot where it is, e.g. after a policy is stopped. By default sends the current `joint_pos` as a POSITION action when the driver accepts POSITION, otherwise does nothing. A simulator that takes only Cartesian deltas does nothing; Unitree with `builtin_skills: g1` does nothing (the motion service keeps the robot standing); with `builtin_skills: go2` it sends base velocity `[0, 0, 0]`. A driver with its own balance loop (a whole-body-controlled humanoid) must override it to command standing still (base velocity `[0, 0, 0]`): sending `joint_pos` freezes the joints and the humanoid falls. Goes through the safety gate |
 | `set_gains(kp, kd)` | optional | Per-joint PD gains. No-op by default |
 | `has_onboard_skills` | property | Whether the driver offers onboard skills at all. `False` by default |
 | `list_onboard_skills() -> List[RobotSkillSpec]` | optional | The skills the robot's own controller runs. Empty by default. See [Onboard skills](#onboard-skills) |
@@ -534,10 +534,12 @@ an unknown joint, a joint claimed by two end-effectors, or an end-effector with 
 | | `drive` | `"position"` (default) or `"velocity"` | What the joint's command tracks. `velocity`: no position loop; the joint follows the velocity target of `Action.joint_velocity` (a wheel), and a position target means nothing for it. A device file that says `velocity` must give the joint `kp` 0 in `model:`, else loading fails. A joint with `kp` 0 is not a velocity joint unless it says so. Mondo Beni's `LW` and `RW` are the only ones today |
 | | `temperature_limit` | `(warn, shutdown)` or `None` | Motor temperatures (degC): `warn` is where a monitor flags the joint as hot, `shutdown` where it is unsafe to keep commanding it. Both > 0, `warn <= shutdown`. The gate uses `shutdown` when `safety:` sets no `max_joint_temperature` |
 | `EndEffector` | `name` | `str` | Key in `ee_poses` / `ee_targets` / `gripper` |
-| | `has_gripper` | `bool` | Has a gripper commanded through `Action.gripper`. Required for an end-effector driver without `joints` (`opening` interface) and not allowed with `joints` |
+| | `has_gripper` | `bool` | Has a gripper commanded through `Action.gripper`. Required for an end-effector driver without `joints` (`opening` interface); with `joints` only together with `grasp` |
 | | `joints` | `List[str]` | Embodiment joints this end-effector actuates (finger joints), in its driver's motor order |
 | | `driver` | `dict` or `None` | End-effector driver spec: `type` names a registered end-effector driver, other keys are its arguments. Needs `joints` or `has_gripper: true` |
 | | `joint_map` | `Dict[str, List[JointMapEntry]]` | Simulation only: per hand joint, the model joints it drives, each to `offset + scale * value` (`joint`, `scale` default 1, `offset` default 0); the value reads back from the first. A joint without an entry drives the model joint of its own name. Real hand drivers ignore it; `safety.sim_check` refuses it for now |
+| | `sim` | `Optional[GripperSim]` | Simulation only: the MJCF actuator that moves this gripper's fingers and the joint its opening reads back from (`actuator`, `ctrl`, `joint`, `qpos`; see "Grippers in simulation" in [Config file reference](#config-file-reference)). From `model.grippers` / `model.gripper`; names as in the world |
+| | `grasp` | `Optional[Grasp]` | A hand's `open` and `closed` (fist) poses, one value per joint in `joints` order: `Action.gripper` / `Observation.gripper` for a hand, on a real hand driver and in simulation (see "Hand open and fist" in [Config file reference](#config-file-reference)). Sets `has_gripper` |
 | | `frame` | `EndEffectorFrame` or `None` | Link the pose is read from: `body` (link name), `pos` (m, in that link), `quat` `[x, y, z, w]` in that link. The `mujoco` body fills `ee_poses` for end-effectors with a frame; drivers whose SDK reports the pose (UR, Franka) ignore it; `Kinematics` computes the same pose from joint angles |
 | `Camera` | `name` | `str` | Key in `Observation.images` |
 | | `width`, `height` | `int` | Frame size as delivered |
@@ -603,7 +605,10 @@ still reads `fz` about -19.6 N in a frame with z up. A real F/T sensor that is
 not tared reads the same; UR's controller subtracts the payload set on the
 teach pendant. Subtract a reading taken without contact for the contact force
 alone. A `touch` value is the summed normal force (N) of the contacts inside
-its sphere.
+its sphere. A tactile sensor with `sim:` sites therefore has `units: N` in the
+simulated robot's embodiment, whatever the device file declares for the real
+sensor (the Inspire hands' `raw`). `examples/unitree_h1_inspire_grip.yaml`
+closes the H1's Inspire hands on a bar each.
 
 ## Observation, Action, ActionChunk, ControlMode
 
@@ -1505,13 +1510,36 @@ driver: {type: ur_rtde}     # registered driver name + its constructor kwargs
 
 `model:` needs `mjcf` or `urdf`; with both, `Embodiment.model` gives the MJCF. Relative paths (also in `package_roots`) are taken from the device file's directory. The simulation, the `mujoco` driver and `mink_ik` need `mjcf`; a body with only a `urdf` is refused there. `kp`, `kd`, `armature`, `frictionloss`, `home` set the `mujoco` body's gains, armature, joint friction and start pose. Each of `kp`, `kd`, `armature` and `frictionloss` is one number for every joint or a list in the body's joint order; without it the MJCF's own values stay. `frictionloss` is MuJoCo's dry joint friction (N·m). A robot config overrides a body's value under the part: `assembly: {parts: {body: {overrides: {model: {frictionloss: 0}}}}}`. `joint_names` (model joint -> new name) renames MJCF joints before the model compiles, with the actuators that name them. `sensors` (`Observation.extra` key -> MJCF sensor name) puts that sensor's reading into each simulated observation, as MuJoCo reports it (a gyro: rad/s in its site's frame); a name not in the model fails at `connect()`. Mondo Beni's head gyro: `sensors: {head_angular_velocity: head_imu_gyro}` gives `extra["head_angular_velocity"]`, 3 values. In an assembly the key gets the part's prefix (`left/head_angular_velocity`), like every `extra` entry.
 
+**Grippers in simulation.** A body's `model.grippers` maps each frame listed in `grippers:` to the MJCF actuator that moves its fingers; an `opening` end effector with a model of its own gives the same as `model.gripper` beside `model.mjcf`. Each is `{actuator, ctrl: [closed, open], joint, qpos: [closed, open]}`. In the `mujoco` driver and the shared simulation, `Action.gripper[ee]` (0 closed, 1 open) sets the actuator's control to `ctrl[0] + opening * (ctrl[1] - ctrl[0])` in every control mode, alone or beside joint targets; `Observation.gripper[ee]` is the joint's position on the line from `qpos[0]` to `qpos[1]`, clipped to [0, 1]. The actuator keeps the MJCF's own servo and transmission, so fingers coupled by an equality or a tendon move as the model defines them. A gripper not commanded holds its opening. The shared simulation attaches an end effector's model at its mount, with its names under `<path>/` (`gripper/fingers_actuator`); the single-robot `mujoco` driver loads only the body's MJCF, so such a gripper is absent there (a warning says so). `gripper_range` and the SafetyGate apply as for a real gripper.
+
+```yaml
+# body/agilex/piper.yaml: a position servo on joint7, joint8 follows by an equality
+grippers: [ee]
+model:
+  grippers:
+    ee: {actuator: gripper, ctrl: [0.0, 0.035], joint: joint7, qpos: [0.0, 0.035]}
+# end_effector/robotiq/2f85_urcap.yaml: a tendon over both linkages, ctrl 255 = closed
+model:
+  mjcf: ~/.cache/hirobot/assets/menagerie/robotiq_2f85/2f85.xml
+  gripper: {actuator: fingers_actuator, ctrl: [255, 0], joint: right_driver_joint, qpos: [0.8, 0.0]}
+```
+
+**Hand open and fist.** A hand on the `joints` interface may give `grasp: {open: [...], closed: [...]}` in its device file, one value per joint in `joints` order, each within the joint's `position_limit`. `Action.gripper[hand]` (0 fist, 1 open) then commands the hand's joints to `closed + opening * (open - closed)` in every control mode, replacing any targets the action gives those joints; `Observation.gripper[hand]` is the measured joint vector projected on the line from `closed` to `open`, clipped to [0, 1]. The same code (`hirobot.devices.end_effector.Grasps`) runs in `RobotAssembly` for a hand with its own driver (Dex3 on `unitree_handcmd`), in the `mujoco` driver and shared simulation, and in `toy`. `gripper_range` and the SafetyGate apply as for any gripper; the joint targets the hand gets are clipped to `position_limit` by the hand driver as usual.
+
+```yaml
+# end_effector/unitree/dex3_1_left.yaml (motor order thumb 0-2, middle 0-1, index 0-1)
+grasp:
+  open:   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  closed: [0.0, 0.6, 1.0, -1.3, -1.2, -1.3, -1.2]
+```
+
 | Path form | Example | Resolved to |
 | --- | --- | --- |
 | `pkg://<package>/<path>` | `pkg://reachy_mini/descriptions/reachy_mini/mjcf/reachy_mini.xml` | That file inside the installed Python package `<package>` (`mjcf`, `urdf`, `package_roots`). The package is found with `importlib.util.find_spec` and not imported. Not installed: the path stays as written, the config still loads, and opening the model raises `FileNotFoundError` with a `pip install` hint. A path outside the package (`..`, `//`) is an error |
 
 A camera file carries `width` / `height` / `fps` / `depth` / `fovy` /
 `intrinsics` (`{fx, fy, cx, cy}`, optional `width`, `height`, `model`, `coeffs`); an
-end-effector file `interface` (`joints` or `opening`), `joints`, `tcp`; a
+end-effector file `interface` (`joints` or `opening`), `joints`, `grasp`, `tcp`; a
 microphone or speaker only `driver`.
 
 A **robot config** has an `assembly:` node listing its parts. A part is a device
@@ -1545,6 +1573,7 @@ arbiter:
   audit_size: 256          # optional; events the audit ring keeps
 sim:                       # optional; make_robot(..., sim=True) builds a shared MuJoCo world
   realtime: true
+  scene: {mjcf: "pkg://hirobot/configs/scenes/table.xml"}   # optional; the world to attach the parts to
   camera_fps: 30           # cameras without fps; null renders every observation
   odom: {drift: {pos_std: 0.01, yaw_std: 0.005, seed: 0}}   # optional; drifting odom base pose
 mcp:                       # optional; what `hirobot mcp` / serve_mcp serves (see MCP server)
@@ -1552,7 +1581,11 @@ mcp:                       # optional; what `hirobot mcp` / serve_mcp serves (se
 ```
 
 A single-robot config is an `assembly:` with one `body` part (see
-`robots/ur_ur5e`). `overrides` on a device reference is merged into the device
+`robots/ur_ur5e`). `sim.scene` is an MJCF (a table, objects) the parts are
+attached to; its options win over the models'. A relative path is taken from the
+working directory; `pkg://<package>/<path>` names a file in an installed package,
+so a config that takes the scene's config through `defaults:` still finds it.
+hiRobot ships `scenes/table.xml` (`robots/agilex_piper_dual_mujoco`). `overrides` on a device reference is merged into the device
 file; on a node reference it maps a child part's name to that part's overrides,
 level by level. `make_robot(cfg, overrides={"left/body": {"driver": {"ip": ...}}})`
 merges host-specific values the same way from the command line.

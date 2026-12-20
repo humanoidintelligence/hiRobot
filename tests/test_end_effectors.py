@@ -221,3 +221,102 @@ def test_mujoco_fingers_track_open_and_close():
         assert np.abs(q[29:] - goal).max() < 0.05
         assert np.abs(q[:29] - settled).max() < 0.02  # moving the fingers leaves the body still
     robot.disconnect()
+
+
+# ------------------------------------------------------------- grasp (open / fist)
+
+LEFT_FIST = [0.0, 0.6, 1.0, -1.3, -1.2, -1.3, -1.2]
+RIGHT_FIST = [0.0, -0.6, -1.0, 1.3, 1.2, 1.3, 1.2]
+
+
+def test_dex3_device_files_give_open_and_fist_poses():
+    emb = load_embodiment(CFG)
+    hands = {e.name: e for e in emb.end_effectors if e.grasp is not None}
+    assert sorted(hands) == ["left_hand", "right_hand"]
+    assert all(hands[k].has_gripper for k in hands)
+    assert hands["left_hand"].grasp.closed == LEFT_FIST
+    assert hands["right_hand"].grasp.closed == RIGHT_FIST
+    assert hands["left_hand"].grasp.open == [0.0] * 7
+    # The body driver gets neither the hand joints nor the hands' grippers.
+    body = body_embodiment(emb)
+    assert not any(e.has_gripper or e.grasp for e in body.end_effectors)
+
+
+def test_grasp_targets_and_opening_are_inverse():
+    from hirobot.core.embodiment import Grasp
+    from hirobot.devices.end_effector import grasp_opening, grasp_targets
+
+    g = Grasp(open=[0.0, 0.0], closed=[1.0, -2.0])
+    np.testing.assert_allclose(grasp_targets(g, 0.25), [0.75, -1.5])
+    assert grasp_opening(g, grasp_targets(g, 0.25)) == pytest.approx(0.25)
+    assert grasp_opening(g, [3.0, -6.0]) == 0.0 and grasp_opening(g, [-1.0, 1.0]) == 1.0
+    assert np.isnan(grasp_opening(g, [np.nan, 0.0]))
+    with pytest.raises(ValueError, match=r"\[0, 1\]"):
+        grasp_targets(g, 1.5)
+
+
+def test_grasp_outside_the_joint_limits_is_refused(tmp_path):
+    hand = tmp_path / "hand.yaml"
+    hand.write_text(
+        "device: end_effector\ninterface: joints\n"
+        "joints: [{name: f0, position_limit: [0.0, 1.0]}, {name: f1, position_limit: [0.0, 1.0]}]\n"
+        "grasp: {open: [0.0, 0.0], closed: [1.2, 1.0]}\n")
+    cfg = tmp_path / "r.yaml"
+    cfg.write_text(f"assembly:\n  name: r\n  parts:\n    hand: {{from: {hand}}}\n")
+    with pytest.raises(ValueError, match="outside its position_limit"):
+        load_embodiment(str(cfg))
+
+
+def test_gripper_drives_the_real_hands_between_open_and_fist(monkeypatch):
+    robot, body, bus = _assembly(monkeypatch)
+    robot.connect()
+    obs = robot.get_observation()
+    # The fake hands report LEFT_Q / RIGHT_Q, which sit near the fist.
+    expect = {k: float(np.dot(np.subtract(q, f), np.negative(f)) / np.dot(f, f))
+              for k, q, f in (("left_hand", LEFT_Q, LEFT_FIST), ("right_hand", RIGHT_Q, RIGHT_FIST))}
+    for k, v in expect.items():
+        assert obs.gripper[k] == pytest.approx(min(1.0, max(0.0, v)))
+    target = np.zeros(43)
+    target[29:36] = 0.5   # replaced by the left hand's grasp targets
+    robot.send_action(Action(mode=ControlMode.POSITION, joint_target=target,
+                             gripper={"left_hand": 0.0, "right_hand": 0.5}))
+    assert "left_hand" not in body.sent[-1].gripper
+    np.testing.assert_allclose([m[1] for m in bus.sent["rt/dex3/left/cmd"][-1]], LEFT_FIST)
+    np.testing.assert_allclose([m[1] for m in bus.sent["rt/dex3/right/cmd"][-1]],
+                               np.multiply(RIGHT_FIST, 0.5))
+    # Without joint targets (a Cartesian command from a layer above): the hands alone.
+    n = len(bus.sent["rt/dex3/left/cmd"])
+    robot.send_action(Action(mode=ControlMode.POSITION, gripper={"left_hand": 1.0}))
+    assert len(bus.sent["rt/dex3/left/cmd"]) == n + 1
+    np.testing.assert_allclose([m[1] for m in bus.sent["rt/dex3/left/cmd"][-1]], 0.0)
+
+
+def test_gripper_moves_the_toy_hands():
+    robot = make_robot(CFG)
+    robot.connect()
+    robot.send_action(Action(mode=ControlMode.POSITION, joint_target=np.zeros(43),
+                             gripper={"left_hand": 0.0, "right_hand": 0.25}))
+    obs = robot.get_observation()
+    np.testing.assert_allclose(obs.joint_pos[29:36], LEFT_FIST)
+    assert obs.gripper == pytest.approx({"left_hand": 0.0, "right_hand": 0.25})
+
+
+def test_mujoco_gripper_closes_and_opens_each_hand():
+    _mujoco_or_skip()
+    robot = make_robot(MJ_CFG, sim={"realtime": False, "ramp_seconds": 0.2})
+    robot.connect()
+    try:
+        robot.reset()
+        assert robot.get_observation().gripper == pytest.approx(
+            {"left_hand": 1.0, "right_hand": 1.0}, abs=0.01)
+        hold = robot.get_observation().joint_pos.copy()
+        for opening in (0.0, 0.6):
+            for _ in range(100):
+                robot.send_action(Action(mode=ControlMode.POSITION, joint_target=hold,
+                                         gripper={"left_hand": opening}))
+            obs = robot.get_observation()
+            assert obs.gripper["left_hand"] == pytest.approx(opening, abs=0.02)
+            assert obs.gripper["right_hand"] == pytest.approx(1.0, abs=0.02)
+        np.testing.assert_allclose(obs.joint_pos[29:36], np.multiply(LEFT_FIST, 0.4), atol=0.03)
+    finally:
+        robot.disconnect()

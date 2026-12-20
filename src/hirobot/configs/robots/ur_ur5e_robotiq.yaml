@@ -12,9 +12,10 @@
 # The arm runs on the toy body by default; the gripper's driver only connects on
 # hardware. See docs/setup/ur.md, "Gripper (Robotiq 2F)".
 #
-# In the simulation (sim: True) there is no gripper: end_effector/robotiq/2f85_urcap
-# has no model:, so the world has the arm alone and Observation.gripper is empty.
-# The robotiq_2f85 asset (hirobot/assets.py) is not wired in yet.
+# In the simulation (sim: True) the world attaches the Menagerie 2F-85 at the flange
+# and Action.gripper["gripper"] moves its fingers (end_effector/robotiq/2f85_urcap,
+# model:). Fetch both models with
+#   hirobot assets fetch menagerie_universal_robots_ur5e menagerie_robotiq_2f85
 
 assembly:
   name: ur5e_robotiq
@@ -22,4 +23,6 @@ assembly:
     body: {from: body/ur/ur5e, overrides: {driver: {type: toy}}}
     gripper: {from: end_effector/robotiq/2f85_urcap}
   placement:
-    gripper: {on: body.flange}
+    # The flange face, as the MJCF's attachment_site: 0.1 m along wrist_3_link's y
+    # axis, z out of the face. [x, y, z, qx, qy, qz, qw].
+    gripper: {on: body.flange, pose: [0, 0.1, 0, -0.7071068, 0, 0, 0.7071068]}

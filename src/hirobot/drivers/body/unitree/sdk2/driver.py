@@ -1,10 +1,10 @@
-"""Unitree humanoid driver (G1 / H1-2 / H2, and legacy H1).
+"""Unitree driver: G1 / H1-2 / H2, the legacy H1 and the Go2 quadruped.
 
 Wraps ``unitree_sdk2py`` behind the :class:`~hirobot.core.robot.Robot` contract. All
 communication is DDS: we publish a ``LowCmd`` on ``rt/lowcmd`` and subscribe to
 ``LowState`` on ``rt/lowstate``. G1, H1-2 and H2 all use the ``unitree_hg``
-message family; the original 19-DoF H1 uses the older ``unitree_go`` family —
-selected here by the ``msg_family`` config key so one driver covers all four.
+message family; the original 19-DoF H1 and the Go2 use the older ``unitree_go``
+family, selected here by the ``msg_family`` config key so one driver covers them all.
 
 The SDK is imported lazily so the core package has no hard dependency on it;
 install it (https://github.com/unitreerobotics/unitree_sdk2_python) to talk to real hardware.
@@ -27,6 +27,15 @@ Health signals (:meth:`UnitreeRobot.get_status`): motor temperatures and fault
 codes come from ``LowState`` on both families. On ``hg`` the battery and main
 board are separate topics (``rt/lf/bmsstate``, ``rt/lf/mainboardstate``, both
 ~20 Hz on a G1); on ``go`` the battery rides inside ``LowState``.
+
+Go2 (``msg_family: go``, 12 joints in slots 0-11): ``foot_force_sensor`` names
+the tactile sensor filled from ``LowState.foot_force`` (four raw counts, FR, FL,
+RR, RL). With ``builtin_skills: go2`` the robot stays in sport mode: skills by
+name and ``BASE_VELOCITY`` as ``SportClient.Move``
+(:mod:`~hirobot.drivers.body.unitree.sdk2.go2_skills`). Low-level control and
+sport mode exclude each other: ``check_motion_mode`` makes :meth:`connect`
+refuse to publish ``rt/lowcmd`` while a built-in service runs. None of it has
+run on a Go2 yet.
 
 Odometry (``odometry``, on by default): the driver also subscribes to
 ``rt/odommodestate`` (Unitree's Odometer Service, a ``unitree_go``
@@ -76,6 +85,11 @@ _BUILTIN_OWNS_LOWCMD = (
     "UnitreeRobot was built with builtin_skills: the built-in motion service owns "
     "rt/lowcmd, so joint commands are refused; use onboard skills, or rebuild with "
     "release_motion_mode to drive the joints")
+_GO2_SPORT_MODES = (ControlMode.BASE_VELOCITY,)
+_GO2_TAKES_BASE_VELOCITY = (
+    "UnitreeRobot was built with builtin_skills: go2: sport mode owns rt/lowcmd, so it "
+    "takes base_velocity (SportClient.Move) and onboard skills, not {mode} commands; "
+    "rebuild with builtin_skills: null and release_motion_mode to drive the joints")
 
 
 @register_body("unitree_sdk2")
@@ -90,7 +104,8 @@ class UnitreeRobot(Robot):
             (the legacy H1), where it is ``0..8, 10..19``: slot 9 is unused.
         network_interface: NIC name the robot is reachable on (e.g. ``eth0``);
             ``None`` lets the SDK auto-detect.
-        msg_family: ``"hg"`` for G1/H1-2/H2, ``"go"`` for the legacy 19-DoF H1.
+        msg_family: ``"hg"`` for G1/H1-2/H2, ``"go"`` for the legacy 19-DoF H1
+            and the Go2.
         domain_id: DDS domain id (SDK default is 0).
         default_kp / default_kd: Fallback gains used when a policy does not
             supply them in the action. A scalar is broadcast to every joint; a
@@ -116,7 +131,10 @@ class UnitreeRobot(Robot):
         builtin_skills: Expose the robot's built-in skills (walk, sit, arm
             gestures) as onboard skills: ``"g1"`` for the G1's fixed skill list,
             run over its ``sport`` / ``arm`` services (see
-            :mod:`~hirobot.drivers.body.unitree.sdk2.g1_skills`), ``None`` for none.
+            :mod:`~hirobot.drivers.body.unitree.sdk2.g1_skills`); ``"go2"`` for the
+            Go2's sport mode (stand up / down, damp, ...), which also takes
+            ``BASE_VELOCITY`` as ``SportClient.Move`` and nothing else (see
+            :mod:`~hirobot.drivers.body.unitree.sdk2.go2_skills`); ``None`` for none.
             The built-in service then owns ``rt/lowcmd``: the driver creates no lowcmd publisher, so ``send_action`` / ``reset`` raise and
             the two never fight over the motors. Exclusive with
             ``release_motion_mode`` (which hands ``rt/lowcmd`` to hiRobot) and
@@ -128,6 +146,14 @@ class UnitreeRobot(Robot):
         odometry_max_age_s: Oldest odometry reading :meth:`get_observation` still
             uses, in seconds (the same 0.2 s the driver allows the ``LowState`` IMU
             yaw for the built-in skills).
+        check_motion_mode: Before creating the ``rt/lowcmd`` publisher,
+            :meth:`connect` asks the motion switcher (``CheckMode``) and raises if a
+            built-in service (Go2 sport mode) runs or the switcher does not answer,
+            so low-level commands never fight it. Not needed with
+            ``release_motion_mode``, which releases the service itself.
+        foot_force_sensor: ``go`` family only: name of the embodiment's tactile
+            sensor (shape ``[4]``) that ``get_observation`` fills from
+            ``LowState.foot_force``, as raw counts. ``None``: not read.
     """
 
     def __init__(
@@ -148,6 +174,8 @@ class UnitreeRobot(Robot):
         command_timeout_s: Optional[float] = DEFAULT_COMMAND_TIMEOUT_S,
         odometry: bool = True,
         odometry_max_age_s: float = _ODOM_MAX_AGE_S,
+        check_motion_mode: bool = False,
+        foot_force_sensor: Optional[str] = None,
     ) -> None:
         if read_only and release_motion_mode:
             raise ValueError("read_only and release_motion_mode are mutually exclusive")
@@ -159,7 +187,7 @@ class UnitreeRobot(Robot):
         self._domain_id = domain_id
         self._n = embodiment.num_dofs
         if motor_index is None:
-            # The go family is only the legacy H1, whose 19 joints skip slot 9.
+            # The legacy H1's 19 joints skip slot 9; the Go2's 12 are slots 0-11.
             go_h1 = msg_family == "go" and self._n == len(_H1_MOTOR_INDEX)
             motor_index = _H1_MOTOR_INDEX if go_h1 else range(self._n)
         self._motor_index = [int(i) for i in motor_index]
@@ -176,14 +204,29 @@ class UnitreeRobot(Robot):
         self._release_motion_mode = release_motion_mode
         self._damping_kd = float(damping_kd)
         self._read_only = bool(read_only)
-        if builtin_skills not in (None, "g1"):
-            raise ValueError(f"builtin_skills must be 'g1' or None, got {builtin_skills!r}")
+        if builtin_skills not in (None, "g1", "go2"):
+            raise ValueError(
+                f"builtin_skills must be 'g1', 'go2' or None, got {builtin_skills!r}")
+        if builtin_skills == "go2" and msg_family != "go":
+            raise ValueError("builtin_skills: go2 needs msg_family: go")
         if builtin_skills is not None and (read_only or release_motion_mode):
             raise ValueError(
                 "builtin_skills needs the built-in motion service, so it cannot be "
                 "combined with read_only or release_motion_mode")
         self._builtin_skills = builtin_skills
         self._skills = None
+        if builtin_skills == "go2":
+            self.action_modes = _GO2_SPORT_MODES
+        self._check_motion_mode = bool(check_motion_mode)
+        self._foot_force = foot_force_sensor
+        if foot_force_sensor is not None:
+            if msg_family != "go":
+                raise ValueError("foot_force_sensor needs msg_family: go (LowState.foot_force)")
+            sensor = next((f for f in embodiment.force_sensors
+                           if f.name == foot_force_sensor), None)
+            if sensor is None or sensor.kind != "tactile" or list(sensor.shape or []) != [4]:
+                raise ValueError(f"foot_force_sensor {foot_force_sensor!r} must name a tactile "
+                                 "sensor of shape [4] in the embodiment")
         self.command_timeout_s = command_timeout_s
         self._watchdog = CommandWatchdog(type(self).__name__, command_timeout_s,
                                          self._stop_velocity, thread=True,
@@ -269,7 +312,10 @@ class UnitreeRobot(Robot):
         sdk = self._import_sdk()
         init_channel("UnitreeRobot", self._domain_id, self._network_interface)
 
-        if not self._read_only and self._builtin_skills is None:
+        lowcmd = not self._read_only and self._builtin_skills is None
+        if lowcmd and self._check_motion_mode and not self._release_motion_mode:
+            self._require_no_motion_service()
+        if lowcmd:
             self._publisher = sdk["ChannelPublisher"](_LOWCMD_TOPIC, sdk["LowCmd_"])
             self._publisher.Init()
         self._subscriber = sdk["ChannelSubscriber"](_LOWSTATE_TOPIC, sdk["LowState_"])
@@ -331,6 +377,24 @@ class UnitreeRobot(Robot):
         client.SetTimeout(5.0)
         client.Init()
         return client
+
+    def _require_no_motion_service(self) -> None:
+        """Raise unless the motion switcher says no built-in service holds ``rt/lowcmd``."""
+        code, result = self._motion_switcher().CheckMode()
+        if code != 0 or not isinstance(result, dict):
+            raise RuntimeError(
+                f"UnitreeRobot: the motion switcher did not answer CheckMode (code {code}), "
+                "so it is unknown whether sport mode holds rt/lowcmd; nothing was published. "
+                "Check the network interface, or set release_motion_mode with the robot "
+                "lying down or hung")
+        name = result.get("name")
+        if name:
+            raise RuntimeError(
+                f"UnitreeRobot: built-in motion service {name!r} (sport mode) is running and "
+                "owns rt/lowcmd; low-level commands would fight it, so nothing was "
+                "published. Lie the robot down (stand_down, then damp) and turn sport mode "
+                "off in the Unitree app, or set release_motion_mode (robot lying down or "
+                "hung); or use builtin_skills: go2 to drive it through sport mode")
 
     def _release_builtin_motion(self, attempts: int = 10) -> None:
         """Release the built-in motion service so low-level commands take effect."""
@@ -403,6 +467,11 @@ class UnitreeRobot(Robot):
             obs.base_orientation = np.array([x, y, z, w])
             obs.base_angular_velocity = np.array(imu.gyroscope)
             obs.base_linear_acceleration = np.array(imu.accelerometer)
+        if self._foot_force is not None:
+            # Raw counts, FR, FL, RR, RL (the go LowState_'s int16[4]).
+            obs.tactile[self._foot_force] = np.array(s.foot_force, dtype=float)
+            if stamp is not None:
+                obs.stamps[self._foot_force] = stamp
         if stamp is not None:
             obs.stamps["body"] = stamp
         self._fill_odometry(obs)
@@ -463,9 +532,14 @@ class UnitreeRobot(Robot):
         if self._builtin_skills is None or not self._connected:
             return None
         if self._skills is None:
-            from hirobot.drivers.body.unitree.sdk2.g1_skills import G1Skills
+            if self._builtin_skills == "go2":
+                from hirobot.drivers.body.unitree.sdk2.go2_skills import Go2Sport
 
-            self._skills = G1Skills(yaw=self._imu_yaw)
+                self._skills = Go2Sport()
+            else:
+                from hirobot.drivers.body.unitree.sdk2.g1_skills import G1Skills
+
+                self._skills = G1Skills(yaw=self._imu_yaw)
         return self._skills
 
     def _imu_yaw(self, max_age: float = 0.2) -> Optional[float]:
@@ -480,10 +554,13 @@ class UnitreeRobot(Robot):
         return self._builtin_skills is not None
 
     def list_onboard_skills(self) -> List[RobotSkillSpec]:
-        """The G1 skills hiRobot supports: a fixed list, known without a robot."""
+        """The G1 or Go2 skills hiRobot supports: a fixed list, known without a robot."""
         if self._builtin_skills is None:
             return []
-        from hirobot.drivers.body.unitree.sdk2.g1_skills import SKILLS
+        if self._builtin_skills == "go2":
+            from hirobot.drivers.body.unitree.sdk2.go2_skills import SKILLS
+        else:
+            from hirobot.drivers.body.unitree.sdk2.g1_skills import SKILLS
 
         return [s.model_copy(deep=True) for s in SKILLS]
 
@@ -502,11 +579,18 @@ class UnitreeRobot(Robot):
         """Hold the measured pose; with ``builtin_skills`` the motion service keeps
         the robot standing itself, so this does nothing (joint commands would be refused).
         """
+        if self._builtin_skills == "go2" and self._connected:
+            # Sport mode balances on its own: stand still, as a walking controller's hold.
+            self.send_action(Action(mode=ControlMode.BASE_VELOCITY, base_velocity=np.zeros(3)))
+            return
         if self._builtin_skills is not None:
             return
         super().hold()
 
     def _send_action(self, action: Action) -> None:
+        if self._builtin_skills == "go2":
+            self._send_sport_velocity(action)
+            return
         if self._builtin_skills is not None:
             raise SafetyError(_BUILTIN_OWNS_LOWCMD)
         if action.joint_target is None:
@@ -528,8 +612,31 @@ class UnitreeRobot(Robot):
             raise ValueError(f"UnitreeRobot does not support mode {action.mode!r}")
         self._watchdog.feed(action.mode)
 
+    def _send_sport_velocity(self, action: Action) -> None:
+        """Go2 sport mode: ``BASE_VELOCITY`` as ``SportClient.Move(vx, vy, wz)``."""
+        if action.mode != ControlMode.BASE_VELOCITY:
+            raise SafetyError(_GO2_TAKES_BASE_VELOCITY.format(mode=action.mode.value))
+        if action.base_velocity is None:
+            raise ValueError("UnitreeRobot: BASE_VELOCITY needs Action.base_velocity [vx, vy, wz]")
+        v = np.asarray(action.base_velocity, dtype=float).reshape(-1)
+        if v.shape != (3,) or not np.all(np.isfinite(v)):
+            raise ValueError(f"UnitreeRobot: base_velocity must be 3 finite values, got {v}")
+        backend = self._skill_backend()
+        if backend is None:
+            raise RuntimeError("UnitreeRobot: connect() before sending base_velocity")
+        backend.move(*v)
+        self._watchdog.feed(action.mode)
+
     def _stop_velocity(self, mode: ControlMode) -> None:
-        """Watchdog: zero velocity under damping (kp 0), unless stopped already."""
+        """Watchdog: zero velocity under damping (kp 0), unless stopped already.
+
+        Go2 sport mode: ``StopMove`` instead.
+        """
+        if self._builtin_skills == "go2":
+            backend = self._skill_backend()
+            if self.fault is None and backend is not None:
+                backend.stop()
+            return
         if self.fault is not None or self._publisher is None or self._builtin_skills is not None:
             return
         zeros = np.zeros(self._n)
@@ -580,7 +687,7 @@ class UnitreeRobot(Robot):
         self._write_joint_command(zeros, zeros, np.full(self._n, self._damping_kd), None, None)
 
     def _estop(self) -> None:
-        """Damp; with ``builtin_skills``, stop walking and release the arms instead."""
+        """Damp; with ``builtin_skills``, stop walking (and on a G1 release the arms) instead."""
         if self._builtin_skills is not None:
             self.stop_onboard_skill()
         else:
@@ -588,8 +695,11 @@ class UnitreeRobot(Robot):
 
     def disconnect(self) -> None:
         self._watchdog.close()
-        # Leave the robot damped rather than holding the last PD target.
+        # Leave the robot damped rather than holding the last PD target; in Go2
+        # sport mode, standing still rather than walking on the last Move.
         if self._connected:
+            if self._builtin_skills == "go2":
+                self.stop_onboard_skill()
             self.damp()
         self._connected = False
         # The DDS entities are torn down with the process; nothing to close here.

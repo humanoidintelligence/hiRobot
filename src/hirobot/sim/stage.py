@@ -102,3 +102,20 @@ def add_default_stage(mj: Any, spec: Any) -> None:
         h = spec.visual.headlight
         h.ambient = [0.3, 0.3, 0.3]
         h.diffuse = [0.4, 0.4, 0.4]
+
+
+def into_joint_ranges(mj: Any, m: Any, d: Any) -> None:
+    """Move every limited hinge or slide joint whose ``qpos`` is outside its range to the nearer end.
+
+    MuJoCo starts every joint at ``qpos0`` (0), which can be outside its range:
+    a WX250s finger (``[0.015, 0.037]``) and its mirrored partner, coupled by an
+    equality, would then stay locked against their limits. Free and ball joints,
+    and joints already inside their range, are left alone.
+    """
+    bounded = (int(mj.mjtJoint.mjJNT_HINGE), int(mj.mjtJoint.mjJNT_SLIDE))
+    for j in range(m.njnt):
+        if not m.jnt_limited[j] or int(m.jnt_type[j]) not in bounded:
+            continue
+        adr = m.jnt_qposadr[j]
+        lo, hi = m.jnt_range[j]
+        d.qpos[adr] = min(max(float(d.qpos[adr]), float(lo)), float(hi))

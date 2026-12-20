@@ -1,0 +1,58 @@
+# Two AgileX PiPER arms side by side on one table, in MuJoCo, no hardware needed.
+#
+# Each arm is body/agilex/piper (its MuJoCo Menagerie MJCF, gains, home pose and
+# gripper), a part of this robot under the name left or right: left/joint1,
+# right/ee, Action.gripper["left/ee"] (0 closed, 1 open). Both bases are on the
+# table top 0.5 m apart, facing +x; a wrist camera on each flange and a scene
+# camera across the table look at the workspace, where two blocks lie
+# (scenes/table.xml). Fetch the model first:
+#
+#   hirobot assets fetch menagerie_agilex_piper
+#
+# For Cartesian control use robots/agilex_piper_dual_mujoco_ik, which stacks
+# mink_ik on this config; it solves both arms on the world's model
+# (RobotAssembly.model), frames left/ee and right/ee.
+#
+# make_robot("agilex_piper_dual_mujoco", sim=False) builds the arms on the toy
+# driver, and the cameras, which have no driver here, deliver no frames. For
+# hardware give each arm its CAN interface and each camera a driver:
+#   overrides={"left/body": {"driver": {"type": "agilex_piper_sdk", "can": "can_left"}},
+#              "right/body": {"driver": {"type": "agilex_piper_sdk", "can": "can_right"}}}
+# The camera placements (the wrist mount in body/agilex/piper) are defaults, not
+# a measured station.
+
+assembly:
+  name: agilex-piper-dual
+  control_hz: 50
+  parts:
+    left:
+      assembly:
+        name: agilex-piper
+        parts:
+          body: {from: body/agilex/piper, overrides: {driver: {type: toy}}}
+          wrist: {from: camera/intel/d405, overrides: {fovy: 58, driver: null}}
+        placement:
+          wrist: {on: body.wrist_camera}
+    right:
+      assembly:
+        name: agilex-piper
+        parts:
+          body: {from: body/agilex/piper, overrides: {driver: {type: toy}}}
+          wrist: {from: camera/intel/d405, overrides: {fovy: 58, driver: null}}
+        placement:
+          wrist: {on: body.wrist_camera}
+    # Not part of either arm: a camera across the table, looking at the blocks.
+    scene: {from: camera/intel/d435i_realsense, overrides: {driver: null}}
+  placement:
+    # pose: [x, y, z, qx, qy, qz, qw] of each arm's base in this robot's frame
+    # (the table top's back edge centre), so ee_poses / ee_targets are in it.
+    left:  {pose: [0.0, 0.25, 0.0, 0.0, 0.0, 0.0, 1.0]}
+    right: {pose: [0.0, -0.25, 0.0, 0.0, 0.0, 0.0, 1.0]}
+    # The camera's optical frame (z forward, y down), 1.3 m in front of the
+    # bases and 0.85 m up, aimed 15 cm above the table between the blocks.
+    scene: {pose: [1.3, 0.0, 0.85, 0.6272, 0.6272, -0.3265, -0.3265]}
+
+sim:
+  scene: {mjcf: "pkg://hirobot/configs/scenes/table.xml"}
+  viewer: false            # set true to open the MuJoCo window
+  ramp_seconds: 1.0

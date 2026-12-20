@@ -1,0 +1,26 @@
+# Unitree Go2: 12-DoF quadruped with its front camera.
+#
+# Runs on the toy body by default. On hardware drop the toy override (the body
+# file's driver is unitree_sdk2, msg_family go) and give the network interface, e.g.
+#   make_robot("unitree_go2", overrides={"body": {"driver": {"type": "unitree_sdk2",
+#                                                            "network_interface": "eth0"}}})
+# The real driver stays in sport mode (builtin_skills: go2): onboard skills and
+# BASE_VELOCITY as SportClient.Move. Low-level joint control needs builtin_skills:
+# null and sport mode off first (docs/setup/unitree.md, "Go2"). Not checked on a
+# Go2 yet.
+
+assembly:
+  name: unitree-go2
+  parts:
+    body: {from: body/unitree/go2, overrides: {driver: {type: toy}}}
+    front: {from: camera/unitree/go2_front}
+  placement:
+    front: {on: body.front_camera}
+
+# The speed the gate lets through, [vx m/s, vy m/s, wz rad/s]; faster commands are
+# clamped. A conservative choice, not a measured limit: unitree_rl_lab's Go2 velocity
+# task trains up to |vx| 1.0 m/s, |vy| 0.4 m/s, |wz| 1.0 rad/s (tasks/locomotion/
+# robots/go2/velocity_env_cfg.py, the curriculum's limit_ranges), and sport mode goes
+# faster than that.
+safety:
+  max_base_velocity: [1.0, 0.5, 1.5]

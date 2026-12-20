@@ -16,6 +16,7 @@
 | Unitree H1-2 | 人形，27 自由度 | `unitree_sdk2` | unitree_sdk2py (hg) | `unitree_h1_2` | [unitree.zh-CN.md](unitree.zh-CN.md) |
 | Unitree H2 | 人形，31 自由度 | `unitree_sdk2` | unitree_sdk2py (hg) | `unitree_h2` | [unitree.zh-CN.md](unitree.zh-CN.md) |
 | Unitree H1 | 人形，19 自由度 | `unitree_sdk2` | unitree_sdk2py (go) | `unitree_h1` | [unitree.zh-CN.md](unitree.zh-CN.md) |
+| Unitree Go2 | 四足，12 自由度 | `unitree_sdk2` | unitree_sdk2py (go) | `unitree_go2`（真机未测试） | [unitree.zh-CN.md](unitree.zh-CN.md) |
 | Fourier GR1T1 | 人形，32 自由度 | `fourier_grx` | fourier-grx-client | `fourier_gr1t1` | [fourier.zh-CN.md](fourier.zh-CN.md) |
 | Fourier GR1T2 | 人形，32 自由度 | `fourier_grx` | fourier-grx-client | `fourier_gr1t2` | [fourier.zh-CN.md](fourier.zh-CN.md) |
 | AgiBot G1 | 轮式底盘上的双臂，18 自由度 | `agibot_gdk` | GDK topics (cosine_bus) | `agibot_g1` | [agibot_g1.zh-CN.md](agibot_g1.zh-CN.md) |

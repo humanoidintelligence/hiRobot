@@ -30,6 +30,7 @@ from hirobot.core.robot import Robot
 from hirobot.core.stamps import Stamp
 from hirobot.core.types import Action, ControlMode, Observation
 from hirobot.control.watchdog import DEFAULT_COMMAND_TIMEOUT_S, CommandWatchdog
+from hirobot.devices.end_effector import Grasps
 
 #: Standard gravity (m/s^2); a resting IMU reads it upward.
 GRAVITY = 9.81
@@ -54,6 +55,9 @@ class ToyRobot(Robot):
     each :meth:`_idle_step` after one) moves it for one ``dt`` along the exact
     arc of a constant ``[vx, vy, wz]``, so ``N`` equal commands land where the
     closed-form motion does. Any joint-mode command stops the base.
+
+    A hand with ``grasp`` poses goes straight to the pose ``Action.gripper``
+    names, in any mode, and ``Observation.gripper`` reads it back.
     """
 
     simulated = True
@@ -86,6 +90,7 @@ class ToyRobot(Robot):
         self.command_timeout_s = command_timeout_s if self._dt else None
         self._watchdog = CommandWatchdog(type(self).__name__, self.command_timeout_s,
                                          self._stop_velocity, clock=self.now)
+        self._grasps = Grasps(embodiment)
 
     @property
     def embodiment(self) -> Embodiment:
@@ -138,6 +143,8 @@ class ToyRobot(Robot):
             obs.base_orientation = np.array([0.0, 0.0, 0.0, 1.0])
             obs.base_angular_velocity = np.zeros(3)
             obs.base_linear_acceleration = np.array([0.0, 0.0, GRAVITY])
+        if self._grasps:
+            obs.gripper.update(self._grasps.openings(obs.joint_pos))
         obs.stamps["body"] = Stamp(self.now(), self._ticks + 1)
         if self.mobile_base:  # the odometry is read with the body state
             obs.stamps["odom"] = obs.stamps["body"]
@@ -145,6 +152,12 @@ class ToyRobot(Robot):
 
     def _send_action(self, action: Action) -> None:
         """Apply a command by stepping the toy integrator forward one ``dt``."""
+        self._apply_action(action)
+        for idx, q in (self._grasps.targets(action.gripper) if self._grasps else {}).values():
+            self._joint_pos[idx] = q  # after the step: the hand ends at its pose
+            self._joint_vel[idx] = 0.0
+
+    def _apply_action(self, action: Action) -> None:
         if action.mode == ControlMode.BASE_VELOCITY and self.mobile_base:
             cmd = None if action.base_velocity is None else np.asarray(action.base_velocity,
                                                                        dtype=float)

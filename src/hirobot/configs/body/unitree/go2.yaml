@@ -1,0 +1,109 @@
+# Unitree Go2: 12-DoF quadruped.
+#
+# Joint names and order are the Go2 low-level motor order, rt/lowcmd motor 0-11:
+# FR, FL, RR, RL legs, each hip, thigh, calf (unitree_sdk2_python
+# example/go2/low_level/go2_stand_example.py, the same order as unitree_mujoco's
+# go2.xml actuators and unitree_rl_lab's deploy/robots/go2 joint lists). The names
+# are the MJCF's joint names. go2.xml declares its leg bodies FL, FR, RL, RR, so its
+# qpos order differs; the simulation reads every joint by name. Uses the unitree_go
+# DDS message family (msg_family: go), 20 motor slots, of which 0-11 are the legs.
+#
+# position_limit comes from the MJCF (unitree_mujoco go2.xml, commit 1eb6642; the same
+# ranges as go2_description.urdf in unitree_ros, commit c6a256d). torque_limit is
+# the MJCF motors' ctrlrange: 23.7 Nm hip and thigh, 45.43 Nm calf.
+
+device: body
+control_hz: 50
+floating_base: true
+
+joints:
+  - {name: FR_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 0
+  - {name: FR_thigh_joint, position_limit: [-1.5708, 3.4907],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: FR_hip}     # 1
+  - {name: FR_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: FR_thigh}   # 2
+  - {name: FL_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 3
+  - {name: FL_thigh_joint, position_limit: [-1.5708, 3.4907],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: FL_hip}     # 4
+  - {name: FL_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: FL_thigh}   # 5
+  - {name: RR_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 6
+  - {name: RR_thigh_joint, position_limit: [-0.5236, 4.5379],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: RR_hip}     # 7
+  - {name: RR_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: RR_thigh}   # 8
+  - {name: RL_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 9
+  - {name: RL_thigh_joint, position_limit: [-0.5236, 4.5379],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: RL_hip}     # 10
+  - {name: RL_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: RL_thigh}   # 11
+
+# The feet: the FL_foot ... RR_foot bodies of the MJCF (links of the URDF), at the
+# centre of each foot sphere, 0.213 m below the calf joint.
+frames:
+  - {name: FL_foot, link: FL_foot}
+  - {name: FR_foot, link: FR_foot}
+  - {name: RL_foot, link: RL_foot}
+  - {name: RR_foot, link: RR_foot}
+
+# Foot contact force, one value per foot in rt/lowcmd leg order (FR, FL, RR, RL).
+# On the robot it is LowState foot_force (int16 counts, not N; not compared with a
+# load yet). In simulation it is a MuJoCo touch sphere around each foot, in N: on
+# the calf, since a touch sensor counts the contacts of its own body's geoms and the
+# foot sphere (radius 0.022, at -0.002 0 -0.213) is a calf geom.
+force_sensors:
+  - name: foot_force
+    kind: tactile
+    shape: [4]
+    units: raw
+    labels: [FR, FL, RR, RL]
+    sim:
+      - {link: FR_calf, pos: [-0.002, 0, -0.213], radius: 0.03}
+      - {link: FL_calf, pos: [-0.002, 0, -0.213], radius: 0.03}
+      - {link: RR_calf, pos: [-0.002, 0, -0.213], radius: 0.03}
+      - {link: RL_calf, pos: [-0.002, 0, -0.213], radius: 0.03}
+
+mounts:
+  # Front camera, in the head. From front_camera_joint in unitree_ros's go2_description
+  # xacro/robot.xacro (xyz 0.32715 -0.00003 0.04297 on the trunk, rpy 0: looking
+  # straight ahead), turned into the optical frame (z forward, x right, y down).
+  # Nominal, not measured on a robot.
+  front_camera:
+    link: base_link
+    pose: [0.32715, -0.00003, 0.04297, -0.5, 0.5, -0.5, 0.5]
+
+# The MJCF is unitree_mujoco's go2.xml (unitreerobotics/unitree_mujoco, BSD-3-Clause,
+# commit 1eb6642) as go2_hirobot.xml next to it: its scene.xml's floor, light and sky
+# merged in (not the steps and boxes), the joint sensors and the home keyframe
+# removed (the dataset's unitree_mujoco/SOURCE.md). It brings one torque motor per
+# joint, armature 0.01, damping 0.1, frictionloss 0.2 and the IMU sensors. Not
+# shipped with hiRobot; fetch it with
+#
+#   pip install 'hirobot[assets]'
+#   hirobot assets fetch unitree_go2
+#
+# Gains are unitree_rl_lab's stand gains (deploy/robots/go2/config/config.yaml,
+# FixStand: kp 60 / 80 / 80, kd 5 / 4 / 4 per hip / thigh / calf). A walking
+# policy sends its own kp / kd with every action (unitree_rl_gym trains Go2 at
+# kp 20, kd 0.5). home is unitree_rl_gym's Go2 default pose (legged_gym
+# envs/go2/go2_config.py: hip +0.1 left / -0.1 right, thigh 0.8 front / 1.0 rear,
+# calf -1.5). sensors puts the MJCF's IMU readings in Observation.extra.
+model:
+  mjcf: ~/.cache/hirobot/assets/unitree_mujoco/unitree_robots/go2/go2_hirobot.xml
+  #     hip thigh calf   (FR, FL, RR, RL)
+  kp: [60, 80, 80,  60, 80, 80,  60, 80, 80,  60, 80, 80]
+  kd: [5, 4, 4,  5, 4, 4,  5, 4, 4,  5, 4, 4]
+  home: [-0.1, 0.8, -1.5,  0.1, 0.8, -1.5,  -0.1, 1.0, -1.5,  0.1, 1.0, -1.5]
+  sensors: {imu_quat: imu_quat, imu_gyro: imu_gyro, imu_acc: imu_acc}
+
+# builtin_skills: go2 keeps the robot in sport mode: onboard skills (stand_up,
+# stand_down, recovery_stand, balance_stand, stop_move, damp) and BASE_VELOCITY as
+# SportClient.Move; joint commands are refused. For low-level control set
+# builtin_skills: null; check_motion_mode then makes connect refuse while sport mode
+# runs (or set release_motion_mode, robot lying down or hung). foot_force_sensor:
+# LowState.foot_force (raw counts) into tactile["foot_force"].
+# go_weak_motors: every leg motor takes mode 0x01, as in go2_stand_example.py (the
+# driver's default is the legacy H1's slots). damping_kd 3 is unitree_rl_lab's
+# Passive state. Not run on a Go2 yet (docs/setup/unitree.md, "Go2").
+driver:
+  type: unitree_sdk2
+  msg_family: go
+  builtin_skills: go2
+  check_motion_mode: true
+  foot_force_sensor: foot_force
+  go_weak_motors: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  default_kp: [60, 80, 80,  60, 80, 80,  60, 80, 80,  60, 80, 80]
+  default_kd: [5, 4, 4,  5, 4, 4,  5, 4, 4,  5, 4, 4]
+  damping_kd: 3.0

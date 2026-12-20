@@ -41,7 +41,16 @@ can be open in only one process, so stop DROID's own camera reader first.
 The body names a model (`model:`): `fr3_hirobot.xml` from `hirobot assets fetch
 menagerie_franka_fr3`, MuJoCo Menagerie's FR3 arm with its joints renamed to
 `joint1`...`joint7` to match this config. `hirobot.model_path` returns it.
-There is no `*_mujoco` config for the FR3 yet.
+
+Without the arm, `franka_fr3_hand_mujoco` runs the FR3 with the Franka Hand at a
+table in MuJoCo: `fr3_hand_hirobot.xml` from `hirobot assets fetch
+menagerie_franka_emika_panda` (the same arm with Menagerie's `hand.xml` attached
+at the flange). `Action.gripper["ee"]` (0 closed, 1 open) moves the fingers, 0 to
+40 mm each; the frame `ee` is the fingertip centre. A wrist camera and two scene
+cameras in the DROID layout render the workspace. On a DROID station the gripper is
+a Robotiq 2F-85, so the TCP offset and the gripper differ from the real robot.
+`franka_fr3_hand_mujoco_ik` is the same robot with the `mink_ik` layer, for
+Cartesian targets on `ee` (needs `pip install "hirobot[ik]"`).
 
 ## What the driver does
 

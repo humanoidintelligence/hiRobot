@@ -19,6 +19,7 @@ safety, connection parameters, the minimal hiRobot loop, and common pitfalls.
 | Unitree H1-2 | humanoid, 27 DoF | `unitree_sdk2` | unitree_sdk2py (hg) | `unitree_h1_2` | [unitree.md](unitree.md) |
 | Unitree H2 | humanoid, 31 DoF | `unitree_sdk2` | unitree_sdk2py (hg) | `unitree_h2` | [unitree.md](unitree.md) |
 | Unitree H1 | humanoid, 19 DoF | `unitree_sdk2` | unitree_sdk2py (go) | `unitree_h1` | [unitree.md](unitree.md) |
+| Unitree Go2 | quadruped, 12 DoF | `unitree_sdk2` | unitree_sdk2py (go) | `unitree_go2` (real robot not tested) | [unitree.md](unitree.md) |
 | Fourier GR1T1 | humanoid, 32 DoF | `fourier_grx` | fourier-grx-client | `fourier_gr1t1` | [fourier.md](fourier.md) |
 | Fourier GR1T2 | humanoid, 32 DoF | `fourier_grx` | fourier-grx-client | `fourier_gr1t2` | [fourier.md](fourier.md) |
 | AgiBot G1 | dual arm on a wheeled base, 18 DoF | `agibot_gdk` | GDK topics (cosine_bus) | `agibot_g1` | [agibot_g1.md](agibot_g1.md) |

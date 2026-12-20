@@ -1,0 +1,13 @@
+# Unitree Go2 front camera (in the head), colour JPEG from the Go2's videohub service
+# (unitree_sdk2py.go2.video VideoClient, the same client as the G1's videohub).
+#
+# Not checked on a Go2 yet: width, height and fovy are nominal (1280x720, about 70 deg
+# vertical), to be measured on a robot (docs/setup/unitree.md, "Go2"). Where it sits
+# is the robot config's placement (the Go2 body's front_camera mount). With the toy
+# body only stand-in cameras run.
+
+device: camera
+width: 1280
+height: 720
+fovy: 70
+driver: {type: unitree_videohub}

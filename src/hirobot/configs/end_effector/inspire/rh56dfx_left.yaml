@@ -52,6 +52,18 @@ force_sensors:
     shape: [6]
     units: raw
     labels: [pinky, ring, middle, index, thumb_bend, thumb_rotation]
+    # In simulation (h1_with_hand.xml) a MuJoCo touch sphere per value, in N:
+    # the pads of the four fingers' last segments and of the thumb tip; the thumb
+    # rotation motor's force has no contact of its own, so its value is the touch
+    # on the thumb's first segment, an approximation. Not compared with the real
+    # force_act yet.
+    sim:
+      - {link: L_pinky_intermediate, pos: [0, -0.028, -0.005], radius: 0.015}
+      - {link: L_ring_intermediate, pos: [0, -0.032, -0.005], radius: 0.015}
+      - {link: L_middle_intermediate, pos: [0, -0.034, -0.005], radius: 0.015}
+      - {link: L_index_intermediate, pos: [0, -0.032, -0.005], radius: 0.015}
+      - {link: L_thumb_distal, pos: [0.012, -0.012, -0.006], radius: 0.015}
+      - {link: L_thumb_proximal, pos: [0.026, -0.035, -0.005], radius: 0.015}
 driver:
   type: unitree_motorcmds
   cmd_topic: rt/inspire/cmd

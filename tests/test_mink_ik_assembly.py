@@ -25,6 +25,7 @@ FR3 = MENAGERIE / "franka_fr3/fr3_hirobot.xml"
 WX250S = MENAGERIE / "trossen_wx250s/wx250s.xml"
 needs_dual = pytest.mark.skipif(not (UR5E.is_file() and FR3.is_file()),
                                 reason="UR5e or FR3 MJCF missing")
+PIPER = MENAGERIE / "agilex_piper/piper.xml"
 
 
 @pytest.fixture
@@ -250,3 +251,51 @@ def test_undriven_joints_are_clipped_into_range(mink):
         assert solved[2] - start[2] == pytest.approx(0.04, abs=0.005)
     finally:
         layer.disconnect()
+
+
+# ------------------------------------------------- two PiPERs, as hiUI stacks them
+
+
+@pytest.mark.skipif(not PIPER.is_file(), reason="PiPER MJCF missing")
+def test_dual_piper_solves_both_arms_on_the_world_model(mink):
+    """``agilex_piper_dual_mujoco_ik``: ``layers: [{type: mink_ik}]``, no frames given."""
+    robot = make_robot("agilex_piper_dual_mujoco_ik", sim={"realtime": False, "ramp_seconds": 0.1})
+    robot.connect()
+    try:
+        robot.reset()
+        assert robot.cartesian_targets == ("left/ee", "right/ee")
+        assert robot.model is robot.inner.model  # the assembly's (shared world) model
+        start = robot.get_observation().ee_poses
+        target = {ee: pose.copy() for ee, pose in start.items()}
+        target["left/ee"][[0, 2]] += [0.04, -0.05]
+        target["right/ee"][[1, 2]] += [0.04, -0.05]
+        for _ in range(120):
+            robot.send_action(Action(mode=ControlMode.CARTESIAN, ee_targets=target,
+                                     gripper={"left/ee": 1.0, "right/ee": 0.0}))
+        assert robot.stats["failures"] == 0
+        obs = robot.get_observation()
+        for ee in target:
+            assert np.linalg.norm(obs.ee_poses[ee][:3] - target[ee][:3]) < 0.01
+        assert obs.gripper["left/ee"] > 0.95 and obs.gripper["right/ee"] < 0.05
+    finally:
+        robot.disconnect()
+
+
+@pytest.mark.skipif(not (MENAGERIE / "franka_emika_panda/fr3_hand_hirobot.xml").is_file(),
+                    reason="FR3 + hand MJCF missing")
+def test_fr3_hand_tcp_follows_a_cartesian_target(mink):
+    """``franka_fr3_hand_mujoco_ik``."""
+    robot = make_robot("franka_fr3_hand_mujoco_ik", sim={"realtime": False, "ramp_seconds": 0.1})
+    robot.connect()
+    try:
+        robot.reset()
+        target = robot.get_observation().ee_poses["ee"].copy()
+        target[[0, 2]] += [0.05, -0.08]
+        for _ in range(120):
+            robot.send_action(Action(mode=ControlMode.CARTESIAN, ee_targets={"ee": target},
+                                     gripper={"ee": 0.0}))
+        obs = robot.get_observation()
+        assert np.linalg.norm(obs.ee_poses["ee"][:3] - target[:3]) < 0.01
+        assert obs.gripper["ee"] < 0.05
+    finally:
+        robot.disconnect()

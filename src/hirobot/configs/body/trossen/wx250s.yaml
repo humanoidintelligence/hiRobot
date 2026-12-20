@@ -41,12 +41,16 @@ mounts:
 # which downloads it to ~/.cache/hirobot/assets/menagerie/trossen_wx250s. Gains are the
 # MJCF's position actuators: kp 50, and kd the damping MuJoCo compiles from their
 # dampratio 0.95. home is its home keyframe.
-# The gripper fingers are in the model but the simulation does not drive them:
-# Action.gripper has no effect in MuJoCo.
+# In simulation Action.gripper["ee"] drives the MJCF's gripper actuator (a position
+# servo on left_finger; right_finger follows through an equality), 0 closed .. 1
+# open = left_finger 0.015 .. 0.037 m, its joint range; Observation.gripper["ee"]
+# is left_finger on that scale.
 model:
   mjcf: ~/.cache/hirobot/assets/menagerie/trossen_wx250s/wx250s.xml
   kp: [50, 50, 50, 50, 50, 50]
   kd: [5.4, 6.1, 4.9, 4.3, 4.3, 4.3]
   home: [0.0, -0.96, 1.16, 0.0, -0.3, 0.0]
+  grippers:
+    ee: {actuator: gripper, ctrl: [0.015, 0.037], joint: left_finger, qpos: [0.015, 0.037]}
 
 driver: {type: trossen_dynamixel, port: /dev/ttyDXL}

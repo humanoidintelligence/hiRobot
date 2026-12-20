@@ -13,7 +13,9 @@ deliver; ``mode`` is the name ``CheckMode`` reports; topics in ``silent``
 never deliver. ``odom`` is the ``SportModeState_`` that ``rt/odommodestate``
 delivers on subscribe (``None``: the robot does not publish it; push later
 readings with ``bus.subscribers["rt/odommodestate"](msg)``). ``bus.publishers`` records every ``ChannelPublisher`` created
-and ``bus.switcher_calls`` every motion switcher call.
+and ``bus.switcher_calls`` every motion switcher call. ``SportClient`` (Go2 sport
+mode, ``unitree_sdk2py.go2.sport.sport_client``) records every call in
+``bus.sport_calls`` and returns ``bus.sport_code``.
 """
 
 from __future__ import annotations
@@ -41,11 +43,12 @@ class _LowCmd:
 
 
 def low_state(qs, slots=NUM_SLOTS, quat_wxyz=(1.0, 0.0, 0.0, 0.0), mode_machine=5,
-              reporting=None):
+              reporting=None, foot_force=(20, 21, 22, 23)):
     """A LowState with motor ``i`` at ``qs[i]`` (slots past ``qs`` read 0).
 
-    ``slots=20`` gives the go family's message: one temperature per motor and
-    the battery inside LowState (``bms_state``, ``power_v``, ``power_a``).
+    ``slots=20`` gives the go family's message: one temperature per motor, the
+    battery inside LowState (``bms_state``, ``power_v``, ``power_a``) and
+    ``foot_force`` (four int16 counts, FR, FL, RR, RL).
     ``reporting``: the slots that read a temperature and a voltage (default
     all); the others read 0 for both, like a locked or absent motor.
     """
@@ -69,6 +72,7 @@ def low_state(qs, slots=NUM_SLOTS, quat_wxyz=(1.0, 0.0, 0.0, 0.0), mode_machine=
     if go:
         state.bms_state = SimpleNamespace(soc=80, cycle=3, bq_ntc=[30, 31], mcu_ntc=[33, 0])
         state.power_v, state.power_a = 50.0, -2.0
+        state.foot_force = [int(f) for f in foot_force]
     return state
 
 
@@ -118,6 +122,8 @@ class Bus:
         self.closed = []  # topics whose subscriber was closed
         self.publishers = []
         self.switcher_calls = []
+        self.sport_calls = []  # [(method, *args)] on the Go2 SportClient
+        self.sport_code = 0
         self.sent = []  # [(topic, [(slot, mode, q, dq, tau, kp, kd), ...])]
         self.dds = []
 
@@ -194,6 +200,20 @@ def install(monkeypatch, state=None, hands=None, mode="", silent=(), odom=None):
             bus.switcher_calls.append("ReleaseMode")
             return 0
 
+    class SportClient:
+        def SetTimeout(self, t):
+            pass
+
+        def Init(self):
+            pass
+
+        def __getattr__(self, name):
+            def call(*args):
+                bus.sport_calls.append((name, *args))
+                return bus.sport_code
+
+            return call
+
     mods = {}
     channel = types.ModuleType("unitree_sdk2py.core.channel")
     channel.ChannelFactoryInitialize = lambda *a: bus.dds.append(a)
@@ -218,6 +238,9 @@ def install(monkeypatch, state=None, hands=None, mode="", silent=(), odom=None):
     switcher = types.ModuleType("unitree_sdk2py.comm.motion_switcher.motion_switcher_client")
     switcher.MotionSwitcherClient = MotionSwitcherClient
     mods["unitree_sdk2py.comm.motion_switcher.motion_switcher_client"] = switcher
+    sport = types.ModuleType("unitree_sdk2py.go2.sport.sport_client")
+    sport.SportClient = SportClient
+    mods["unitree_sdk2py.go2.sport.sport_client"] = sport
     parents = {".".join(name.split(".")[:i])
                for name in mods for i in range(1, name.count(".") + 1)}
     for name in sorted(parents - set(mods)):

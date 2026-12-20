@@ -1,0 +1,28 @@
+# Unitree Go2 (12 DoF) in MuJoCo, no hardware needed.
+#
+# The robot unitree_go2 in the shared simulation (sim:): the body from its device
+# file's model: (body/unitree/go2.yaml: unitree_mujoco's go2.xml on a flat floor,
+# the stand gains and unitree_rl_gym's default pose), free on that floor, the front
+# camera rendered from its mount. Timestep 0.005 s and 50 Hz control (4 physics
+# steps per command), what unitree_rl_gym trains Go2 at (sim dt 0.005, decimation
+# 4). PD alone holds the default pose, so it stands; walking needs a policy on top
+# (a hiWBC layer under layers:).
+#
+# Fetch the model first: hirobot assets fetch unitree_go2
+# make_robot("unitree_go2_mujoco", sim=False) builds the real robot instead.
+
+defaults: [robots/unitree_go2]
+
+sim:
+  timestep: 0.005
+  base_height: {body: 0.31}   # feet just above the floor in the default pose
+  viewer: false               # set true to open the MuJoCo window
+  ramp_seconds: 0.02          # one control period: the default pose holds at once
+  damping_kd: 3.0
+
+# Wider than the real robot's [1.0, 0.5, 1.5]: hiWBC's unitree_go2_loco (robogauge
+# MoE-CTS, fast variant) walked at 2.71 m/s for a 3.0 m/s command in this sim without
+# falling; robogauge's deploy ranges are vx -2.0..4.5, vy +-1.0, wz +-2.0. Not for
+# hardware: the real Go2 keeps the cautious limit until it is tried there.
+safety:
+  max_base_velocity: [3.0, 1.0, 2.0]

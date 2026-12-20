@@ -439,11 +439,14 @@ class SimWorld:
         actuator, instead of computing the torque outside, lets an implicit
         integrator (``implicitfast``, as MuJoCo Menagerie arms use) integrate it
         implicitly: light wrist links stay stable at stiff gains. The force
-        range stays; the control range is dropped.
+        range stays; the control range is dropped. A simulated gripper's actuator
+        (``EndEffector.sim``) keeps the model's own servo: its view sets its
+        control, not a torque.
         """
         mj = self.mj
+        grippers = self._gripper_actuators()
         for a in spec.actuators:
-            if a.trntype != mj.mjtTrn.mjTRN_JOINT:
+            if a.trntype != mj.mjtTrn.mjTRN_JOINT or a.name in grippers:
                 continue
             force = [float(x) for x in a.forcerange]
             has_force = a.forcelimited != mj.mjtLimited.mjLIMITED_FALSE and force[0] < force[1]
@@ -467,6 +470,11 @@ class SimWorld:
                 a.forcerange = force
             a.ctrllimited = mj.mjtLimited.mjLIMITED_FALSE
         self._add_missing_motors(spec)
+
+    def _gripper_actuators(self) -> set:
+        """Names of the views' simulated gripper actuators, as in the world."""
+        return {ee.sim.actuator for v in self._views for ee in v.embodiment.end_effectors
+                if ee.sim is not None}
 
     def _add_missing_motors(self, spec: Any) -> None:
         """Give each joint a view drives, but no actuator drives, a PD motor like the others.
@@ -552,6 +560,9 @@ class SimWorld:
         self.mj = _import_mujoco()
         self.model = self._build()
         self.data = self.mj.MjData(self.model)
+        from hirobot.sim.stage import into_joint_ranges
+
+        into_joint_ranges(self.mj, self.model, self.data)
         self.substeps = max(1, round(self.period / self.model.opt.timestep))
         self.ticks = 0
         for view in self._views:
@@ -580,6 +591,7 @@ class SimWorld:
         """
         m, d, mj = self.model, self.data, self.mj
         claimed = {int(a) for v in self._views for a in v._mact}
+        claimed |= {int(g[1]) for v in self._views for g in v._grippers}
         for a in range(m.nu):
             if a in claimed or int(m.actuator_trntype[a]) != int(mj.mjtTrn.mjTRN_JOINT):
                 continue
@@ -854,11 +866,14 @@ def build_world(spec: Any, layout: Any, options: Mapping[str, Any]) -> TreeWorld
     """The shared world of a loaded tree (``spec``: :class:`~hirobot.loading.tree.RobotSpec`).
 
     Every body needs a ``model:``. A moving body (``floating_base``) starts at
-    its ``origin``; its ``base_position`` is in the world frame.
+    its ``origin``; its ``base_position`` is in the world frame. An end effector
+    with a ``model:`` (``mjcf``) is attached at its mount, after the bodies, with
+    its names under ``<path>/``.
     """
     from hirobot.loading.tree import SEP, DeviceSpec
 
     bodies: List[WorldBody] = []
+    tools: List[WorldBody] = []  # end effectors with a model, attached after the bodies
     views: Dict[str, Dict[str, Any]] = {}
     camera_paths: Dict[str, str] = {}
     fixed = set(options["fixed_base"])
@@ -887,13 +902,23 @@ def build_world(spec: Any, layout: Any, options: Mapping[str, Any]) -> TreeWorld
                 if not any(isinstance(d, DeviceSpec) and d.kind == "body"
                            for d in node.parts.values()):
                     camera_paths[path] = path  # no body in its node: a WorldCamera renders it
-            if part.kind == "end_effector" and part.fields.get("model"):
-                raise NotImplementedError(f"{path}: a hand with a model of its own is not "
-                                          "attached to the simulation world yet; use a body "
-                                          "MJCF that has the hand's joints")
+            model = part.fields.get("model")
+            if part.kind == "end_effector" and model:
+                # A gripper or hand with a model of its own (a Robotiq on a UR flange):
+                # attached where it is mounted, its names under "<path>/". The view of
+                # the body in its node moves it (EndEffector.sim / joints).
+                if not model.get("mjcf"):
+                    raise ValueError(f"{path}: an end effector in the simulation needs "
+                                     "model.mjcf")
+                if pl.anchor is None:
+                    raise ValueError(f"{path}: an end effector with a model must be mounted "
+                                     "(placement: {on: <body>.<mount>}) to be in the simulation")
+                tools.append(WorldBody(path=path, prefix=path + SEP,
+                                        mjcf=os.path.expanduser(str(model["mjcf"])),
+                                        anchor=pl.anchor, pose=np.asarray(pl.pose, dtype=float)))
+                continue
             if part.kind != "body":
                 continue
-            model = part.fields.get("model")
             if not model:
                 raise ValueError(f"{path}: a body needs a model: (its MJCF) to be in the "
                                  "simulation (sim:); add one to its device file or set "
@@ -924,6 +949,7 @@ def build_world(spec: Any, layout: Any, options: Mapping[str, Any]) -> TreeWorld
             views[path] = kw
 
     walk(spec.root, layout, (WORLD, IDENTITY_POSE), "")
+    bodies += tools
     for name in list(fixed) + list(heights):
         if name not in known:
             raise ValueError(f"sim: {name!r} is not a body of this robot; bodies: {sorted(known)}")

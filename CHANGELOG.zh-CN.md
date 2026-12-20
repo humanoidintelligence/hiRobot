@@ -4,6 +4,28 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.18] - 2026-12-20
+
+接入 Unitree Go2，MuJoCo 里夹爪和灵巧手能开合，加了两台 PiPER 同桌和带 Franka Hand 的 FR3，Inspire 灵巧手在仿真里有触觉读数。
+
+### 新增
+
+- Unitree Go2（EDU）：真机配置 `unitree_go2`（sport mode 技能和 `SportClient.Move`；还没上过真机）和 `unitree_go2_mujoco`。
+- MuJoCo 里夹爪能动：`Action.gripper` 驱动模型的手指执行器，`Observation.gripper` 回报开度，覆盖 PiPER、WidowX 250 S 和带 Robotiq 2F-85 的 UR5e。
+  设备文件里写 `model.grippers`（本体）或 `model.gripper`（末端执行器）。
+- 灵巧手的设备文件写了 `grasp: {open, closed}` 后，可以用 `Action.gripper`（0 握拳、1 张开）开合，真机和仿真都行；
+  Unitree Dex3-1 两只手都有这两个姿态（握拳姿态还没上真机试）。
+- MuJoCo 配置 `agilex_piper_dual_mujoco`（两台 PiPER 在同一张桌前）和 `franka_fr3_hand_mujoco`（FR3 加 Franka Hand，DROID 相机布局），
+  以及这两份加上 `mink_ik` 层、可以笛卡尔控制的版本（`agilex_piper_dual_mujoco_ik`、`franka_fr3_hand_mujoco_ik`；extra `ik`）。
+- 仿真里的 Inspire RH56DFX：`tactile["<hand>_force"]` 读 6 个 MuJoCo touch 球，单位 N（四指末节指腹、拇指尖，以及对应
+  `thumb_rotation` 的拇指第一节，是近似值）；还没和真机读数对比过。示例 `examples/unitree_h1_inspire_grip.yaml` 让两只手握住一根 bar。
+- `sim.scene` 支持 `pkg://` 路径；桌面场景随包发布。
+- 仿真资产 v7：加了 Go2（v6）和 Franka Hand 及 `fr3_hand_hirobot.xml`（v7）。
+
+### 变更
+
+- 仿真机器人里带 `sim:` 的触觉传感器，`units` 是 N；设备文件里写的 `units`（比如 `raw`）是真机的单位。
+
 ## [0.0.17] - 2026-12-18
 
 `Observation` 里有了力和触觉读数（仿真、录制、live 和 MCP 都带），接入 Sharpa Wave 和 Wuji 灵巧手，MuJoCo 里多了几台人形，
@@ -45,8 +67,6 @@
 
 - **不兼容** UR（`ur_rtde`）：`joint_torque` 改为 NaN；它原来填的是电机电流，现在在 `extra["joint_current"]`。
 - **不兼容** Unitree Dex3：压力阵列从 `extra["<hand>_pressure"]` 移到 `tactile["<hand>_pressure"]`。
-- UR e 系列的 `tcp` frame：改到工具法兰（MJCF 的 `attachment_site`），原来是 `wrist_3_link` 原点；FR3（DROID）的 `ee`
-  也改到法兰，在 `fr3_link7` 外 107 mm。
 - 仿真里的 Unitree H2：逐关节 armature 改为 0.02（头部 0.01），和 H2 行走策略训练时用的值一致，替换 MJCF 里的 0.01。
 - `mink_ik`：同一个 link 上的两个末端（UR 的 `tcp` 和装在法兰上的夹爪）现在一起移动，不再互相拉扯。
 - 从 PyPI 安装：README 和文档改用 `pip install 'hirobot[...]'`，源码安装留作一行注释。
@@ -589,6 +609,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.18]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15

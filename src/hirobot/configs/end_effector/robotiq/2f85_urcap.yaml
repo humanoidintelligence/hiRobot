@@ -7,9 +7,19 @@
 # already activated (its URCap or a prior session did it); set it true to have
 # the driver activate on connect — that runs a full close/open, so only with a
 # clear workspace. See docs/setup/ur.md, "Gripper (Robotiq 2F)".
+#
+# In simulation (sim:) the world attaches the MuJoCo Menagerie 2F-85 (robotiq_2f85,
+# BSD-2-Clause; hirobot assets fetch menagerie_robotiq_2f85) at the gripper's mount.
+# Action.gripper drives its fingers_actuator (a tendon over both four-bar
+# linkages), 0 closed = ctrl 255 .. 1 open = ctrl 0; Observation.gripper is
+# right_driver_joint on the same scale, 0.8 rad (closed, nothing held) .. 0 (open).
 
 device: end_effector
 interface: opening
+model:
+  mjcf: ~/.cache/hirobot/assets/menagerie/robotiq_2f85/2f85.xml
+  gripper: {actuator: fingers_actuator, ctrl: [255, 0], joint: right_driver_joint,
+            qpos: [0.8, 0.0]}
 driver:
   type: robotiq_urcap
   # host: 192.168.1.102    # UR controller IP (same as the arm's body driver.ip)

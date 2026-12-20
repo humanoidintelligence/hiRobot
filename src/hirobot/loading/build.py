@@ -64,14 +64,31 @@ def build_tree(spec: RobotSpec, sim: bool = False) -> Tuple["Robot", Embodiment]
     is rendered by it; no real driver is built.
     """
     layout = node_layout(spec.root)
+    sim_only = sim or all(_body_class(b).simulated for _, b in _bodies(spec.root))
+    if sim_only:
+        _simulated_units(layout)
     world = None
     if sim:
         from hirobot.sim.sim_world import build_world, sim_options
 
         world = build_world(spec, layout, sim_options(spec.sim))
-    sim_only = world is not None or all(_body_class(b).simulated for _, b in _bodies(spec.root))
     robot = _build_node(spec.root, layout, sim_only, "", world)
     return robot, layout.embodiment
+
+
+def _simulated_units(layout: NodeLayout) -> None:
+    """In simulation a tactile sensor with ``sim:`` sites reads MuJoCo ``touch`` values, in N.
+
+    The device file declares the real sensor's units (Inspire: ``raw``), so the
+    embodiments of ``layout`` and its children get ``units: N`` for those sensors.
+    """
+    emb = layout.embodiment
+    if any(f.kind == "tactile" and f.sim and f.units != "N" for f in emb.force_sensors):
+        layout.embodiment = emb.model_copy(update={"force_sensors": [
+            f.model_copy(update={"units": "N"}) if f.kind == "tactile" and f.sim else f
+            for f in emb.force_sensors]})
+    for child in layout.children.values():
+        _simulated_units(child)
 
 
 def world_views(spec: RobotSpec, options: Mapping[str, Any]) -> Tuple[Any, List[Any], NodeLayout]:

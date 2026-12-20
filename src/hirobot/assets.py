@@ -25,7 +25,7 @@ REPO_ID = "humanoidintelligence/hirobot-assets"
 REPO_ENV = "HIROBOT_ASSETS_REPO"
 # A tag, not a branch, so a later upload never changes what a given hiRobot version
 # downloads. Every copy of the dataset carries the same tags on the same files.
-REVISION = "v5"
+REVISION = "v7"
 
 _DIR = "~/.cache/hirobot/assets"
 
@@ -77,12 +77,18 @@ ASSETS: Dict[str, List[str]] = {
     # motor per joint, which the simulation needs.
     "unitree_h2": [*_unitree_ros("h2_description"), "unitree_mujoco/unitree_robots/h2/*",
                    "unitree_mujoco/LICENSE", "unitree_mujoco/SOURCE.md"],
+    "unitree_go2": ["unitree_mujoco/unitree_robots/go2/*", "unitree_mujoco/LICENSE",
+                    "unitree_mujoco/SOURCE.md", "README.md"],
     "unitree_dex3": _unitree_ros("dexterous_hand_description"),
     **{f"menagerie_{d}": _menagerie(d) for d in _MENAGERIE},
     # The Sharpa Wave hands, and ur5e_sharpa_{right,left}_hirobot.xml: the UR5e with the right
     # or the left hand attached, which read the UR5e's meshes from the sibling directory.
     "menagerie_sharpa_wave": ["menagerie/sharpa_wave/*", "menagerie/universal_robots_ur5e/*",
                               "menagerie/SOURCE.md", "README.md"],
+    # The Franka Hand, and fr3_hand_hirobot.xml: the FR3 with the hand attached, which
+    # reads the FR3's meshes from the sibling directory.
+    "menagerie_franka_emika_panda": ["menagerie/franka_emika_panda/*", "menagerie/franka_fr3/*",
+                                     "menagerie/SOURCE.md", "README.md"],
     "fourier_gr1": _fourier("GR1_legacy/GR1", "GRX/GR1"),
     "fourier_gr2": _fourier("GRX/GR2"),
     "inspire_rh56dfx": _vendor("inspire", "rh56dfx_description"),
@@ -127,10 +133,13 @@ DESCRIPTIONS: Dict[str, str] = {
     "unitree_h1": "Unitree H1, with hands (unitree_ros, MJCF + URDF)",
     "unitree_h1_2": "Unitree H1-2 (unitree_ros, MJCF + URDF)",
     "unitree_h2": "Unitree H2 (unitree_ros URDF + MJCF; unitree_mujoco MJCF)",
+    "unitree_go2": "Unitree Go2 (unitree_mujoco MJCF)",
     "unitree_dex3": "Unitree Dex3-1 hand (unitree_ros dexterous_hand_description)",
     **{f"menagerie_{d}": text + ", MJCF" for d, text in _MENAGERIE.items()},
     "menagerie_sharpa_wave": ("Sharpa Wave 22-DoF hands, left and right, and a UR5e with "
                               "each (MuJoCo Menagerie, Apache-2.0)"),
+    "menagerie_franka_emika_panda": ("Franka Hand, and a Franka FR3 with it attached "
+                                     "(MuJoCo Menagerie, Apache-2.0)"),
     "fourier_gr1": "Fourier GR1T1 and GR1T2 (Wiki-GRx-Models, URDF, GPL-3.0)",
     "fourier_gr2": "Fourier GR2 (Wiki-GRx-Models, URDF + MJCF, GPL-3.0)",
     "inspire_rh56dfx": "Inspire RH56DFX hands, left and right (URDF)",

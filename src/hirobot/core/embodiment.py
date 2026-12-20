@@ -295,6 +295,65 @@ class JointMapEntry(BaseModel):
         return self
 
 
+class GripperSim(BaseModel):
+    """How a simulator moves a gripper's fingers (``EndEffector.sim``).
+
+    ``Action.gripper[ee]`` (0 closed, 1 open) sets ``actuator``'s ``ctrl`` to
+    ``ctrl[0] + opening * (ctrl[1] - ctrl[0])``; ``Observation.gripper[ee]`` is
+    ``joint``'s position on the line from ``qpos[0]`` to ``qpos[1]``, clipped to
+    [0, 1]. The actuator keeps the model's own transmission and gains (a
+    position servo on one finger, a tendon over a linkage), so coupled fingers
+    move as the model defines them.
+
+    Attributes:
+        actuator: The MJCF actuator that moves the fingers (prefixed like the
+            other names in a nested node).
+        ctrl: Its control value when closed and when open.
+        joint: The MJCF joint the opening is read back from.
+        qpos: That joint's position when closed and when open.
+    """
+
+    actuator: str
+    ctrl: Tuple[float, float]
+    joint: str
+    qpos: Tuple[float, float]
+
+    @model_validator(mode="after")
+    def _check(self) -> "GripperSim":
+        for key in ("ctrl", "qpos"):
+            closed, opened = getattr(self, key)
+            if closed == opened:
+                raise ValueError(f"gripper sim {key}: closed and open must differ, got "
+                                 f"{[closed, opened]}")
+        return self
+
+
+class Grasp(BaseModel):
+    """A hand's open and closed (fist) poses (``EndEffector.grasp``).
+
+    ``Action.gripper[hand]`` (0 fist, 1 open) commands the hand's joints to
+    ``closed + opening * (open - closed)``; ``Observation.gripper[hand]`` is the
+    measured pose projected on that line, clipped to [0, 1]
+    (:func:`hirobot.devices.end_effector.grasp_targets`, ``grasp_opening``).
+
+    Attributes:
+        open: One value per hand joint, in the end-effector's ``joints`` order.
+        closed: The fist, likewise; differs from ``open`` in at least one joint.
+    """
+
+    open: List[float]
+    closed: List[float]
+
+    @model_validator(mode="after")
+    def _check(self) -> "Grasp":
+        if len(self.open) != len(self.closed):
+            raise ValueError(f"grasp: open has {len(self.open)} values, closed "
+                             f"{len(self.closed)}")
+        if self.open == self.closed:
+            raise ValueError("grasp: open and closed are the same pose")
+        return self
+
+
 class EndEffector(BaseModel):
     """A controllable end-effector / task-space frame.
 
@@ -323,6 +382,12 @@ class EndEffector(BaseModel):
             back as ``(q - offset) / scale``. A hand joint without an entry is
             matched to the model joint of its own name. Only simulators read
             it; a real hand driver takes the hand values as they are.
+        sim: How a simulator moves this gripper's fingers (:class:`GripperSim`);
+            needs ``has_gripper``. Only simulators read it.
+        grasp: A hand's open and fist poses (:class:`Grasp`), one value per
+            joint: ``Action.gripper`` / ``Observation.gripper`` for a hand, on a
+            real hand driver and in simulation alike. Needs ``joints`` and
+            ``has_gripper``.
     """
 
     name: str
@@ -331,9 +396,16 @@ class EndEffector(BaseModel):
     driver: Optional[Dict[str, Any]] = None
     frame: Optional[EndEffectorFrame] = None
     joint_map: Dict[str, List[JointMapEntry]] = Field(default_factory=dict)
+    sim: Optional[GripperSim] = None
+    grasp: Optional[Grasp] = None
 
     @model_validator(mode="after")
     def _check_joint_map(self) -> "EndEffector":
+        if (self.sim is not None or self.grasp is not None) and not self.has_gripper:
+            raise ValueError(f"end-effector {self.name!r}: sim / grasp need has_gripper")
+        if self.grasp is not None and len(self.grasp.open) != len(self.joints):
+            raise ValueError(f"end-effector {self.name!r}: grasp has {len(self.grasp.open)} "
+                             f"values per pose for {len(self.joints)} joints")
         unknown = sorted(set(self.joint_map) - set(self.joints))
         if unknown:
             raise ValueError(f"end-effector {self.name!r}: joint_map lists {unknown}, which are "
@@ -694,11 +766,12 @@ class Embodiment(BaseModel):
                 if j in claimed:
                     raise ValueError(f"joint {j!r} is listed by both {claimed[j]!r} and {ee.name!r}")
                 claimed[j] = ee.name
-            if ee.driver is not None and ee.joints and ee.has_gripper:
+            if ee.driver is not None and ee.joints and ee.has_gripper and ee.grasp is None:
                 raise ValueError(
                     f"end-effector {ee.name!r}: a driver with joints uses its 'joints' "
                     "interface, so the gripper is commanded through joint_target; drop "
-                    "has_gripper, or drop joints to use the 'opening' interface")
+                    "has_gripper, give the hand grasp poses, or drop joints to use the "
+                    "'opening' interface")
             if ee.driver is not None and not ee.joints and not ee.has_gripper:
                 raise ValueError(
                     f"end-effector {ee.name!r} has a driver but neither joints (a hand, "

@@ -1,4 +1,4 @@
-# Unitree 设置指南（G1 / H1-2 / H2 / H1）
+# Unitree 设置指南（G1 / H1-2 / H2 / H1 / Go2）
 
 [English](./unitree.md) | 简体中文
 
@@ -6,7 +6,7 @@
 接口通信：发布 `rt/lowcmd`，订阅 `rt/lowstate`。
 
 - **G1 / H1-2 / H2** 使用 `unitree_hg` 消息族（`msg_family: hg`，默认值）。
-- **旧版 H1（19 自由度）** 使用 `unitree_go` 消息族（`msg_family: go`）。
+- **旧版 H1（19 自由度）** 和 **Go2** 四足使用 `unitree_go` 消息族（`msg_family: go`）。
 - **G1 的机载 skill**（行走、坐下、手臂手势，由内置控制器执行）
   可以替代关节控制：`builtin_skills: g1`，见
   [机载 skill（G1）](#机载-skillg1)。
@@ -257,6 +257,13 @@ NaN：手上报的 `tau_est` 单位不是 Nm（数值是
 约 1674.6 的倍数）。原始压力传感器数组在
 `tactile["<hand>_pressure"]` 中，形状 `(9, 12)`，在手的设备文件里以 `force_sensors:` 声明。
 9 行各对应哪块垫子还没在真机上核实，所以声明里没有 `layout`。
+
+每只手的设备文件还给出张开和握拳两个姿态（`grasp:`，见
+[api.zh-CN.md](../api.zh-CN.md#配置文件参考) 中的“灵巧手的张开与握拳”），
+调用方可以像用夹爪一样用手：`Action.gripper["left_hand"]`（0 握拳、1 张开）把手
+送到两者之间对应的位置，`Observation.gripper["left_hand"]` 读回手现在在哪。
+真机和 `unitree_g1_dex3_mujoco` 都这样工作。张开是所有关节为 0；握拳让手指弯曲、
+拇指横过来，在 MJCF 中离指尖约 3 cm。这两个姿态来自模型，还没在真机上试过。
 
 `unitree_g1_dex3_mujoco` 在 MuJoCo 中运行同样的 43 个关节，
 使用 `g1_29dof_with_hand_rev_1_0.xml`（来自与第 5 节
@@ -604,6 +611,67 @@ hirobot sim unitree_h2_mujoco --viewer
 （`sim: {fixed_base: []}`）单靠 PD 站不住，会摔倒；要站立需要在 `layers:` 下加平衡或
 行走控制器，hiRobot 目前还没有这两款的控制器。两款都还没有通过 hiRobot 在真机上跑过。
 
+### 仿真 Go2（无机器人）
+
+`unitree_go2_mujoco` 是 Go2 四足（12 个关节），自由放在平地上，渲染前置相机。模型是
+unitree_mujoco 的 `go2.xml`，并入 `scene.xml` 的地面，不带其中的台阶和箱子
+（`go2_hirobot.xml`）。
+
+```bash
+hirobot assets fetch unitree_go2
+hirobot sim unitree_go2_mujoco --viewer
+```
+
+关节名和顺序是 `rt/lowcmd` 的电机顺序（FR、FL、RR、RL 四条腿，每条腿 hip、thigh、
+calf），所以针对它写的代码在 `unitree_go2` 上不用改。仿真步长 0.005 s，控制 50 Hz，
+和 unitree_rl_gym 训练 Go2 一致。默认姿态取 unitree_rl_gym 的，增益取 unitree_rl_lab
+FixStand 的站立增益（kp 60 / 80 / 80，kd 5 / 4 / 4），只靠 PD 就能在 0.31 m 高度站稳；
+策略在每个 action 里带自己的 `kp` / `kd` 时用策略的。仿真还提供：
+
+- `extra["imu_quat"]`、`extra["imu_gyro"]`、`extra["imu_acc"]`：go2.xml 的 IMU 传感器；
+- `tactile["foot_force"]`：每只脚的接触力，单位 N（FR、FL、RR、RL）；
+- `ee_poses`：四个足端 frame `FL_foot` ... `RR_foot`；
+- `images["front"]`：前置相机，1280x720。
+
+行走需要上层策略：hiWBC 的 `unitree_go2_loco` 配置以 `wbc` layer 的形式加上一个。
+这里 `safety.max_base_velocity` 是 `[3.0, 1.0, 2.0]`（vx、vy m/s，wz rad/s），大约是
+这个 layer 的 fast 策略在仿真里跑到的速度；真机的 `unitree_go2` 仍是 `[1.0, 0.5, 1.5]`。
+
+### 真机 Go2（未测试）
+
+`unitree_go2` 配 `driver: {type: unitree_sdk2}` 驱动 Go2（`unitree_go` 消息，电机
+槽位 0-11）。这些都还没有通过 hiRobot 在 Go2 上跑过。
+
+本体文件让机器人保持 sport mode（`builtin_skills: go2`）。驱动这时不创建
+`rt/lowcmd` publisher，只接受 `BASE_VELOCITY`，以 `SportClient.Move(vx, vy, wz)`
+发出。gate 先按 `safety.max_base_velocity` 截断，`hold()` 发零速度。指令看门狗、
+`estop()` 和 `disconnect()` 发 `StopMove`。关节指令抛 `SafetyError`。机载 skill 是
+取自 unitree_sdk2_python（a035ade）的固定列表，都不带参数：
+
+| Skill | SportClient 调用 | |
+|---|---|---|
+| `stand_up` | `StandUp`（1004） | 站起，关节锁定，不平衡 |
+| `stand_down` | `StandDown`（1005） | 趴下 |
+| `recovery_stand` | `RecoveryStand`（1006） | 从趴下或摔倒中起身，平衡站立 |
+| `balance_stand` | `BalanceStand`（1002） | 平衡站立，可以接 `Move` |
+| `stop_move` | `StopMove`（1003） | 停止行走 |
+| `damp` | `Damp`（1001） | 带阻尼放松；站着的机器人会趴下 |
+
+`sport` 服务不应答时，skill 以 RPC 码 3102 失败，报错会说明 sport mode 没在运行。
+
+底层控制和 sport mode 互斥。要发关节指令，设 `builtin_skills: null`。本体文件里
+`check_motion_mode: true`，`connect()` 在创建 publisher 之前先问 motion switcher
+（`CheckMode`）：有服务在运行或 switcher 不应答时直接报错，什么都不发。先关掉
+sport mode（用 `stand_down` 和 `damp` 让机器人趴下，再用 Unitree app），或在机器人
+趴下或吊起时设 `release_motion_mode: true`，和 `example/go2/low_level/go2_stand_example.py` 一样。
+
+- `tactile["foot_force"]` 来自 `LowState.foot_force`（`foot_force_sensor`），是
+  四个 int16 原始读数（FR、FL、RR、RL），不是仿真里的 N。
+- 前置相机用和 G1 相同的 videohub 客户端（`unitree_videohub`）。
+  `camera/unitree/go2_front.yaml` 里的分辨率和视场角是标称值。
+- `hirobot scan` 看到 `unitree_go` LowState 的电机槽位 0-11 时给出
+  `robots/unitree_go2`，槽位 0-8 和 10-19 时给出 `robots/unitree_h1`。
+
 ### 模型说明
 
 unitree_ros 的 MJCF 没有关节 armature（转子惯量）。没有它，轻质的
@@ -837,7 +905,7 @@ python scripts/unitree_setup.py restore --config my_g1.yaml --iface eth0
   动作 id 无效。
 - **没有 LowState：** `connect()` 约 5 s 后超时。检查网卡名、
   子网，以及机器人是否已上电。
-- **关节数量 / 顺序：** G1 = 29，H1-2 = 27，H2 = 31，H1 = 19。用错
+- **关节数量 / 顺序：** G1 = 29，H1-2 = 27，H2 = 31，H1 = 19，Go2 = 12。用错
   配置会导致维度不匹配。
 - **并联踝关节（hg 上的 `mode_pr`）：** 在部分型号上，踝关节以 PR 或
   AB 模式运行，默认 PR。AB（并联）控制需要扩展驱动

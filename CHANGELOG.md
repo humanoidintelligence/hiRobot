@@ -5,6 +5,42 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.18] - 2026-12-20
+
+The Unitree Go2, grippers and dexterous hands that open and close in MuJoCo,
+two PiPERs at one table, the FR3 with the Franka Hand, and simulated touch on
+the Inspire hands.
+
+### Added
+
+- Unitree Go2 (EDU): `unitree_go2` on hardware (sport mode skills and
+  `SportClient.Move`; not yet run on hardware) and `unitree_go2_mujoco`.
+- Grippers move in MuJoCo: `Action.gripper` drives the model's finger
+  actuator and `Observation.gripper` reports the opening, for the PiPER,
+  WidowX 250 S and the UR5e with the Robotiq 2F-85. Device files give this as
+  `model.grippers` (body) or `model.gripper` (end effector).
+- Dexterous hands open and close through `Action.gripper` (0 fist, 1 open)
+  when their device file gives `grasp: {open, closed}`, on hardware and in
+  simulation; the Unitree Dex3-1 hands have both poses (the fist is not yet
+  tried on hardware).
+- MuJoCo configs `agilex_piper_dual_mujoco` (two PiPERs at one table) and
+  `franka_fr3_hand_mujoco` (FR3 with the Franka Hand, DROID camera layout),
+  and the same two with the `mink_ik` layer for Cartesian control
+  (`agilex_piper_dual_mujoco_ik`, `franka_fr3_hand_mujoco_ik`; extra `ik`).
+- Inspire RH56DFX in simulation: `tactile["<hand>_force"]` reads six MuJoCo
+  touch spheres, in N (the four finger pads, the thumb tip, and the thumb's
+  first segment for `thumb_rotation`, an approximation); not yet compared with
+  the hardware readings. Example `examples/unitree_h1_inspire_grip.yaml` closes
+  both hands on a bar.
+- `sim.scene` accepts `pkg://` paths; the table scene ships with the package.
+- Simulation assets v7: adds the Go2 (v6) and the Franka Hand with
+  `fr3_hand_hirobot.xml` (v7).
+
+### Changed
+
+- In a simulated robot, a tactile sensor with `sim:` sites reports `units` N;
+  the device file's `units` (such as `raw`) is the hardware's.
+
 ## [0.0.17] - 2026-12-18
 
 Force and tactile readings in `Observation` (simulation, recording, live and
@@ -69,9 +105,6 @@ for viewers in another process, and one IK layer over a dual-arm simulation.
   currents, which are now `extra["joint_current"]`.
 - **breaking** Unitree Dex3: the pressure arrays moved from
   `extra["<hand>_pressure"]` to `tactile["<hand>_pressure"]`.
-- UR e-Series `tcp` frame: at the tool flange (the MJCF's `attachment_site`),
-  where it was the `wrist_3_link` origin; FR3 (DROID) `ee` likewise at the
-  flange, 107 mm past `fr3_link7`.
 - Unitree H2 in simulation: per-joint armature 0.02 (head 0.01), the values the
   H2 walking policies are trained with, over the MJCF's 0.01.
 - `mink_ik`: two end-effectors on one link (a UR's `tcp` and the gripper on its
@@ -914,6 +947,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.18]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.15...v0.0.16
 [0.0.15]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.14...v0.0.15

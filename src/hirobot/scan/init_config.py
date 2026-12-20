@@ -245,6 +245,7 @@ def open_read_only(path: Union[str, os.PathLike], drop: Sequence[str] = ()) -> A
     from hirobot.loading.build import only_body
     from hirobot.loading.registry import get_body
     from hirobot.loading.tree import load_robot
+    from hirobot.sim.view import read_only_driver
 
     body_path, dev = only_body(load_robot(str(path)), "hirobot init")
     name = (dev.driver or {"type": "toy"})["type"]
@@ -255,7 +256,7 @@ def open_read_only(path: Union[str, os.PathLike], drop: Sequence[str] = ()) -> A
         raise ValueError(f"body driver {name!r} has no read_only mode, so it is not opened "
                          "(it could command the robot)")
     over: Dict[str, Any] = {p: {"driver": None} for p in drop}
-    over[body_path] = {"driver": dict(dev.driver or {}, read_only=True)}
+    over[body_path] = {"driver": dict(dev.driver or {}, **read_only_driver(dev.driver))}
     return make_robot(str(path), overrides=over)
 
 
