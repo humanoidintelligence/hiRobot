@@ -14,24 +14,24 @@
 device: end_effector
 interface: joints
 joints:
-  - {name: right_finger1_joint1,  position_limit: [0.0475, 1.6033], torque_limit: 0.4452}
-  - {name: right_finger1_joint2,  position_limit: [-0.1387, 0.9324], torque_limit: 0.4259}
-  - {name: right_finger1_joint3,  position_limit: [-0.4642, 1.5623], torque_limit: 0.1888}
-  - {name: right_finger1_joint4,  position_limit: [-0.4699, 1.5568], torque_limit: 0.1468}
-  - {name: right_finger2_joint1,  position_limit: [-0.1585, 1.5604], torque_limit: 0.6188}
-  - {name: right_finger2_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1822}
-  - {name: right_finger2_joint3,  position_limit: [-0.4777, 1.5485], torque_limit: 0.2251}
-  - {name: right_finger2_joint4,  position_limit: [-0.4683, 1.5753], torque_limit: 0.217}
-  - {name: right_finger3_joint1,  position_limit: [-0.1644, 1.5516], torque_limit: 0.6494}
-  - {name: right_finger3_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1827}
-  - {name: right_finger3_joint3,  position_limit: [-0.4739, 1.5512], torque_limit: 0.2078}
-  - {name: right_finger3_joint4,  position_limit: [-0.4684, 1.5745], torque_limit: 0.2018}
-  - {name: right_finger4_joint1,  position_limit: [-0.1554, 1.5585], torque_limit: 0.6389}
-  - {name: right_finger4_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1832}
-  - {name: right_finger4_joint3,  position_limit: [-0.4765, 1.5487], torque_limit: 0.2249}
-  - {name: right_finger4_joint4,  position_limit: [-0.4777, 1.5634], torque_limit: 0.2044}
-  - {name: right_finger5_joint1,  position_limit: [-0.1626, 1.5585], torque_limit: 0.6441}
-  - {name: right_finger5_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1798}
-  - {name: right_finger5_joint3,  position_limit: [-0.4768, 1.549], torque_limit: 0.2384}
-  - {name: right_finger5_joint4,  position_limit: [-0.4683, 1.5735], torque_limit: 0.1866}
+  - {name: right_finger1_joint1,  position_limit: [0.0475, 1.6033], torque_limit: 0.4452, group: right_hand}
+  - {name: right_finger1_joint2,  position_limit: [-0.1387, 0.9324], torque_limit: 0.4259, group: right_hand}
+  - {name: right_finger1_joint3,  position_limit: [-0.4642, 1.5623], torque_limit: 0.1888, group: right_hand}
+  - {name: right_finger1_joint4,  position_limit: [-0.4699, 1.5568], torque_limit: 0.1468, group: right_hand}
+  - {name: right_finger2_joint1,  position_limit: [-0.1585, 1.5604], torque_limit: 0.6188, group: right_hand}
+  - {name: right_finger2_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1822, group: right_hand}
+  - {name: right_finger2_joint3,  position_limit: [-0.4777, 1.5485], torque_limit: 0.2251, group: right_hand}
+  - {name: right_finger2_joint4,  position_limit: [-0.4683, 1.5753], torque_limit: 0.217, group: right_hand}
+  - {name: right_finger3_joint1,  position_limit: [-0.1644, 1.5516], torque_limit: 0.6494, group: right_hand}
+  - {name: right_finger3_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1827, group: right_hand}
+  - {name: right_finger3_joint3,  position_limit: [-0.4739, 1.5512], torque_limit: 0.2078, group: right_hand}
+  - {name: right_finger3_joint4,  position_limit: [-0.4684, 1.5745], torque_limit: 0.2018, group: right_hand}
+  - {name: right_finger4_joint1,  position_limit: [-0.1554, 1.5585], torque_limit: 0.6389, group: right_hand}
+  - {name: right_finger4_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1832, group: right_hand}
+  - {name: right_finger4_joint3,  position_limit: [-0.4765, 1.5487], torque_limit: 0.2249, group: right_hand}
+  - {name: right_finger4_joint4,  position_limit: [-0.4777, 1.5634], torque_limit: 0.2044, group: right_hand}
+  - {name: right_finger5_joint1,  position_limit: [-0.1626, 1.5585], torque_limit: 0.6441, group: right_hand}
+  - {name: right_finger5_joint2,  position_limit: [-0.37, 0.37], torque_limit: 0.1798, group: right_hand}
+  - {name: right_finger5_joint3,  position_limit: [-0.4768, 1.549], torque_limit: 0.2384, group: right_hand}
+  - {name: right_finger5_joint4,  position_limit: [-0.4683, 1.5735], torque_limit: 0.1866, group: right_hand}
 driver: {type: wuji_sdk, side: right}

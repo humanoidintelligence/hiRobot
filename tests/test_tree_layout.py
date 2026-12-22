@@ -330,3 +330,57 @@ def test_clashing_names_are_refused(lab):
                 a: {from: ../body/arm.yaml}
                 b: {from: ../body/arm.yaml}
             """)
+
+
+def test_kind_role_and_group_come_from_the_device_files(lab):
+    _write(lab, "body/dog.yaml", """\
+        device: body
+        kind: quadruped
+        floating_base: true
+        joints: [{name: fl_hip, group: front_left_leg}, {name: fr_hip}]
+        mounts: {back: {link: trunk}}
+        """)
+    emb = _layout(lab, """\
+        assembly:
+          parts:
+            body:  {from: ../body/dog.yaml}
+            front: {from: ../camera/cam.yaml, overrides: {role: head}}
+            arm:   {from: ../body/arm.yaml}
+          placement:
+            arm: {on: body.back}
+        """).embodiment
+    assert emb.kind.value == "quadruped"  # the arm on its back has no floating base
+    assert [j.group for j in emb.joints] == ["front_left_leg", None, None, None]
+    assert {c.name: c.role for c in emb.cameras} == {"front": "head"}
+    # Without kind:, the floating base decides, as before.
+    assert node_layout(load_robot(lab / "robots/humanoid.yaml").root).embodiment.kind.value \
+        == "humanoid"
+    assert node_layout(load_robot(lab / "robots/single.yaml").root).embodiment.cameras[0].role \
+        is None
+
+
+@pytest.mark.parametrize("text, match", [
+    ("device: body\nkind: dog\n", r"kind must be one of \['humanoid', 'arm', 'quadruped'\]"),
+    ("device: body\njoints: [{name: j, group: ''}]\n", r"group must be a non-empty string"),
+    ("device: camera\nwidth: 4\nheight: 4\nrole: 3\n", r"role must be a non-empty string"),
+])
+def test_bad_kind_role_or_group_is_refused(lab, text, match):
+    _write(lab, "body/bad.yaml", text)
+    with pytest.raises(ValueError, match=match):
+        _layout(lab, "assembly:\n  parts:\n    x: {from: ../body/bad.yaml}\n")
+
+
+def test_built_in_configs_declare_kind_roles_and_groups():
+    from hirobot import load_embodiment
+
+    go2 = load_embodiment("unitree_go2_mujoco")
+    assert go2.kind.value == "quadruped"
+    assert {j.group for j in go2.joints} == {"front_left_leg", "front_right_leg",
+                                            "rear_left_leg", "rear_right_leg"}
+    g1 = load_embodiment("unitree_g1_dex3")
+    assert g1.kind.value == "humanoid" and {c.role for c in g1.cameras} == {"head"}
+    assert g1.joints[g1.joint_names.index("left_knee")].group == "left_leg"
+    assert g1.joints[g1.joint_names.index("right_hand_thumb_0")].group == "right_hand"
+    fr3 = load_embodiment("franka_fr3_droid")
+    assert {c.name: c.role for c in fr3.cameras} == {"wrist": "wrist", "left": "scene",
+                                                     "right": "scene"}

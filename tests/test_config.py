@@ -153,7 +153,8 @@ def test_cli_lists_and_resolves(capsys):
         "end_effector/wuji/hand_left", "end_effector/wuji/hand_right"]
     main(["info", "--config", "unitree_g1", "--resolved"])
     out = capsys.readouterr().out
-    assert yaml.safe_load(out)["assembly"]["parts"]["head"] == {"from": "camera/intel/d435i"}
+    assert yaml.safe_load(out)["assembly"]["parts"]["head"] == {
+        "from": "camera/intel/d435i", "overrides": {"role": "head"}}
 
 
 def test_expanded_configs_match_the_snapshot():

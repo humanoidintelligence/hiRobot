@@ -418,7 +418,7 @@ maintainers: []
 | 字段 | 类型 | 默认值 | 含义 |
 |---|---|---|---|
 | `name` | `str` | 必填 | 标识符 |
-| `kind` | `EmbodimentKind` | `HUMANOID` | `"humanoid"` 或 `"arm"` |
+| `kind` | `EmbodimentKind` | `HUMANOID` | `"humanoid"`、`"arm"` 或 `"quadruped"`。取 body 设备文件的 `kind:`；没写时有浮动基座为 `humanoid`，没有为 `arm` |
 | `control_hz` | `int` | `30` | 控制循环对真机限速所用的频率 |
 | `joints` | `List[Joint]` | `[]` | 驱动关节，按规范的向量顺序排列 |
 | `floating_base` | `bool` | `True` | 机器人有可移动的基座（IMU / 基座状态） |
@@ -445,6 +445,7 @@ maintainers: []
 | | `torque_limit` | `float` or `None` | 最大绝对力矩（Nm） |
 | | `axis` | `(x, y, z)` or `None` | 关节转轴的单位向量，在该关节带动的 link 的坐标系里（同 URDF `<axis>` 和 MJCF `axis`），不是世界坐标系 |
 | | `parent_link` | `str` or `None` | 关节挂在哪个 link 上（URDF `<parent>`） |
+| | `group` | `str` or `None` | 关节属于哪一肢，给用户界面分组用：`left_arm`、`right_arm`、`arm`（单臂）、`left_leg`、`right_leg`、`front_left_leg`、`front_right_leg`、`rear_left_leg`、`rear_right_leg`、`waist`、`head`、`left_hand`、`right_hand`、`hand`、`gripper`、`wheel`。自由字符串，hiRobot 自己不读。内置 body 和末端执行器文件都写了 |
 | | `drive` | `"position"`（默认）或 `"velocity"` | 这个关节的命令跟踪什么。`velocity`：没有位置环，关节跟随 `Action.joint_velocity` 的速度目标（例如轮子），位置目标对它没有意义。设备文件写了 `velocity` 的关节，`model:` 里的 `kp` 必须是 0，否则加载报错。`kp` 为 0 的关节不写 `velocity` 就不算速度关节。目前只有 Mondo Beni 的 `LW`、`RW` |
 | | `temperature_limit` | `(warn, shutdown)` or `None` | 电机温度（摄氏度）：`warn` 是监控该标为过热的温度，`shutdown` 是不能再继续命令的温度。两档都 > 0，`warn <= shutdown`。`safety:` 没写 `max_joint_temperature` 时安全门用 `shutdown` |
 | `EndEffector` | `name` | `str` | `ee_poses` / `ee_targets` / `gripper` 中的键 |
@@ -462,6 +463,7 @@ maintainers: []
 | | `fps` | `float` or `None` | 标称帧率。`stale_sources` 用它判断过期；`control_hz` 超过它两倍时 `make_robot` 警告。仿真相机按这个帧率渲染（没有时按 `sim.camera_fps`） |
 | | `mount` | `CameraMount` or `None` | 相机的安装位置：`body`（连杆名）、`pos`（m，在该连杆中）、光学坐标系（z 向前，x 向右，y 向下）在该连杆中的 `quat` `[x, y, z, w]`、`fovy`（垂直视场角，度）。这就是相机的外参：`mujoco` 本体按这个位姿把相机渲染进 `images`；对真实相机，它是标定出的位姿，用 `Robot.camera_info` 读回。配置里由相机的 `placement` 给出 |
 | | `intrinsics` | `CameraIntrinsics` or `None` | 标定得到的固定内参（相机文件的 `intrinsics:`）。比驱动从设备读到的优先 |
+| | `role` | `str` or `None` | 相机从哪里看，给用户界面用：`head`、`wrist`、`chest`、`scene`（固定在环境里）或 `base`（装在移动底盘上）。自由字符串，hiRobot 自己不读。通常在机器人配置里按机器人写（`overrides: {role: wrist}`）；内置机器人配置都写了 |
 | `CameraIntrinsics` | `width`, `height` | `int` | 这套内参对应的图像尺寸。配置里默认取相机的 `width` / `height` |
 | | `fx`, `fy`, `cx`, `cy` | `float` | 针孔模型的焦距和主点，单位像素。像素 `(u, v)` 原点在左上角，`u` 向右，`v` 向下，像素中心在整数坐标上。光学坐标系（OpenCV：z 向前，x 向右，y 向下；单位 m）中的点 `(x, y, z)` 在畸变前投影到 `u = fx·x/z + cx`、`v = fy·y/z + cy` |
 | | `model`, `coeffs` | `str`, `tuple` | 畸变：`none`（默认，无系数）、`brown_conrady` / `plumb_bob`（OpenCV 的 `k1, k2, p1, p2, k3`）、`inverse_brown_conrady`（RealSense，同样 5 个）、`kannala_brandt`（OpenCV 鱼眼 `k1..k4`）。系数全为 0 时算作 `none` |
@@ -1248,11 +1250,12 @@ assets.is_fetched("unitree_g1")   # True
 
 ```yaml
 device: body                # 类型；其余键取决于它
+kind: arm                   # 可选：humanoid | arm | quadruped（默认按 floating_base）
 control_hz: 125
 floating_base: false
 joints:                     # body / end_effector
   - name: shoulder_pan
-  - {name: wrist_3, position_limit: [-6.28, 6.28], torque_limit: 28}
+  - {name: wrist_3, position_limit: [-6.28, 6.28], torque_limit: 28, group: arm}
 frames:                     # 任务空间坐标系（末端执行器 site）
   - {name: tcp}
 mounts:                     # 组件可以挂接的位置（link -> site）
@@ -1306,7 +1309,7 @@ grasp:
 | --- | --- | --- |
 | `pkg://<package>/<path>` | `pkg://reachy_mini/descriptions/reachy_mini/mjcf/reachy_mini.xml` | 已安装的 Python 包 `<package>` 里的这个文件（`mjcf`、`urdf`、`package_roots` 都可用）。用 `importlib.util.find_spec` 找包，不 import 它。包没装时路径保持原样，配置照常加载，打开模型时抛 `FileNotFoundError` 并提示 `pip install`。指向包外的路径（`..`、`//`）报错 |
 
-相机文件带 `width` / `height` / `fps` / `depth` / `fovy` / `intrinsics`（`{fx, fy, cx, cy}`，可选 `width`、`height`、`model`、`coeffs`）；末端执行器文件带 `interface`（`joints` 或
+相机文件带 `width` / `height` / `fps` / `depth` / `fovy` / `role` / `intrinsics`（`{fx, fy, cx, cy}`，可选 `width`、`height`、`model`、`coeffs`）；末端执行器文件带 `interface`（`joints` 或
 `opening`）、`joints`、`grasp`、`tcp`；麦克风或扬声器只带 `driver`。
 
 **机器人配置**有一个 `assembly:` 节点列出它的部件。部件是一个设备或另一个节点，用 `from:`（内置名字或路径，
@@ -1512,7 +1515,7 @@ stderr。HTTP 默认只听 `127.0.0.1`；用别的 `--host` 时，能访问这�
 
 | 类别 | 工具 | 作用 |
 |---|---|---|
-| `observe` | `describe_robot` | 名字、类型、`control_hz`、关节（名字、限位和 `drive`，顺序就是关节列表用的顺序）、末端执行器、相机（内参和安装位置）、`action_modes`、`action_mode_info`、开着的工具、`max_steps` |
+| `observe` | `describe_robot` | 名字、类型、`control_hz`、关节（名字、限位、`drive` 和 `group`，顺序就是关节列表用的顺序）、末端执行器、相机（`role`、内参和安装位置）、`action_modes`、`action_mode_info`、开着的工具、`max_steps` |
 | `observe` | `get_observation` | 状态 JSON（关节数组为 `{关节: 值}`、末端位姿、夹爪、基座、时间戳），加每个相机一张 JPEG，以及每个相机在这一帧的位姿（`camera_poses`）。`images: false` 只要状态；`cameras: [...]` 选相机；`depth: true` 另以 resource 给出深度（见[深度和相机位姿](#深度和相机位姿)） |
 | `observe` | `get_robot_status` | `get_status()`（故障、电池、温度、安全门计数、命令进度），加 `skill_running` 和 MCP 租约状态 |
 | `observe` | `check_reachable` | IK 能不能把末端放到目标位姿，不动机器人。只在带有能检查的 IK 层（`mink_ik`）的机器人上有；见[检查可达性](#检查可达性) |

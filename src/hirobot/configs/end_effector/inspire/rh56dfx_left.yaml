@@ -12,12 +12,12 @@
 device: end_effector
 interface: joints
 joints:
-  - {name: left_hand_pinky,          position_limit: [0.0, 1.0]}
-  - {name: left_hand_ring,           position_limit: [0.0, 1.0]}
-  - {name: left_hand_middle,         position_limit: [0.0, 1.0]}
-  - {name: left_hand_index,          position_limit: [0.0, 1.0]}
-  - {name: left_hand_thumb_bend,     position_limit: [0.0, 1.0]}
-  - {name: left_hand_thumb_rotation, position_limit: [0.0, 1.0]}
+  - {name: left_hand_pinky,          position_limit: [0.0, 1.0], group: left_hand}
+  - {name: left_hand_ring,           position_limit: [0.0, 1.0], group: left_hand}
+  - {name: left_hand_middle,         position_limit: [0.0, 1.0], group: left_hand}
+  - {name: left_hand_index,          position_limit: [0.0, 1.0], group: left_hand}
+  - {name: left_hand_thumb_bend,     position_limit: [0.0, 1.0], group: left_hand}
+  - {name: left_hand_thumb_rotation, position_limit: [0.0, 1.0], group: left_hand}
 # In simulation each hand value drives the finger joints of h1_with_hand.xml
 # (unitree_ros robots/h1_description), q = offset + scale * value, read back from the
 # first one. Ranges from Unitree xr_teleoperate robot_hand_inspire.py, which

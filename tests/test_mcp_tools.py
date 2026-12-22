@@ -109,6 +109,7 @@ def test_describe_robot():
     assert "send_actions" in d["tools"]
     assert d["action_mode_info"] == {}
     assert {j["drive"] for j in d["joints"]} == {"position"}
+    assert {j["group"] for j in d["joints"]} == {"arm"} and cam["role"] is None
 
 
 def test_describe_robot_action_mode_info():

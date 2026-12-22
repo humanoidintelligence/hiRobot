@@ -405,8 +405,9 @@ def tool_specs(settings: McpSettings) -> List[ToolSpec]:
     n = settings.max_steps
     every = [
         ToolSpec("describe_robot", "observe",
-                 "What the robot is: name, kind, control rate, joints (names and limits, in the "
-                 "order joint lists use), end effectors, cameras with intrinsics and mount, "
+                 "What the robot is: name, kind, control rate, joints (names, limits and limb "
+                 "group, in the order joint lists use), end effectors, cameras with role, "
+                 "intrinsics and mount, "
                  "action modes, and which tools are on. Call this first.", _NO_ARGS,
                  _out(name=_STR, kind=_STR, control_hz={"type": "number"}, floating_base=_BOOL,
                       joints=_LIST, end_effectors=_LIST, cameras=_LIST, action_modes=_LIST,
@@ -754,7 +755,7 @@ class RobotTools:
         cameras = []
         for cam in emb.cameras:
             entry: Dict[str, Any] = {"name": cam.name, "width": cam.width, "height": cam.height,
-                                     "depth": cam.depth}
+                                     "depth": cam.depth, "role": cam.role}
             try:
                 info = robot.camera_info(cam.name)
                 entry["intrinsics"] = info.intrinsics
@@ -767,7 +768,8 @@ class RobotTools:
             "name": emb.name, "kind": emb.kind, "control_hz": emb.control_hz,
             "floating_base": emb.floating_base,
             "joints": [{"name": j.name, "position_limit": j.position_limit,
-                        "torque_limit": j.torque_limit, "drive": j.drive} for j in emb.joints],
+                        "torque_limit": j.torque_limit, "drive": j.drive, "group": j.group}
+                       for j in emb.joints],
             "end_effectors": [{"name": e.name, "has_gripper": e.has_gripper} for e in emb.end_effectors],
             "cameras": cameras,
             "action_modes": [m.value for m in robot.action_modes],

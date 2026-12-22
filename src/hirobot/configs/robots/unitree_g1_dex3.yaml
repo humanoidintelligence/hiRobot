@@ -50,7 +50,7 @@ assembly:
                0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
     left_hand: {from: end_effector/unitree/dex3_1_left}
     right_hand: {from: end_effector/unitree/dex3_1_right}
-    head: {from: camera/intel/d435i}
+    head: {from: camera/intel/d435i, overrides: {role: head}}
     head_mic: {from: microphone/unitree/g1}
     head_speaker: {from: speaker/unitree/g1}
   placement:

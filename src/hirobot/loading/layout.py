@@ -149,6 +149,19 @@ def node_layout(node: NodeSpec, name: Optional[str] = None,
                       floating=floating_part is not None, moving=floating_part)
 
 
+def body_kind(bodies: List[DeviceSpec], floating: bool) -> EmbodimentKind:
+    """The kind the bodies declare (``kind:``), else humanoid with a floating base, else arm.
+
+    With a floating base only the floating bodies count (an arm on a quadruped is still
+    a quadruped); several bodies declaring different kinds fall back the same way.
+    """
+    counted = [b for b in bodies if b.fields.get("floating_base")] if floating else bodies
+    declared = {b.fields.get("kind") for b in counted}
+    if len(declared) == 1 and None not in declared:
+        return EmbodimentKind(declared.pop())
+    return EmbodimentKind.HUMANOID if floating else EmbodimentKind.ARM
+
+
 def model_ref(dev: DeviceSpec) -> Optional[ModelRef]:
     """The :class:`ModelRef` of a device's ``model:`` (the MJCF when it has both), or ``None``."""
     model = dev.fields.get("model")
@@ -375,7 +388,7 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
                                                         fovy=f["fovy"])
             cams.append(Camera(name=p, width=f["width"], height=f["height"], driver=part.driver,
                                mount=mount, depth=f["depth"], fps=f.get("fps"),
-                               intrinsics=f.get("intrinsics")))
+                               intrinsics=f.get("intrinsics"), role=f.get("role")))
         elif part.kind == "microphone":
             mics.append(AudioDevice(name=p, driver=part.driver))
         else:
@@ -391,7 +404,7 @@ def _embodiment(node: NodeSpec, name: Optional[str], layouts: Dict[str, PartLayo
     try:
         return Embodiment(
             name=name if name is not None else (node.name or "robot"),
-            kind=EmbodimentKind.HUMANOID if floating else EmbodimentKind.ARM,
+            kind=body_kind(bodies, floating),
             control_hz=node.control_hz or (min(hz) if hz else 30),
             joints=joints, floating_base=floating, end_effectors=ees, cameras=cams,
             force_sensors=sensors, microphones=mics, speakers=spks, parts=dict(sorted(parts.items())),

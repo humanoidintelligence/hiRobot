@@ -10,35 +10,35 @@ device: body
 control_hz: 100
 floating_base: true
 joints:
-  - {name: left_hip_pitch_joint,   position_limit: [-2.618, 2.618]}
-  - {name: left_hip_roll_joint,    position_limit: [-0.593, 1.571]}
-  - {name: left_hip_yaw_joint,     position_limit: [-0.698, 1.571]}
-  - {name: left_knee_pitch_joint,  position_limit: [-0.087, 2.356]}
-  - {name: left_ankle_pitch_joint, position_limit: [-0.785, 0.785]}
-  - {name: left_ankle_roll_joint,  position_limit: [-0.384, 0.384]}
-  - {name: right_hip_pitch_joint,   position_limit: [-2.618, 2.618]}
-  - {name: right_hip_roll_joint,    position_limit: [-1.571, 0.593]}
-  - {name: right_hip_yaw_joint,     position_limit: [-1.571, 0.698]}
-  - {name: right_knee_pitch_joint,  position_limit: [-0.087, 2.356]}
-  - {name: right_ankle_pitch_joint, position_limit: [-0.785, 0.785]}
-  - {name: right_ankle_roll_joint,  position_limit: [-0.384, 0.384]}
-  - {name: waist_yaw_joint,  position_limit: [-2.618, 2.618]}
-  - {name: head_yaw_joint,   position_limit: [-1.396, 1.396]}
-  - {name: head_pitch_joint, position_limit: [-0.524, 0.524]}
-  - {name: left_shoulder_pitch_joint, position_limit: [-2.967, 2.967]}
-  - {name: left_shoulder_roll_joint,  position_limit: [-0.524, 2.792]}
-  - {name: left_shoulder_yaw_joint,   position_limit: [-1.833, 1.833]}
-  - {name: left_elbow_pitch_joint,    position_limit: [-1.527, 0.48]}
-  - {name: left_wrist_yaw_joint,      position_limit: [-1.833, 1.833]}
-  - {name: left_wrist_pitch_joint,    position_limit: [-0.611, 0.611]}
-  - {name: left_wrist_roll_joint,     position_limit: [-0.96, 0.96]}
-  - {name: right_shoulder_pitch_joint, position_limit: [-2.967, 2.967]}
-  - {name: right_shoulder_roll_joint,  position_limit: [-2.792, 0.524]}
-  - {name: right_shoulder_yaw_joint,   position_limit: [-1.833, 1.833]}
-  - {name: right_elbow_pitch_joint,    position_limit: [-1.527, 0.48]}
-  - {name: right_wrist_yaw_joint,      position_limit: [-1.833, 1.833]}
-  - {name: right_wrist_pitch_joint,    position_limit: [-0.611, 0.611]}
-  - {name: right_wrist_roll_joint,     position_limit: [-0.96, 0.96]}
+  - {name: left_hip_pitch_joint,   position_limit: [-2.618, 2.618], group: left_leg}
+  - {name: left_hip_roll_joint,    position_limit: [-0.593, 1.571], group: left_leg}
+  - {name: left_hip_yaw_joint,     position_limit: [-0.698, 1.571], group: left_leg}
+  - {name: left_knee_pitch_joint,  position_limit: [-0.087, 2.356], group: left_leg}
+  - {name: left_ankle_pitch_joint, position_limit: [-0.785, 0.785], group: left_leg}
+  - {name: left_ankle_roll_joint,  position_limit: [-0.384, 0.384], group: left_leg}
+  - {name: right_hip_pitch_joint,   position_limit: [-2.618, 2.618], group: right_leg}
+  - {name: right_hip_roll_joint,    position_limit: [-1.571, 0.593], group: right_leg}
+  - {name: right_hip_yaw_joint,     position_limit: [-1.571, 0.698], group: right_leg}
+  - {name: right_knee_pitch_joint,  position_limit: [-0.087, 2.356], group: right_leg}
+  - {name: right_ankle_pitch_joint, position_limit: [-0.785, 0.785], group: right_leg}
+  - {name: right_ankle_roll_joint,  position_limit: [-0.384, 0.384], group: right_leg}
+  - {name: waist_yaw_joint,  position_limit: [-2.618, 2.618], group: waist}
+  - {name: head_yaw_joint,   position_limit: [-1.396, 1.396], group: head}
+  - {name: head_pitch_joint, position_limit: [-0.524, 0.524], group: head}
+  - {name: left_shoulder_pitch_joint, position_limit: [-2.967, 2.967], group: left_arm}
+  - {name: left_shoulder_roll_joint,  position_limit: [-0.524, 2.792], group: left_arm}
+  - {name: left_shoulder_yaw_joint,   position_limit: [-1.833, 1.833], group: left_arm}
+  - {name: left_elbow_pitch_joint,    position_limit: [-1.527, 0.48], group: left_arm}
+  - {name: left_wrist_yaw_joint,      position_limit: [-1.833, 1.833], group: left_arm}
+  - {name: left_wrist_pitch_joint,    position_limit: [-0.611, 0.611], group: left_arm}
+  - {name: left_wrist_roll_joint,     position_limit: [-0.96, 0.96], group: left_arm}
+  - {name: right_shoulder_pitch_joint, position_limit: [-2.967, 2.967], group: right_arm}
+  - {name: right_shoulder_roll_joint,  position_limit: [-2.792, 0.524], group: right_arm}
+  - {name: right_shoulder_yaw_joint,   position_limit: [-1.833, 1.833], group: right_arm}
+  - {name: right_elbow_pitch_joint,    position_limit: [-1.527, 0.48], group: right_arm}
+  - {name: right_wrist_yaw_joint,      position_limit: [-1.833, 1.833], group: right_arm}
+  - {name: right_wrist_pitch_joint,    position_limit: [-0.611, 0.611], group: right_arm}
+  - {name: right_wrist_roll_joint,     position_limit: [-0.96, 0.96], group: right_arm}
 
 frames:
   - {name: left_hand,  link: left_end_effector_link}

@@ -4,6 +4,23 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.20] - 2026-12-22
+
+机器人自己声明是什么类型、每个相机从哪里看、每个关节属于哪一肢，用户界面不用再按名字猜。
+
+### 新增
+
+- `EmbodimentKind.QUADRUPED`。body 设备文件可以写 `kind:`（`humanoid`、`arm` 或 `quadruped`）；不写时照旧按浮动基座定。
+- `Camera.role`：相机从哪里看（`head`、`wrist`、`chest`、`scene`、`base`），相机键 `role:`，通常在机器人配置的
+  `overrides` 里按机器人写。内置机器人配置和 examples 都写了。
+- `Joint.group`：关节属于哪一肢（`left_arm`、`right_arm`、`arm`、`left_leg`、`front_left_leg`、……、`waist`、`head`、
+  `left_hand`、`gripper`、`wheel`），关节键 `group:`。内置 body 和末端执行器文件的每个关节都写了。
+- MCP `describe_robot` 给出每个关节的 `group` 和每个相机的 `role`。hiRobot 自己不读这两个字段，都是自由字符串。
+
+### 变更
+
+- **不兼容** `unitree_go2` 和 `unitree_go2_mujoco` 的 `kind` 是 `quadruped`（原来是 `humanoid`）。
+
 ## [0.0.19] - 2026-12-22
 
 驱动可以说明某种动作模式不控制哪些关节。
@@ -618,6 +635,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.20]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.16...v0.0.17

@@ -22,11 +22,11 @@ device: body
 control_hz: 50
 floating_base: false
 joints:
-  - {name: Rotation, position_limit: [-1.92, 1.92]}
-  - {name: Pitch, position_limit: [-3.32, 0.174]}
-  - {name: Elbow, position_limit: [-0.174, 3.14]}
-  - {name: Wrist_Pitch, position_limit: [-1.66, 1.66]}
-  - {name: Wrist_Roll, position_limit: [-2.79, 2.79]}
+  - {name: Rotation, position_limit: [-1.92, 1.92], group: arm}
+  - {name: Pitch, position_limit: [-3.32, 0.174], group: arm}
+  - {name: Elbow, position_limit: [-0.174, 3.14], group: arm}
+  - {name: Wrist_Pitch, position_limit: [-1.66, 1.66], group: arm}
+  - {name: Wrist_Roll, position_limit: [-2.79, 2.79], group: arm}
 frames:
   - {name: ee, link: Fixed_Jaw}        # the gripper's fixed jaw, after Wrist_Roll
 grippers: [ee]

@@ -27,6 +27,7 @@ assembly:
       driver: {type: toy}    # swap for franka_droid / ur_rtde on hardware
     wrist:
       device: camera
+      role: wrist
       width: 224
       height: 224
   placement:

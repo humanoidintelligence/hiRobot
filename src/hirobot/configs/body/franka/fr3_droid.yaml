@@ -13,12 +13,19 @@ control_hz: 15           # DROID collects and evaluates at 15 Hz
 floating_base: false
 joints:
   - name: joint1
+    group: arm
   - name: joint2
+    group: arm
   - name: joint3
+    group: arm
   - name: joint4
+    group: arm
   - name: joint5
+    group: arm
   - name: joint6
+    group: arm
   - name: joint7
+    group: arm
 
 frames:
   - {name: ee, link: fr3_link7, pose: [0, 0, 0.107, 0, 0, 0, 1]}  # the flange face (the MJCF's attachment_site)

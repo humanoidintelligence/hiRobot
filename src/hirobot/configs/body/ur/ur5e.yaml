@@ -9,11 +9,17 @@ control_hz: 125          # UR5e is e-Series: up to 500 Hz; 125 is a conservative
 floating_base: false
 joints:
   - name: shoulder_pan    # 0 (base)
+    group: arm
   - name: shoulder_lift   # 1
+    group: arm
   - name: elbow           # 2
+    group: arm
   - name: wrist_1         # 3
+    group: arm
   - name: wrist_2         # 4
+    group: arm
   - name: wrist_3         # 5
+    group: arm
 
 frames:
   - {name: tcp, link: wrist_3_link, pose: [0, 0.1, 0, -0.7071068, 0, 0, 0.7071068]}  # the tool flange (the MJCF's attachment_site), z out of the face

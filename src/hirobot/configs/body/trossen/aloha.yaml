@@ -12,20 +12,20 @@ device: body
 control_hz: 50
 floating_base: false
 joints:
-  - {name: left/waist,         position_limit: [-3.14158, 3.14158]}
-  - {name: left/shoulder,      position_limit: [-1.85005, 1.25664]}
-  - {name: left/elbow,         position_limit: [-1.76278, 1.6057]}
-  - {name: left/forearm_roll,  position_limit: [-3.14158, 3.14158]}
-  - {name: left/wrist_angle,   position_limit: [-1.8675, 2.23402]}
-  - {name: left/wrist_rotate,  position_limit: [-3.14158, 3.14158]}
-  - {name: left/left_finger,   position_limit: [0.002, 0.037]}
-  - {name: right/waist,        position_limit: [-3.14158, 3.14158]}
-  - {name: right/shoulder,     position_limit: [-1.85005, 1.25664]}
-  - {name: right/elbow,        position_limit: [-1.76278, 1.6057]}
-  - {name: right/forearm_roll, position_limit: [-3.14158, 3.14158]}
-  - {name: right/wrist_angle,  position_limit: [-1.8675, 2.23402]}
-  - {name: right/wrist_rotate, position_limit: [-3.14158, 3.14158]}
-  - {name: right/left_finger,  position_limit: [0.002, 0.037]}
+  - {name: left/waist,         position_limit: [-3.14158, 3.14158], group: left_arm}
+  - {name: left/shoulder,      position_limit: [-1.85005, 1.25664], group: left_arm}
+  - {name: left/elbow,         position_limit: [-1.76278, 1.6057], group: left_arm}
+  - {name: left/forearm_roll,  position_limit: [-3.14158, 3.14158], group: left_arm}
+  - {name: left/wrist_angle,   position_limit: [-1.8675, 2.23402], group: left_arm}
+  - {name: left/wrist_rotate,  position_limit: [-3.14158, 3.14158], group: left_arm}
+  - {name: left/left_finger,   position_limit: [0.002, 0.037], group: gripper}
+  - {name: right/waist,        position_limit: [-3.14158, 3.14158], group: right_arm}
+  - {name: right/shoulder,     position_limit: [-1.85005, 1.25664], group: right_arm}
+  - {name: right/elbow,        position_limit: [-1.76278, 1.6057], group: right_arm}
+  - {name: right/forearm_roll, position_limit: [-3.14158, 3.14158], group: right_arm}
+  - {name: right/wrist_angle,  position_limit: [-1.8675, 2.23402], group: right_arm}
+  - {name: right/wrist_rotate, position_limit: [-3.14158, 3.14158], group: right_arm}
+  - {name: right/left_finger,  position_limit: [0.002, 0.037], group: gripper}
 
 frames:
   - {name: left_ee,  link: left/gripper_link}

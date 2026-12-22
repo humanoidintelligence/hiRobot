@@ -36,9 +36,9 @@ assembly:
           grippers:
             ee: {actuator: panda_actuator8, ctrl: [0, 255], joint: panda_finger_joint1,
                  qpos: [0.0, 0.04]}
-    wrist: {from: camera/stereolabs/zed_mini, overrides: {driver: null}}
-    left: {from: camera/stereolabs/zed2i, overrides: {driver: null}}
-    right: {from: camera/stereolabs/zed2i, overrides: {driver: null}}
+    wrist: {from: camera/stereolabs/zed_mini, overrides: {role: wrist, driver: null}}
+    left: {from: camera/stereolabs/zed2i, overrides: {role: scene, driver: null}}
+    right: {from: camera/stereolabs/zed2i, overrides: {role: scene, driver: null}}
   placement:
     wrist: {on: body.wrist_camera}
     # pose: [x, y, z, qx, qy, qz, qw] of the optical frame (z forward, y down) in

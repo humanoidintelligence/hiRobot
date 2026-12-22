@@ -24,15 +24,15 @@ device: body
 control_hz: 50
 floating_base: false
 joints:
-  - {name: yaw_body,      position_limit: [-2.792526803190975, 2.792526803190879]}
-  - {name: stewart_1,     position_limit: [-0.837758040957278, 1.396263401595464]}
-  - {name: stewart_2,     position_limit: [-1.396263401595464, 1.221730476396031]}
-  - {name: stewart_3,     position_limit: [-0.837758040957278, 1.396263401595464]}
-  - {name: stewart_4,     position_limit: [-1.396263401595464, 0.837758040957278]}
-  - {name: stewart_5,     position_limit: [-1.221730476396031, 1.396263401595464]}
-  - {name: stewart_6,     position_limit: [-1.396263401595464, 0.837758040957278]}
-  - {name: right_antenna, position_limit: [-3.141592653589793, 3.141592653589793]}
-  - {name: left_antenna,  position_limit: [-3.141592653589793, 3.141592653589793]}
+  - {name: yaw_body,      position_limit: [-2.792526803190975, 2.792526803190879], group: head}
+  - {name: stewart_1,     position_limit: [-0.837758040957278, 1.396263401595464], group: head}
+  - {name: stewart_2,     position_limit: [-1.396263401595464, 1.221730476396031], group: head}
+  - {name: stewart_3,     position_limit: [-0.837758040957278, 1.396263401595464], group: head}
+  - {name: stewart_4,     position_limit: [-1.396263401595464, 0.837758040957278], group: head}
+  - {name: stewart_5,     position_limit: [-1.221730476396031, 1.396263401595464], group: head}
+  - {name: stewart_6,     position_limit: [-1.396263401595464, 0.837758040957278], group: head}
+  - {name: right_antenna, position_limit: [-3.141592653589793, 3.141592653589793], group: head}
+  - {name: left_antenna,  position_limit: [-3.141592653589793, 3.141592653589793], group: head}
 
 # The MJCF ships inside the reachy_mini package (descriptions/reachy_mini/mjcf/), and
 # hiRobot does not redistribute it: Pollen's README puts hardware design files under

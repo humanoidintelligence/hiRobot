@@ -503,7 +503,7 @@ path to its joint span and children.
 | Field | Type | Default | Meaning |
 |---|---|---|---|
 | `name` | `str` | required | Identifier |
-| `kind` | `EmbodimentKind` | `HUMANOID` | `"humanoid"` or `"arm"` |
+| `kind` | `EmbodimentKind` | `HUMANOID` | `"humanoid"`, `"arm"` or `"quadruped"`. The body device file's `kind:`; without one, `humanoid` with a floating base and `arm` without |
 | `control_hz` | `int` | `30` | Rate a control loop paces real robots to |
 | `joints` | `List[Joint]` | `[]` | Actuated joints, in the canonical vector order |
 | `floating_base` | `bool` | `True` | Robot has a moving base (IMU / base state) |
@@ -531,6 +531,7 @@ an unknown joint, a joint claimed by two end-effectors, or an end-effector with 
 | | `torque_limit` | `float` or `None` | Max absolute torque (Nm) |
 | | `axis` | `(x, y, z)` or `None` | Unit vector the joint turns about, in the frame of the link the joint moves (as URDF `<axis>` and MJCF `axis`), not the world frame |
 | | `parent_link` | `str` or `None` | Link the joint hangs from (URDF `<parent>`) |
+| | `group` | `str` or `None` | Limb the joint belongs to, for user interfaces: `left_arm`, `right_arm`, `arm` (one arm), `left_leg`, `right_leg`, `front_left_leg`, `front_right_leg`, `rear_left_leg`, `rear_right_leg`, `waist`, `head`, `left_hand`, `right_hand`, `hand`, `gripper`, `wheel`. A free string; hiRobot does not read it. The built-in body and end-effector files set it |
 | | `drive` | `"position"` (default) or `"velocity"` | What the joint's command tracks. `velocity`: no position loop; the joint follows the velocity target of `Action.joint_velocity` (a wheel), and a position target means nothing for it. A device file that says `velocity` must give the joint `kp` 0 in `model:`, else loading fails. A joint with `kp` 0 is not a velocity joint unless it says so. Mondo Beni's `LW` and `RW` are the only ones today |
 | | `temperature_limit` | `(warn, shutdown)` or `None` | Motor temperatures (degC): `warn` is where a monitor flags the joint as hot, `shutdown` where it is unsafe to keep commanding it. Both > 0, `warn <= shutdown`. The gate uses `shutdown` when `safety:` sets no `max_joint_temperature` |
 | `EndEffector` | `name` | `str` | Key in `ee_poses` / `ee_targets` / `gripper` |
@@ -548,6 +549,7 @@ an unknown joint, a joint claimed by two end-effectors, or an end-effector with 
 | | `fps` | `float` or `None` | Nominal frame rate. `stale_sources` uses it; `make_robot` warns when `control_hz` is more than twice it. A simulated camera renders at this rate (without it, at `sim.camera_fps`) |
 | | `mount` | `CameraMount` or `None` | Where the camera sits: `body` (link name), `pos` (m, in that link), `quat` `[x, y, z, w]` of the optical frame (z forward, x right, y down) in that link, `fovy` (vertical field of view, degrees). These are the camera's extrinsics: the `mujoco` body renders mounted cameras into `images` at that pose; for a real camera they are the calibrated pose, read back with `Robot.camera_info`. A config gives it through the camera's `placement` |
 | | `intrinsics` | `CameraIntrinsics` or `None` | Fixed intrinsics from a calibration (the camera file's `intrinsics:`). They win over what the driver reads from the device |
+| | `role` | `str` or `None` | Where the camera looks from, for user interfaces: `head`, `wrist`, `chest`, `scene` (fixed in the world) or `base` (on a mobile base). A free string; hiRobot does not read it. Usually set per robot (`overrides: {role: wrist}`); the built-in robot configs set it |
 | `CameraIntrinsics` | `width`, `height` | `int` | Image size these intrinsics are for. In a config they default to the camera's `width` / `height` |
 | | `fx`, `fy`, `cx`, `cy` | `float` | Pinhole focal lengths and principal point, pixels. Pixel `(u, v)` has its origin at the top-left corner, `u` right, `v` down, pixel centres at integers. A point `(x, y, z)` in the optical frame (OpenCV: z forward, x right, y down; m) projects to `u = fx·x/z + cx`, `v = fy·y/z + cy` before distortion |
 | | `model`, `coeffs` | `str`, `tuple` | Distortion: `none` (default, no coefficients), `brown_conrady` / `plumb_bob` (OpenCV `k1, k2, p1, p2, k3`), `inverse_brown_conrady` (RealSense, same 5), `kannala_brandt` (OpenCV fisheye `k1..k4`). All-zero coefficients become `none` |
@@ -1492,11 +1494,12 @@ or `speaker`):
 
 ```yaml
 device: body                # the kind; the other keys depend on it
+kind: arm                   # optional: humanoid | arm | quadruped (default from floating_base)
 control_hz: 125
 floating_base: false
 joints:                     # body / end_effector
   - name: shoulder_pan
-  - {name: wrist_3, position_limit: [-6.28, 6.28], torque_limit: 28}
+  - {name: wrist_3, position_limit: [-6.28, 6.28], torque_limit: 28, group: arm}
 frames:                     # task-space frames (end-effector sites)
   - {name: tcp}
 mounts:                     # where components may hang (link -> site)
@@ -1537,7 +1540,7 @@ grasp:
 | --- | --- | --- |
 | `pkg://<package>/<path>` | `pkg://reachy_mini/descriptions/reachy_mini/mjcf/reachy_mini.xml` | That file inside the installed Python package `<package>` (`mjcf`, `urdf`, `package_roots`). The package is found with `importlib.util.find_spec` and not imported. Not installed: the path stays as written, the config still loads, and opening the model raises `FileNotFoundError` with a `pip install` hint. A path outside the package (`..`, `//`) is an error |
 
-A camera file carries `width` / `height` / `fps` / `depth` / `fovy` /
+A camera file carries `width` / `height` / `fps` / `depth` / `fovy` / `role` /
 `intrinsics` (`{fx, fy, cx, cy}`, optional `width`, `height`, `model`, `coeffs`); an
 end-effector file `interface` (`joints` or `opening`), `joints`, `grasp`, `tcp`; a
 microphone or speaker only `driver`.
@@ -1773,7 +1776,7 @@ everyone who can reach that port command the robot, and logs a warning.
 
 | Category | Tool | What it does |
 |---|---|---|
-| `observe` | `describe_robot` | Name, kind, `control_hz`, joints (names, limits and `drive`, in the order joint lists use), end effectors, cameras with intrinsics and mount, `action_modes`, `action_mode_info`, the tools that are on, `max_steps` |
+| `observe` | `describe_robot` | Name, kind, `control_hz`, joints (names, limits, `drive` and `group`, in the order joint lists use), end effectors, cameras with `role`, intrinsics and mount, `action_modes`, `action_mode_info`, the tools that are on, `max_steps` |
 | `observe` | `get_observation` | State as JSON (joint arrays as `{joint: value}`, end-effector poses, grippers, base, stamps) plus one JPEG per camera and each camera's pose at this observation (`camera_poses`). `images: false` for state only; `cameras: [...]` to pick; `depth: true` adds depth as resources (see [Depth and camera poses](#depth-and-camera-poses)) |
 | `observe` | `get_robot_status` | `get_status()` (faults, battery, temperatures, gate counts, command progress) plus `skill_running` and the MCP lease state |
 | `observe` | `check_reachable` | Whether the IK can put end effectors at target poses, without moving the robot. Only on a robot with an IK layer that can check (`mink_ik`); see [Checking reachability](#checking-reachability) |

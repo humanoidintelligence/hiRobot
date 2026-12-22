@@ -10,32 +10,59 @@ control_hz: 50
 floating_base: true
 joints:
   - name: left_hip_yaw          # 0
+    group: left_leg
   - name: left_hip_pitch        # 1
+    group: left_leg
   - name: left_hip_roll         # 2
+    group: left_leg
   - name: left_knee             # 3
+    group: left_leg
   - name: left_ankle_pitch      # 4
+    group: left_leg
   - name: left_ankle_roll       # 5
+    group: left_leg
   - name: right_hip_yaw         # 6
+    group: right_leg
   - name: right_hip_pitch       # 7
+    group: right_leg
   - name: right_hip_roll        # 8
+    group: right_leg
   - name: right_knee            # 9
+    group: right_leg
   - name: right_ankle_pitch     # 10
+    group: right_leg
   - name: right_ankle_roll      # 11
+    group: right_leg
   - name: waist_yaw             # 12
+    group: waist
   - name: left_shoulder_pitch   # 13
+    group: left_arm
   - name: left_shoulder_roll    # 14
+    group: left_arm
   - name: left_shoulder_yaw     # 15
+    group: left_arm
   - name: left_elbow            # 16
+    group: left_arm
   - name: left_wrist_roll       # 17
+    group: left_arm
   - name: left_wrist_pitch      # 18
+    group: left_arm
   - name: left_wrist_yaw        # 19
+    group: left_arm
   - name: right_shoulder_pitch  # 20
+    group: right_arm
   - name: right_shoulder_roll   # 21
+    group: right_arm
   - name: right_shoulder_yaw    # 22
+    group: right_arm
   - name: right_elbow           # 23
+    group: right_arm
   - name: right_wrist_roll      # 24
+    group: right_arm
   - name: right_wrist_pitch     # 25
+    group: right_arm
   - name: right_wrist_yaw       # 26
+    group: right_arm
 
 # The link each hand pose is read from (wrist yaw link origin, as in the MJCF).
 frames:

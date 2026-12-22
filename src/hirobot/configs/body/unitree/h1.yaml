@@ -12,25 +12,25 @@ control_hz: 50
 floating_base: true
 
 joints:
-  - {name: right_hip_roll}        # 0
-  - {name: right_hip_pitch}       # 1
-  - {name: right_knee}            # 2
-  - {name: left_hip_roll}         # 3
-  - {name: left_hip_pitch}        # 4
-  - {name: left_knee}             # 5
-  - {name: waist_yaw}             # 6
-  - {name: left_hip_yaw}          # 7
-  - {name: right_hip_yaw}         # 8
-  - {name: left_ankle}            # 10
-  - {name: right_ankle}           # 11
-  - {name: right_shoulder_pitch}  # 12
-  - {name: right_shoulder_roll}   # 13
-  - {name: right_shoulder_yaw}    # 14
-  - {name: right_elbow}           # 15
-  - {name: left_shoulder_pitch}   # 16
-  - {name: left_shoulder_roll}    # 17
-  - {name: left_shoulder_yaw}     # 18
-  - {name: left_elbow}            # 19
+  - {name: right_hip_roll, group: right_leg}        # 0
+  - {name: right_hip_pitch, group: right_leg}       # 1
+  - {name: right_knee, group: right_leg}            # 2
+  - {name: left_hip_roll, group: left_leg}         # 3
+  - {name: left_hip_pitch, group: left_leg}        # 4
+  - {name: left_knee, group: left_leg}             # 5
+  - {name: waist_yaw, group: waist}             # 6
+  - {name: left_hip_yaw, group: left_leg}          # 7
+  - {name: right_hip_yaw, group: right_leg}         # 8
+  - {name: left_ankle, group: left_leg}            # 10
+  - {name: right_ankle, group: right_leg}           # 11
+  - {name: right_shoulder_pitch, group: right_arm}  # 12
+  - {name: right_shoulder_roll, group: right_arm}   # 13
+  - {name: right_shoulder_yaw, group: right_arm}    # 14
+  - {name: right_elbow, group: right_arm}           # 15
+  - {name: left_shoulder_pitch, group: left_arm}   # 16
+  - {name: left_shoulder_roll, group: left_arm}    # 17
+  - {name: left_shoulder_yaw, group: left_arm}     # 18
+  - {name: left_elbow, group: left_arm}            # 19
 
 # The hand frames are the hand flange (the left/right_wrist mounts below). A hand
 # mounted on left_wrist / right_wrist under the same name takes their place.

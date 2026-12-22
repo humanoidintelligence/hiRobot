@@ -119,8 +119,13 @@ def merge_embodiments(name: str, local: Optional[Embodiment], children: Mapping[
         joints=(0, len(joints)), end_effectors=[e.name for e in ees], cameras=[c.name for c in cams],
         microphones=[d.name for d in mics], speakers=[d.name for d in spks],
         children=list(children), moving=False)
+    # A floating node takes the kind its floating parts share (a quadruped with an arm
+    # is a quadruped); otherwise humanoid. A node without a floating base is an arm.
+    movers = {e.kind for e in [local, *children.values()] if e is not None and e.floating_base}
+    kind = (movers.pop() if len(movers) == 1 else EmbodimentKind.HUMANOID) if floating \
+        else EmbodimentKind.ARM
     return Embodiment(
-        name=name, kind=EmbodimentKind.HUMANOID if floating else EmbodimentKind.ARM,
+        name=name, kind=kind,
         control_hz=control_hz or min(hz), joints=joints, floating_base=floating,
         end_effectors=ees, cameras=cams, microphones=mics, speakers=spks,
         parts=dict(sorted(parts.items())))

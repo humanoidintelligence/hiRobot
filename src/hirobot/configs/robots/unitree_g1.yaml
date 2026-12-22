@@ -10,7 +10,7 @@ assembly:
   name: unitree-g1
   parts:
     body: {from: body/unitree/g1, overrides: {driver: {type: toy}}}
-    head: {from: camera/intel/d435i}
+    head: {from: camera/intel/d435i, overrides: {role: head}}
     head_mic: {from: microphone/unitree/g1}
     head_speaker: {from: speaker/unitree/g1}
   placement:

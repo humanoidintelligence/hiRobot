@@ -26,6 +26,7 @@ class EmbodimentKind(str, Enum):
 
     HUMANOID = "humanoid"
     ARM = "arm"
+    QUADRUPED = "quadruped"
 
 
 class Joint(BaseModel):
@@ -52,6 +53,13 @@ class Joint(BaseModel):
             target means nothing for it. A device file that sets ``velocity``
             must give the joint ``kp`` 0 in ``model:``. The reverse does not
             hold: a joint with ``kp`` 0 is not a velocity joint unless it says so.
+        group: Which limb the joint belongs to, if declared, so a user interface
+            can group joints without guessing from names. A free string; the
+            documented values are ``left_arm``, ``right_arm``, ``arm`` (a robot with
+            one arm), ``left_leg``, ``right_leg``, ``front_left_leg``,
+            ``front_right_leg``, ``rear_left_leg``, ``rear_right_leg``, ``waist``,
+            ``head``, ``left_hand``, ``right_hand``, ``hand``, ``gripper`` and
+            ``wheel``. hiRobot does not read it.
     """
 
     name: str
@@ -61,6 +69,7 @@ class Joint(BaseModel):
     axis: Optional[Tuple[float, float, float]] = None
     parent_link: Optional[str] = None
     drive: Literal["position", "velocity"] = "position"
+    group: Optional[str] = None
 
     @model_validator(mode="after")
     def _check(self) -> "Joint":
@@ -215,6 +224,11 @@ class Camera(BaseModel):
             uses it to judge a frame stale, and ``make_robot`` warns when
             ``control_hz`` is far above it (the loop then sees each frame
             several times; ``Observation.stamps`` tells repeats apart).
+        role: Where the camera looks from, if declared, so a user interface can
+            pick a view without guessing from names. A free string; the
+            documented values are ``head``, ``wrist``, ``chest``, ``scene`` (fixed
+            in the world, looking at the robot or the table) and ``base`` (on a
+            mobile base). hiRobot does not read it.
     """
 
     name: str
@@ -225,6 +239,7 @@ class Camera(BaseModel):
     depth: bool = False
     fps: Optional[float] = None
     intrinsics: Optional[CameraIntrinsics] = None
+    role: Optional[str] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -682,7 +697,9 @@ class Embodiment(BaseModel):
 
     Attributes:
         name: Human-readable embodiment identifier.
-        kind: Whether this is a humanoid or an arm.
+        kind: Broad class of robot: ``humanoid``, ``arm`` or ``quadruped``. A
+            body device file may declare it (``kind:``); without one, a robot
+            with a floating base is ``humanoid`` and one without is ``arm``.
         control_hz: Target control frequency the loop should run at.
         joints: The actuated joints, in the canonical order the driver uses for
             ``joint_pos`` / ``joint_target`` vectors.

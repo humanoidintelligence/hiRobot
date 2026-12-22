@@ -13,9 +13,9 @@ assembly:
   name: trossen-aloha
   parts:
     body: {from: body/trossen/aloha, overrides: {driver: {type: toy}}}
-    overhead: {from: camera/intel/d435i_realsense, overrides: {fovy: 58}}
-    left_wrist: {from: camera/intel/d405, overrides: {fovy: 58}}
-    right_wrist: {from: camera/intel/d405, overrides: {fovy: 58}}
+    overhead: {from: camera/intel/d435i_realsense, overrides: {role: scene, fovy: 58}}
+    left_wrist: {from: camera/intel/d405, overrides: {role: wrist, fovy: 58}}
+    right_wrist: {from: camera/intel/d405, overrides: {role: wrist, fovy: 58}}
   placement:
     # pose: [x, y, z, qx, qy, qz, qw] of the optical frame (z forward, y down).
     overhead: {pose: [0.0, -0.3038, 1.0252, 0.9763, 0.0, 0.0, -0.2163]}

@@ -40,8 +40,8 @@ from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Tuple
 
 import numpy as np
 
-from hirobot.core.embodiment import Embodiment, EmbodimentKind
-from hirobot.loading.layout import NodeLayout, model_ref, node_layout
+from hirobot.core.embodiment import Embodiment
+from hirobot.loading.layout import NodeLayout, body_kind, model_ref, node_layout
 from hirobot.geometry.transforms import IDENTITY_POSE, pose_compose
 from hirobot.loading.tree import SEP, DeviceSpec, NodeSpec, RobotSpec, joint_safety
 
@@ -324,7 +324,7 @@ def _own_embodiment(node: NodeSpec, emb: Embodiment, children: set) -> Embodimen
     floating = bool(body.fields.get("floating_base")) if body is not None else False
     return Embodiment(
         name=node.name or "robot",
-        kind=EmbodimentKind.HUMANOID if floating else EmbodimentKind.ARM,
+        kind=body_kind([body] if body is not None else [], floating),
         control_hz=body.fields["control_hz"] if body is not None else emb.control_hz,
         joints=[j for j in emb.joints if own(j.name)], floating_base=floating,
         end_effectors=[e for e in emb.end_effectors if own(e.name)],

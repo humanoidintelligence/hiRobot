@@ -19,7 +19,7 @@ assembly:
   name: agilex-piper
   parts:
     body: {from: body/agilex/piper, overrides: {driver: {type: toy}}}
-    scene: {from: camera/orbbec/dabai_dc1}
+    scene: {from: camera/orbbec/dabai_dc1, overrides: {role: scene}}
   placement:
     # pose: [x, y, z, qx, qy, qz, qw] of the optical frame (z forward, y down) in
     # the arm's base frame.

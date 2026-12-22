@@ -18,26 +18,26 @@
 device: end_effector
 interface: joints
 joints:
-  - {name: left_thumb_CMC_FE, position_limit: [-0.087266, 1.832596], torque_limit: 3.3}
-  - {name: left_thumb_CMC_AA, position_limit: [-0.314159, 0.314159], torque_limit: 3.3}
-  - {name: left_thumb_MCP_FE, position_limit: [-0.436332, 1.308997], torque_limit: 1.864}
-  - {name: left_thumb_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
-  - {name: left_thumb_IP, position_limit: [0, 1.658063], torque_limit: 0.638}
-  - {name: left_index_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
-  - {name: left_index_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
-  - {name: left_index_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
-  - {name: left_index_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
-  - {name: left_middle_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
-  - {name: left_middle_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
-  - {name: left_middle_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
-  - {name: left_middle_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
-  - {name: left_ring_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
-  - {name: left_ring_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
-  - {name: left_ring_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
-  - {name: left_ring_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
-  - {name: left_pinky_CMC, position_limit: [0, 0.261799], torque_limit: 0.5285}
-  - {name: left_pinky_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864}
-  - {name: left_pinky_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864}
-  - {name: left_pinky_PIP, position_limit: [0, 1.658063], torque_limit: 0.638}
-  - {name: left_pinky_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369}
+  - {name: left_thumb_CMC_FE, position_limit: [-0.087266, 1.832596], torque_limit: 3.3, group: left_hand}
+  - {name: left_thumb_CMC_AA, position_limit: [-0.314159, 0.314159], torque_limit: 3.3, group: left_hand}
+  - {name: left_thumb_MCP_FE, position_limit: [-0.436332, 1.308997], torque_limit: 1.864, group: left_hand}
+  - {name: left_thumb_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864, group: left_hand}
+  - {name: left_thumb_IP, position_limit: [0, 1.658063], torque_limit: 0.638, group: left_hand}
+  - {name: left_index_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864, group: left_hand}
+  - {name: left_index_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864, group: left_hand}
+  - {name: left_index_PIP, position_limit: [0, 1.658063], torque_limit: 0.638, group: left_hand}
+  - {name: left_index_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369, group: left_hand}
+  - {name: left_middle_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864, group: left_hand}
+  - {name: left_middle_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864, group: left_hand}
+  - {name: left_middle_PIP, position_limit: [0, 1.658063], torque_limit: 0.638, group: left_hand}
+  - {name: left_middle_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369, group: left_hand}
+  - {name: left_ring_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864, group: left_hand}
+  - {name: left_ring_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864, group: left_hand}
+  - {name: left_ring_PIP, position_limit: [0, 1.658063], torque_limit: 0.638, group: left_hand}
+  - {name: left_ring_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369, group: left_hand}
+  - {name: left_pinky_CMC, position_limit: [0, 0.261799], torque_limit: 0.5285, group: left_hand}
+  - {name: left_pinky_MCP_FE, position_limit: [-0.174533, 1.466077], torque_limit: 1.864, group: left_hand}
+  - {name: left_pinky_MCP_AA, position_limit: [-0.314159, 0.314159], torque_limit: 1.864, group: left_hand}
+  - {name: left_pinky_PIP, position_limit: [0, 1.658063], torque_limit: 0.638, group: left_hand}
+  - {name: left_pinky_DIP, position_limit: [0, 1.308997], torque_limit: 0.189369, group: left_hand}
 driver: {type: sharpa_wave_sdk, side: left}

@@ -14,35 +14,35 @@ control_hz: 50
 floating_base: true
 
 joints:
-  - {name: left_hip_pitch,       position_limit: [-2.5307, 2.8798],    torque_limit:  88, axis: [0, 1, 0], parent_link: pelvis}  # 0
-  - {name: left_hip_roll,        position_limit: [-0.5236, 2.9671],    torque_limit: 139, axis: [1, 0, 0], parent_link: left_hip_pitch_link}  # 1
-  - {name: left_hip_yaw,         position_limit: [-2.7576, 2.7576],    torque_limit:  88, axis: [0, 0, 1], parent_link: left_hip_roll_link}  # 2
-  - {name: left_knee,            position_limit: [-0.0873, 2.8798],    torque_limit: 139, axis: [0, 1, 0], parent_link: left_hip_yaw_link}  # 3
-  - {name: left_ankle_pitch,     position_limit: [-0.8727, 0.5236],    torque_limit:  35, axis: [0, 1, 0], parent_link: left_knee_link}  # 4
-  - {name: left_ankle_roll,      position_limit: [-0.2618, 0.2618],    torque_limit:  35, axis: [1, 0, 0], parent_link: left_ankle_pitch_link}  # 5
-  - {name: right_hip_pitch,      position_limit: [-2.5307, 2.8798],    torque_limit:  88, axis: [0, 1, 0], parent_link: pelvis}  # 6
-  - {name: right_hip_roll,       position_limit: [-2.9671, 0.5236],    torque_limit: 139, axis: [1, 0, 0], parent_link: right_hip_pitch_link}  # 7
-  - {name: right_hip_yaw,        position_limit: [-2.7576, 2.7576],    torque_limit:  88, axis: [0, 0, 1], parent_link: right_hip_roll_link}  # 8
-  - {name: right_knee,           position_limit: [-0.0873, 2.8798],    torque_limit: 139, axis: [0, 1, 0], parent_link: right_hip_yaw_link}  # 9
-  - {name: right_ankle_pitch,    position_limit: [-0.8727, 0.5236],    torque_limit:  35, axis: [0, 1, 0], parent_link: right_knee_link}  # 10
-  - {name: right_ankle_roll,     position_limit: [-0.2618, 0.2618],    torque_limit:  35, axis: [1, 0, 0], parent_link: right_ankle_pitch_link}  # 11
-  - {name: waist_yaw,            position_limit: [-2.618, 2.618],      torque_limit:  88, axis: [0, 0, 1], parent_link: pelvis}  # 12
-  - {name: waist_roll,           position_limit: [-0.52, 0.52],        torque_limit:  35, axis: [1, 0, 0], parent_link: waist_yaw_link}  # 13
-  - {name: waist_pitch,          position_limit: [-0.52, 0.52],        torque_limit:  35, axis: [0, 1, 0], parent_link: waist_roll_link}  # 14
-  - {name: left_shoulder_pitch,  position_limit: [-3.0892, 2.6704],    torque_limit:  25, axis: [0, 1, 0], parent_link: torso_link}  # 15
-  - {name: left_shoulder_roll,   position_limit: [-1.5882, 2.2515],    torque_limit:  25, axis: [1, 0, 0], parent_link: left_shoulder_pitch_link}  # 16
-  - {name: left_shoulder_yaw,    position_limit: [-2.618, 2.618],      torque_limit:  25, axis: [0, 0, 1], parent_link: left_shoulder_roll_link}  # 17
-  - {name: left_elbow,           position_limit: [-1.0472, 2.0944],    torque_limit:  25, axis: [0, 1, 0], parent_link: left_shoulder_yaw_link}  # 18
-  - {name: left_wrist_roll,      position_limit: [-1.9722, 1.9722],    torque_limit:  25, axis: [1, 0, 0], parent_link: left_elbow_link}  # 19
-  - {name: left_wrist_pitch,     position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 1, 0], parent_link: left_wrist_roll_link}  # 20
-  - {name: left_wrist_yaw,       position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 0, 1], parent_link: left_wrist_pitch_link}  # 21
-  - {name: right_shoulder_pitch, position_limit: [-3.0892, 2.6704],    torque_limit:  25, axis: [0, 1, 0], parent_link: torso_link}  # 22
-  - {name: right_shoulder_roll,  position_limit: [-2.2515, 1.5882],    torque_limit:  25, axis: [1, 0, 0], parent_link: right_shoulder_pitch_link}  # 23
-  - {name: right_shoulder_yaw,   position_limit: [-2.618, 2.618],      torque_limit:  25, axis: [0, 0, 1], parent_link: right_shoulder_roll_link}  # 24
-  - {name: right_elbow,          position_limit: [-1.0472, 2.0944],    torque_limit:  25, axis: [0, 1, 0], parent_link: right_shoulder_yaw_link}  # 25
-  - {name: right_wrist_roll,     position_limit: [-1.9722, 1.9722],    torque_limit:  25, axis: [1, 0, 0], parent_link: right_elbow_link}  # 26
-  - {name: right_wrist_pitch,    position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 1, 0], parent_link: right_wrist_roll_link}  # 27
-  - {name: right_wrist_yaw,      position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 0, 1], parent_link: right_wrist_pitch_link}  # 28
+  - {name: left_hip_pitch,       position_limit: [-2.5307, 2.8798],    torque_limit:  88, axis: [0, 1, 0], parent_link: pelvis, group: left_leg}  # 0
+  - {name: left_hip_roll,        position_limit: [-0.5236, 2.9671],    torque_limit: 139, axis: [1, 0, 0], parent_link: left_hip_pitch_link, group: left_leg}  # 1
+  - {name: left_hip_yaw,         position_limit: [-2.7576, 2.7576],    torque_limit:  88, axis: [0, 0, 1], parent_link: left_hip_roll_link, group: left_leg}  # 2
+  - {name: left_knee,            position_limit: [-0.0873, 2.8798],    torque_limit: 139, axis: [0, 1, 0], parent_link: left_hip_yaw_link, group: left_leg}  # 3
+  - {name: left_ankle_pitch,     position_limit: [-0.8727, 0.5236],    torque_limit:  35, axis: [0, 1, 0], parent_link: left_knee_link, group: left_leg}  # 4
+  - {name: left_ankle_roll,      position_limit: [-0.2618, 0.2618],    torque_limit:  35, axis: [1, 0, 0], parent_link: left_ankle_pitch_link, group: left_leg}  # 5
+  - {name: right_hip_pitch,      position_limit: [-2.5307, 2.8798],    torque_limit:  88, axis: [0, 1, 0], parent_link: pelvis, group: right_leg}  # 6
+  - {name: right_hip_roll,       position_limit: [-2.9671, 0.5236],    torque_limit: 139, axis: [1, 0, 0], parent_link: right_hip_pitch_link, group: right_leg}  # 7
+  - {name: right_hip_yaw,        position_limit: [-2.7576, 2.7576],    torque_limit:  88, axis: [0, 0, 1], parent_link: right_hip_roll_link, group: right_leg}  # 8
+  - {name: right_knee,           position_limit: [-0.0873, 2.8798],    torque_limit: 139, axis: [0, 1, 0], parent_link: right_hip_yaw_link, group: right_leg}  # 9
+  - {name: right_ankle_pitch,    position_limit: [-0.8727, 0.5236],    torque_limit:  35, axis: [0, 1, 0], parent_link: right_knee_link, group: right_leg}  # 10
+  - {name: right_ankle_roll,     position_limit: [-0.2618, 0.2618],    torque_limit:  35, axis: [1, 0, 0], parent_link: right_ankle_pitch_link, group: right_leg}  # 11
+  - {name: waist_yaw,            position_limit: [-2.618, 2.618],      torque_limit:  88, axis: [0, 0, 1], parent_link: pelvis, group: waist}  # 12
+  - {name: waist_roll,           position_limit: [-0.52, 0.52],        torque_limit:  35, axis: [1, 0, 0], parent_link: waist_yaw_link, group: waist}  # 13
+  - {name: waist_pitch,          position_limit: [-0.52, 0.52],        torque_limit:  35, axis: [0, 1, 0], parent_link: waist_roll_link, group: waist}  # 14
+  - {name: left_shoulder_pitch,  position_limit: [-3.0892, 2.6704],    torque_limit:  25, axis: [0, 1, 0], parent_link: torso_link, group: left_arm}  # 15
+  - {name: left_shoulder_roll,   position_limit: [-1.5882, 2.2515],    torque_limit:  25, axis: [1, 0, 0], parent_link: left_shoulder_pitch_link, group: left_arm}  # 16
+  - {name: left_shoulder_yaw,    position_limit: [-2.618, 2.618],      torque_limit:  25, axis: [0, 0, 1], parent_link: left_shoulder_roll_link, group: left_arm}  # 17
+  - {name: left_elbow,           position_limit: [-1.0472, 2.0944],    torque_limit:  25, axis: [0, 1, 0], parent_link: left_shoulder_yaw_link, group: left_arm}  # 18
+  - {name: left_wrist_roll,      position_limit: [-1.9722, 1.9722],    torque_limit:  25, axis: [1, 0, 0], parent_link: left_elbow_link, group: left_arm}  # 19
+  - {name: left_wrist_pitch,     position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 1, 0], parent_link: left_wrist_roll_link, group: left_arm}  # 20
+  - {name: left_wrist_yaw,       position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 0, 1], parent_link: left_wrist_pitch_link, group: left_arm}  # 21
+  - {name: right_shoulder_pitch, position_limit: [-3.0892, 2.6704],    torque_limit:  25, axis: [0, 1, 0], parent_link: torso_link, group: right_arm}  # 22
+  - {name: right_shoulder_roll,  position_limit: [-2.2515, 1.5882],    torque_limit:  25, axis: [1, 0, 0], parent_link: right_shoulder_pitch_link, group: right_arm}  # 23
+  - {name: right_shoulder_yaw,   position_limit: [-2.618, 2.618],      torque_limit:  25, axis: [0, 0, 1], parent_link: right_shoulder_roll_link, group: right_arm}  # 24
+  - {name: right_elbow,          position_limit: [-1.0472, 2.0944],    torque_limit:  25, axis: [0, 1, 0], parent_link: right_shoulder_yaw_link, group: right_arm}  # 25
+  - {name: right_wrist_roll,     position_limit: [-1.9722, 1.9722],    torque_limit:  25, axis: [1, 0, 0], parent_link: right_elbow_link, group: right_arm}  # 26
+  - {name: right_wrist_pitch,    position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 1, 0], parent_link: right_wrist_roll_link, group: right_arm}  # 27
+  - {name: right_wrist_yaw,      position_limit: [-1.6144, 1.6144],    torque_limit:   5, axis: [0, 0, 1], parent_link: right_wrist_pitch_link, group: right_arm}  # 28
 
 # The link each hand pose is read from (wrist yaw link origin, as in unitree_ros).
 # A hand mounted on left_wrist / right_wrist under the same name takes its place.

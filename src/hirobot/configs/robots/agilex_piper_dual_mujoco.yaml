@@ -30,7 +30,7 @@ assembly:
         name: agilex-piper
         parts:
           body: {from: body/agilex/piper, overrides: {driver: {type: toy}}}
-          wrist: {from: camera/intel/d405, overrides: {fovy: 58, driver: null}}
+          wrist: {from: camera/intel/d405, overrides: {role: wrist, fovy: 58, driver: null}}
         placement:
           wrist: {on: body.wrist_camera}
     right:
@@ -38,11 +38,11 @@ assembly:
         name: agilex-piper
         parts:
           body: {from: body/agilex/piper, overrides: {driver: {type: toy}}}
-          wrist: {from: camera/intel/d405, overrides: {fovy: 58, driver: null}}
+          wrist: {from: camera/intel/d405, overrides: {role: wrist, fovy: 58, driver: null}}
         placement:
           wrist: {on: body.wrist_camera}
     # Not part of either arm: a camera across the table, looking at the blocks.
-    scene: {from: camera/intel/d435i_realsense, overrides: {driver: null}}
+    scene: {from: camera/intel/d435i_realsense, overrides: {role: scene, driver: null}}
   placement:
     # pose: [x, y, z, qx, qy, qz, qw] of each arm's base in this robot's frame
     # (the table top's back edge centre), so ee_poses / ee_targets are in it.

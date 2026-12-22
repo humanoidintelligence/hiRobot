@@ -14,21 +14,22 @@
 
 device: body
 control_hz: 50
+kind: quadruped
 floating_base: true
 
 joints:
-  - {name: FR_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 0
-  - {name: FR_thigh_joint, position_limit: [-1.5708, 3.4907],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: FR_hip}     # 1
-  - {name: FR_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: FR_thigh}   # 2
-  - {name: FL_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 3
-  - {name: FL_thigh_joint, position_limit: [-1.5708, 3.4907],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: FL_hip}     # 4
-  - {name: FL_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: FL_thigh}   # 5
-  - {name: RR_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 6
-  - {name: RR_thigh_joint, position_limit: [-0.5236, 4.5379],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: RR_hip}     # 7
-  - {name: RR_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: RR_thigh}   # 8
-  - {name: RL_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link}  # 9
-  - {name: RL_thigh_joint, position_limit: [-0.5236, 4.5379],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: RL_hip}     # 10
-  - {name: RL_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: RL_thigh}   # 11
+  - {name: FR_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link, group: front_right_leg}  # 0
+  - {name: FR_thigh_joint, position_limit: [-1.5708, 3.4907],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: FR_hip, group: front_right_leg}     # 1
+  - {name: FR_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: FR_thigh, group: front_right_leg}   # 2
+  - {name: FL_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link, group: front_left_leg}  # 3
+  - {name: FL_thigh_joint, position_limit: [-1.5708, 3.4907],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: FL_hip, group: front_left_leg}     # 4
+  - {name: FL_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: FL_thigh, group: front_left_leg}   # 5
+  - {name: RR_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link, group: rear_right_leg}  # 6
+  - {name: RR_thigh_joint, position_limit: [-0.5236, 4.5379],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: RR_hip, group: rear_right_leg}     # 7
+  - {name: RR_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: RR_thigh, group: rear_right_leg}   # 8
+  - {name: RL_hip_joint,   position_limit: [-1.0472, 1.0472],  torque_limit: 23.7,  axis: [1, 0, 0], parent_link: base_link, group: rear_left_leg}  # 9
+  - {name: RL_thigh_joint, position_limit: [-0.5236, 4.5379],  torque_limit: 23.7,  axis: [0, 1, 0], parent_link: RL_hip, group: rear_left_leg}     # 10
+  - {name: RL_calf_joint,  position_limit: [-2.7227, -0.83776], torque_limit: 45.43, axis: [0, 1, 0], parent_link: RL_thigh, group: rear_left_leg}   # 11
 
 # The feet: the FL_foot ... RR_foot bodies of the MJCF (links of the URDF), at the
 # centre of each foot sphere, 0.213 m below the calf joint.

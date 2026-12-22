@@ -8,13 +8,13 @@
 device: end_effector
 interface: joints
 joints:
-  - {name: right_hand_thumb_0,  position_limit: [-1.0472, 1.0472], torque_limit: 2.45}
-  - {name: right_hand_thumb_1,  position_limit: [-1.0472, 0.7243], torque_limit: 1.4}
-  - {name: right_hand_thumb_2,  position_limit: [-1.7453, 0.0],    torque_limit: 1.4}
-  - {name: right_hand_middle_0, position_limit: [0.0, 1.5708],     torque_limit: 1.4}
-  - {name: right_hand_middle_1, position_limit: [0.0, 1.7453],     torque_limit: 1.4}
-  - {name: right_hand_index_0,  position_limit: [0.0, 1.5708],     torque_limit: 1.4}
-  - {name: right_hand_index_1,  position_limit: [0.0, 1.7453],     torque_limit: 1.4}
+  - {name: right_hand_thumb_0,  position_limit: [-1.0472, 1.0472], torque_limit: 2.45, group: right_hand}
+  - {name: right_hand_thumb_1,  position_limit: [-1.0472, 0.7243], torque_limit: 1.4, group: right_hand}
+  - {name: right_hand_thumb_2,  position_limit: [-1.7453, 0.0],    torque_limit: 1.4, group: right_hand}
+  - {name: right_hand_middle_0, position_limit: [0.0, 1.5708],     torque_limit: 1.4, group: right_hand}
+  - {name: right_hand_middle_1, position_limit: [0.0, 1.7453],     torque_limit: 1.4, group: right_hand}
+  - {name: right_hand_index_0,  position_limit: [0.0, 1.5708],     torque_limit: 1.4, group: right_hand}
+  - {name: right_hand_index_1,  position_limit: [0.0, 1.7453],     torque_limit: 1.4, group: right_hand}
 # Action.gripper["right_hand"] (0 fist, 1 open) moves the joints between these two
 # poses, in motor order; Observation.gripper reads back where the hand sits. Open:
 # fingers straight, thumb at its middle. Fist: fingers curled, thumb across to meet

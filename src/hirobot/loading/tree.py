@@ -54,11 +54,11 @@ DEVICE_KINDS = ("body", "end_effector", "camera", "microphone", "speaker")
 
 #: Keys each kind of device file takes (besides ``device``).
 DEVICE_FIELDS: Dict[str, Tuple[str, ...]] = {
-    "body": ("control_hz", "floating_base", "battery_soc_limit", "joints", "frames", "mounts",
+    "body": ("kind", "control_hz", "floating_base", "battery_soc_limit", "joints", "frames", "mounts",
              "grippers", "force_sensors", "model", "driver"),
     "end_effector": ("interface", "joints", "joint_map", "grasp", "tcp", "mounts",
                      "force_sensors", "model", "driver"),
-    "camera": ("width", "height", "fps", "depth", "fovy", "intrinsics", "driver"),
+    "camera": ("width", "height", "fps", "depth", "fovy", "intrinsics", "role", "driver"),
     "microphone": ("driver",),
     "speaker": ("driver",),
 }
@@ -453,6 +453,7 @@ def _device(data: Mapping[str, Any], source: Optional[Path], base: Path, where: 
     if kind == "body":
         out["control_hz"] = _positive_int(data.get("control_hz", 30), f"{where}: control_hz")
         out["floating_base"] = _bool(data.get("floating_base", False), f"{where}: floating_base")
+        out["kind"] = _body_kind(data.get("kind"), f"{where}: kind")
         out["battery_soc_limit"] = data.get("battery_soc_limit")  # pydantic Embodiment validates
         out["joints"] = _joints(data.get("joints") or [], where)
         out["frames"] = _frames(data.get("frames") or [], where)
@@ -505,6 +506,7 @@ def _device(data: Mapping[str, Any], source: Optional[Path], base: Path, where: 
         out["depth"] = _bool(data.get("depth", False), f"{where}: depth")
         out["fovy"] = _positive_float(data.get("fovy", 45.0), f"{where}: fovy")
         out["intrinsics"] = _intrinsics(data.get("intrinsics"), out, f"{where}: intrinsics")
+        out["role"] = _label(data.get("role"), f"{where}: role")
     if kind in ("body", "end_effector"):
         out["force_sensors"] = _force_sensors(data.get("force_sensors") or [], where)
     if "model" in data and data["model"] is not None:
@@ -539,6 +541,23 @@ def _check_velocity_drive(fields: Mapping[str, Any], where: str) -> None:
                          "kp; a velocity joint has no position loop, so its kp is 0")
 
 
+BODY_KINDS = ("humanoid", "arm", "quadruped")
+
+
+def _body_kind(value: Any, where: str) -> Optional[str]:
+    """A body's ``kind:`` (``None`` when absent: the floating base decides)."""
+    if value is not None and value not in BODY_KINDS:
+        raise ValueError(f"{where} must be one of {list(BODY_KINDS)}, got {value!r}")
+    return value
+
+
+def _label(value: Any, where: str) -> Optional[str]:
+    """A free-form label (a camera's ``role``, a joint's ``group``): a non-empty string."""
+    if value is not None and (not isinstance(value, str) or not value):
+        raise ValueError(f"{where} must be a non-empty string, got {value!r}")
+    return value
+
+
 def _driver(value: Any, where: str) -> Dict[str, Any]:
     if isinstance(value, str):  # driver: toy
         return {"type": value}
@@ -554,11 +573,12 @@ def _joints(value: Any, where: str) -> List[Dict[str, Any]]:
     for j in value:
         if not isinstance(j, Mapping) or "name" not in j:
             raise ValueError(f"{where}: every joint is {{name, position_limit, torque_limit, "
-                             f"temperature_limit, axis, parent_link, drive}}, got {j!r}")
+                             f"temperature_limit, axis, parent_link, drive, group}}, got {j!r}")
         unknown = sorted(set(j) - {"name", "position_limit", "torque_limit", "temperature_limit",
-                                   "axis", "parent_link", "drive"})
+                                   "axis", "parent_link", "drive", "group"})
         if unknown:
             raise ValueError(f"{where}: joint {j['name']!r}: unknown key(s) {unknown}")
+        _label(j.get("group"), f"{where}: joint {j['name']!r}: group")
         out.append(dict(j))
     names = [j["name"] for j in out]
     dup = sorted({n for n in names if names.count(n) > 1})

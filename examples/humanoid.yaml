@@ -30,5 +30,6 @@ assembly:
       driver: {type: toy}    # a registered body driver (toy | unitree_sdk2 | fourier_grx | ...)
     head:
       device: camera
+      role: head             # head | wrist | chest | scene | base: where it looks from
       width: 224
       height: 224

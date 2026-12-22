@@ -9,6 +9,6 @@ assembly:
   name: fourier-gr2
   parts:
     body: {from: body/fourier/gr2, overrides: {driver: {type: toy}}}
-    head: {from: camera/intel/d435i}
+    head: {from: camera/intel/d435i, overrides: {role: head}}
   placement:
     head: {on: body.head_camera}

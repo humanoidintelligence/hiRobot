@@ -13,31 +13,31 @@ control_hz: 100
 floating_base: true
 
 joints:
-  - {name: J00_HIP_PITCH_L,      position_limit: [-3.316, 2.269],     torque_limit: 415, axis: [0, 0.965926, -0.258819], parent_link: LINK_BASE}  # 0
-  - {name: J01_HIP_ROLL_L,       position_limit: [-1.082, 2.059],     torque_limit: 370, axis: [1, 0, 0],                parent_link: LINK_HIP_PITCH_L}  # 1
-  - {name: J02_HIP_YAW_L,        position_limit: [-1.42245, 3.60228], torque_limit: 222, axis: [0, 0, 1],                parent_link: LINK_HIP_ROLL_L}  # 2
-  - {name: J03_KNEE_PITCH_L,     position_limit: [-0.261667, 2.355],  torque_limit: 415, axis: [0, 1, 0],                parent_link: LINK_HIP_YAW_L}  # 3
-  - {name: J04_ANKLE_PITCH_L,    position_limit: [-0.68068, 0.68068], torque_limit: 160, axis: [0, 1, 0],                parent_link: LINK_KNEE_PITCH_L}  # 4
-  - {name: J05_ANKLE_ROLL_L,     position_limit: [-0.3491, 0.1745],   torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_ANKLE_PITCH_L}  # 5
-  - {name: J06_HIP_PITCH_R,      position_limit: [-3.316, 2.269],     torque_limit: 415, axis: [0, 0.965926, 0.258819],  parent_link: LINK_BASE}  # 6
-  - {name: J07_HIP_ROLL_R,       position_limit: [-2.059, 1.082],     torque_limit: 370, axis: [1, 0, 0],                parent_link: LINK_HIP_PITCH_R}  # 7
-  - {name: J08_HIP_YAW_R,        position_limit: [-3.60228, 1.42245], torque_limit: 222, axis: [0, 0, 1],                parent_link: LINK_HIP_ROLL_R}  # 8
-  - {name: J09_KNEE_PITCH_R,     position_limit: [-0.261667, 2.355],  torque_limit: 415, axis: [0, 1, 0],                parent_link: LINK_HIP_YAW_R}  # 9
-  - {name: J10_ANKLE_PITCH_R,    position_limit: [-0.68068, 0.68068], torque_limit: 160, axis: [0, 1, 0],                parent_link: LINK_KNEE_PITCH_R}  # 10
-  - {name: J11_ANKLE_ROLL_R,     position_limit: [-0.1745, 0.3491],   torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_ANKLE_PITCH_R}  # 11
-  - {name: J12_TORSO_YAW,        position_limit: [-4.381, 1.2392],    torque_limit: 222, axis: [0, 0, 1],                parent_link: LINK_BASE}  # 12
-  - {name: J13_SHOULDER_PITCH_L, position_limit: [-2.967, 2.793],     torque_limit: 160, axis: [0, 0.996779, 0.080199],  parent_link: LINK_WAIST_YAW}  # 13
-  - {name: J14_SHOULDER_ROLL_L,  position_limit: [-0.384, 2.443],     torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_SHOULDER_PITCH_L}  # 14
-  - {name: J15_SHOULDER_YAW_L,   position_limit: [-2.618, 2.618],     torque_limit: 160, axis: [0, -0.071497, 0.997441], parent_link: LINK_SHOULDER_ROLL_L}  # 15
-  - {name: J16_ELBOW_PITCH_L,    position_limit: [-2.286, 0.262],     torque_limit: 160, axis: [0, 0.997441, 0.071497],  parent_link: LINK_SHOULDER_YAW_L}  # 16
-  - {name: J17_ELBOW_YAW_L,      position_limit: [-2.618, 2.618],     torque_limit: 52,  axis: [-0.216439, -0.069803, 0.973798], parent_link: LINK_ELBOW_PITCH_L}  # 17
-  - {name: J18_SHOULDER_PITCH_R, position_limit: [-2.967, 2.793],     torque_limit: 160, axis: [0, 0.996779, -0.080199], parent_link: LINK_WAIST_YAW}  # 18
-  - {name: J19_SHOULDER_ROLL_R,  position_limit: [-2.443, 0.384],     torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_SHOULDER_PITCH_R}  # 19
-  - {name: J20_SHOULDER_YAW_R,   position_limit: [-2.618, 2.618],     torque_limit: 160, axis: [0, 0.071497, 0.997441],  parent_link: LINK_SHOULDER_ROLL_R}  # 20
-  - {name: J21_ELBOW_PITCH_R,    position_limit: [-2.286, 0.262],     torque_limit: 160, axis: [0, 0.997441, -0.071497], parent_link: LINK_SHOULDER_YAW_R}  # 21
-  - {name: J22_ELBOW_YAW_R,      position_limit: [-2.618, 2.618],     torque_limit: 52,  axis: [-0.216439, 0.069803, 0.973798], parent_link: LINK_ELBOW_PITCH_R}  # 22
-  - {name: J23_HEAD_PITCH,       position_limit: [-0.523, 0.523],     torque_limit: 52,  axis: [0, 1, 0],                parent_link: LINK_WAIST_YAW}  # 23
-  - {name: J24_HEAD_YAW,         position_limit: [-1.222, 1.222],     torque_limit: 52,  axis: [0, 0, 1],                parent_link: LINK_HEAD_PITCH}  # 24
+  - {name: J00_HIP_PITCH_L,      position_limit: [-3.316, 2.269],     torque_limit: 415, axis: [0, 0.965926, -0.258819], parent_link: LINK_BASE, group: left_leg}  # 0
+  - {name: J01_HIP_ROLL_L,       position_limit: [-1.082, 2.059],     torque_limit: 370, axis: [1, 0, 0],                parent_link: LINK_HIP_PITCH_L, group: left_leg}  # 1
+  - {name: J02_HIP_YAW_L,        position_limit: [-1.42245, 3.60228], torque_limit: 222, axis: [0, 0, 1],                parent_link: LINK_HIP_ROLL_L, group: left_leg}  # 2
+  - {name: J03_KNEE_PITCH_L,     position_limit: [-0.261667, 2.355],  torque_limit: 415, axis: [0, 1, 0],                parent_link: LINK_HIP_YAW_L, group: left_leg}  # 3
+  - {name: J04_ANKLE_PITCH_L,    position_limit: [-0.68068, 0.68068], torque_limit: 160, axis: [0, 1, 0],                parent_link: LINK_KNEE_PITCH_L, group: left_leg}  # 4
+  - {name: J05_ANKLE_ROLL_L,     position_limit: [-0.3491, 0.1745],   torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_ANKLE_PITCH_L, group: left_leg}  # 5
+  - {name: J06_HIP_PITCH_R,      position_limit: [-3.316, 2.269],     torque_limit: 415, axis: [0, 0.965926, 0.258819],  parent_link: LINK_BASE, group: right_leg}  # 6
+  - {name: J07_HIP_ROLL_R,       position_limit: [-2.059, 1.082],     torque_limit: 370, axis: [1, 0, 0],                parent_link: LINK_HIP_PITCH_R, group: right_leg}  # 7
+  - {name: J08_HIP_YAW_R,        position_limit: [-3.60228, 1.42245], torque_limit: 222, axis: [0, 0, 1],                parent_link: LINK_HIP_ROLL_R, group: right_leg}  # 8
+  - {name: J09_KNEE_PITCH_R,     position_limit: [-0.261667, 2.355],  torque_limit: 415, axis: [0, 1, 0],                parent_link: LINK_HIP_YAW_R, group: right_leg}  # 9
+  - {name: J10_ANKLE_PITCH_R,    position_limit: [-0.68068, 0.68068], torque_limit: 160, axis: [0, 1, 0],                parent_link: LINK_KNEE_PITCH_R, group: right_leg}  # 10
+  - {name: J11_ANKLE_ROLL_R,     position_limit: [-0.1745, 0.3491],   torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_ANKLE_PITCH_R, group: right_leg}  # 11
+  - {name: J12_TORSO_YAW,        position_limit: [-4.381, 1.2392],    torque_limit: 222, axis: [0, 0, 1],                parent_link: LINK_BASE, group: waist}  # 12
+  - {name: J13_SHOULDER_PITCH_L, position_limit: [-2.967, 2.793],     torque_limit: 160, axis: [0, 0.996779, 0.080199],  parent_link: LINK_WAIST_YAW, group: left_arm}  # 13
+  - {name: J14_SHOULDER_ROLL_L,  position_limit: [-0.384, 2.443],     torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_SHOULDER_PITCH_L, group: left_arm}  # 14
+  - {name: J15_SHOULDER_YAW_L,   position_limit: [-2.618, 2.618],     torque_limit: 160, axis: [0, -0.071497, 0.997441], parent_link: LINK_SHOULDER_ROLL_L, group: left_arm}  # 15
+  - {name: J16_ELBOW_PITCH_L,    position_limit: [-2.286, 0.262],     torque_limit: 160, axis: [0, 0.997441, 0.071497],  parent_link: LINK_SHOULDER_YAW_L, group: left_arm}  # 16
+  - {name: J17_ELBOW_YAW_L,      position_limit: [-2.618, 2.618],     torque_limit: 52,  axis: [-0.216439, -0.069803, 0.973798], parent_link: LINK_ELBOW_PITCH_L, group: left_arm}  # 17
+  - {name: J18_SHOULDER_PITCH_R, position_limit: [-2.967, 2.793],     torque_limit: 160, axis: [0, 0.996779, -0.080199], parent_link: LINK_WAIST_YAW, group: right_arm}  # 18
+  - {name: J19_SHOULDER_ROLL_R,  position_limit: [-2.443, 0.384],     torque_limit: 160, axis: [1, 0, 0],                parent_link: LINK_SHOULDER_PITCH_R, group: right_arm}  # 19
+  - {name: J20_SHOULDER_YAW_R,   position_limit: [-2.618, 2.618],     torque_limit: 160, axis: [0, 0.071497, 0.997441],  parent_link: LINK_SHOULDER_ROLL_R, group: right_arm}  # 20
+  - {name: J21_ELBOW_PITCH_R,    position_limit: [-2.286, 0.262],     torque_limit: 160, axis: [0, 0.997441, -0.071497], parent_link: LINK_SHOULDER_YAW_R, group: right_arm}  # 21
+  - {name: J22_ELBOW_YAW_R,      position_limit: [-2.618, 2.618],     torque_limit: 52,  axis: [-0.216439, 0.069803, 0.973798], parent_link: LINK_ELBOW_PITCH_R, group: right_arm}  # 22
+  - {name: J23_HEAD_PITCH,       position_limit: [-0.523, 0.523],     torque_limit: 52,  axis: [0, 1, 0],                parent_link: LINK_WAIST_YAW, group: head}  # 23
+  - {name: J24_HEAD_YAW,         position_limit: [-1.222, 1.222],     torque_limit: 52,  axis: [0, 0, 1],                parent_link: LINK_HEAD_PITCH, group: head}  # 24
 
 # The model is the SDK's (EngineAI, BSD-3-Clause, commit 6065bb2), from
 # `hirobot assets fetch engineai_t800`. t800_hirobot.xml is the SDK's MuJoCo scene

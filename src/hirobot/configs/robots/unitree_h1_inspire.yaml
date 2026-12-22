@@ -42,7 +42,7 @@ assembly:
                1, 1, 1, 1, 1, 1]
     left_hand: {from: end_effector/inspire/rh56dfx_left}
     right_hand: {from: end_effector/inspire/rh56dfx_right}
-    head: {from: camera/intel/d435i_image_server}
+    head: {from: camera/intel/d435i_image_server, overrides: {role: head}}
   placement:
     left_hand: {on: body.left_wrist}
     right_hand: {on: body.right_wrist}

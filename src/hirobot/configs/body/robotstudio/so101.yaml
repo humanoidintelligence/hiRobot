@@ -16,11 +16,11 @@ device: body
 control_hz: 50
 floating_base: false
 joints:
-  - {name: shoulder_pan, position_limit: [-1.91986, 1.91986]}
-  - {name: shoulder_lift, position_limit: [-1.74533, 1.74533]}
-  - {name: elbow_flex, position_limit: [-1.69, 1.69]}
-  - {name: wrist_flex, position_limit: [-1.65806, 1.65806]}
-  - {name: wrist_roll, position_limit: [-2.74385, 2.84121]}
+  - {name: shoulder_pan, position_limit: [-1.91986, 1.91986], group: arm}
+  - {name: shoulder_lift, position_limit: [-1.74533, 1.74533], group: arm}
+  - {name: elbow_flex, position_limit: [-1.69, 1.69], group: arm}
+  - {name: wrist_flex, position_limit: [-1.65806, 1.65806], group: arm}
+  - {name: wrist_roll, position_limit: [-2.74385, 2.84121], group: arm}
 frames:
   - {name: ee, link: gripper}          # the gripper's body, after wrist_roll
 grippers: [ee]

@@ -9,8 +9,8 @@ assembly:
   name: agibot-g1
   parts:
     body: {from: body/agibot/g1, overrides: {driver: {type: toy}}}
-    head: {from: camera/intel/d457}
-    left_wrist: {from: camera/intel/d405, overrides: {driver: {topic: /camera/hand_left_color}}}
-    right_wrist: {from: camera/intel/d405, overrides: {driver: {topic: /camera/hand_right_color}}}
+    head: {from: camera/intel/d457, overrides: {role: head}}
+    left_wrist: {from: camera/intel/d405, overrides: {role: wrist, driver: {topic: /camera/hand_left_color}}}
+    right_wrist: {from: camera/intel/d405, overrides: {role: wrist, driver: {topic: /camera/hand_right_color}}}
 safety:
   gripper_range: [0, 1]

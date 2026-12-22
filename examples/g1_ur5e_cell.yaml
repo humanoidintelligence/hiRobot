@@ -16,7 +16,7 @@ assembly:
   parts:
     g1:    {from: robots/unitree_g1_dex3, overrides: {body: {driver: {type: toy}}}}
     arm:   {from: robots/ur_ur5e}
-    scene: {from: camera/intel/d435i}
+    scene: {from: camera/intel/d435i, overrides: {role: scene}}
   placement:
     g1:    {pose: [0, 0, 0, 0, 0, 0, 1]}              # at the cell origin
     arm:   {pose: [1.2, 0, 0.75, 0, 0, 1, 0]}         # on the bench, turned to face the G1

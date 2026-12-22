@@ -22,8 +22,8 @@ assembly:
   name: trossen-wx250s
   parts:
     body: {from: body/trossen/wx250s, overrides: {driver: {type: toy}}}
-    wrist: {from: camera/intel/d435i_realsense}
-    scene: {from: camera/intel/d435i_realsense}
+    wrist: {from: camera/intel/d435i_realsense, overrides: {role: wrist}}
+    scene: {from: camera/intel/d435i_realsense, overrides: {role: scene}}
   placement:
     wrist: {on: body.wrist_camera}
     # pose: [x, y, z, qx, qy, qz, qw] of the optical frame (z forward, y down) in

@@ -8,6 +8,6 @@ assembly:
   name: unitree-h1
   parts:
     body: {from: body/unitree/h1, overrides: {driver: {type: toy}}}
-    head: {from: camera/intel/d435i_image_server}
+    head: {from: camera/intel/d435i_image_server, overrides: {role: head}}
   placement:
     head: {on: body.head_camera}

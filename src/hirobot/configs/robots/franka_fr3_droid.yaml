@@ -20,9 +20,9 @@ assembly:
   name: franka-fr3-droid
   parts:
     body: {from: body/franka/fr3_droid, overrides: {driver: {type: toy}}}
-    wrist: {from: camera/stereolabs/zed_mini}
-    left: {from: camera/stereolabs/zed2i}
-    right: {from: camera/stereolabs/zed2i}
+    wrist: {from: camera/stereolabs/zed_mini, overrides: {role: wrist}}
+    left: {from: camera/stereolabs/zed2i, overrides: {role: scene}}
+    right: {from: camera/stereolabs/zed2i, overrides: {role: scene}}
   placement:
     wrist: {on: body.wrist_camera}
     # pose: [x, y, z, qx, qy, qz, qw] of the optical frame (z forward, y down) in

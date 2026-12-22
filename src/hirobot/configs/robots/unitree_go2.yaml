@@ -13,7 +13,7 @@ assembly:
   name: unitree-go2
   parts:
     body: {from: body/unitree/go2, overrides: {driver: {type: toy}}}
-    front: {from: camera/unitree/go2_front}
+    front: {from: camera/unitree/go2_front, overrides: {role: head}}
   placement:
     front: {on: body.front_camera}
 

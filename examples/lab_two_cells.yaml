@@ -21,7 +21,7 @@ assembly:
     cell_b:
       from: robots/ur5e_dual
       safety: {max_joint_step: 0.1}                # tightens every joint under cell_b only
-    overview: {from: camera/intel/d435i}           # a camera watching both cells
+    overview: {from: camera/intel/d435i, overrides: {role: scene}}           # a camera watching both cells
   placement:
     cell_a:   {pose: [0, 0, 0, 0, 0, 0, 1]}
     cell_b:   {pose: [3.0, 0, 0, 0, 0, 1, 0]}      # 3 m away, turned 180 deg to face cell_a

@@ -5,6 +5,30 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.20] - 2026-12-22
+
+A robot says what kind it is, what each camera looks from and which limb each
+joint belongs to, so a user interface can lay it out without guessing from names.
+
+### Added
+
+- `EmbodimentKind.QUADRUPED`. A body device file may set `kind:` (`humanoid`,
+  `arm` or `quadruped`); without it the floating base decides, as before.
+- `Camera.role`: where a camera looks from (`head`, `wrist`, `chest`, `scene`,
+  `base`), the camera key `role:`, usually set per robot in `overrides`. The
+  built-in robot configs and the examples set it.
+- `Joint.group`: the limb a joint belongs to (`left_arm`, `right_arm`, `arm`,
+  `left_leg`, `front_left_leg`, ..., `waist`, `head`, `left_hand`, `gripper`,
+  `wheel`), the joint key `group:`. Every joint of the built-in body and
+  end-effector files has one.
+- MCP `describe_robot` gives each joint's `group` and each camera's `role`.
+  hiRobot itself reads neither; both are free strings.
+
+### Changed
+
+- **breaking** `unitree_go2` and `unitree_go2_mujoco` report `kind`
+  `quadruped` (they reported `humanoid`).
+
 ## [0.0.19] - 2026-12-22
 
 A driver can say which joints an action mode does not command.
@@ -959,6 +983,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.20]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.16...v0.0.17

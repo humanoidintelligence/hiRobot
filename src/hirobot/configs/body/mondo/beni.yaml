@@ -21,14 +21,14 @@ control_hz: 100
 floating_base: true
 
 joints:
-  - {name: L1,              position_limit: [-2.5307, 6.8940], torque_limit: 1.375, axis: [0, -1, 0], parent_link: base_link}
-  - {name: R1,              position_limit: [-2.5307, 6.8940], torque_limit: 1.375, axis: [0, -1, 0], parent_link: base_link}
-  - {name: L2,              position_limit: [-0.7854, 1.1345], torque_limit: 4.6,   axis: [0, -1, 0], parent_link: L1_Link}
-  - {name: R2,              position_limit: [-0.7854, 1.1345], torque_limit: 4.6,   axis: [0, -1, 0], parent_link: R1_Link}
-  - {name: LW,                                                 torque_limit: 0.6,   axis: [0, -1, 0], parent_link: L2_Link, drive: velocity}
-  - {name: RW,                                                 torque_limit: 0.6,   axis: [0, -1, 0], parent_link: R2_Link, drive: velocity}
-  - {name: head_yaw_joint,  position_limit: [-5.20, 5.20],     torque_limit: 0.1,   axis: [0, 0, 1],  parent_link: base_link}
-  - {name: head_roll_joint, position_limit: [-0.05, 0.05],     torque_limit: 1.0,   axis: [1, 0, 0],  parent_link: head_intermediate}
+  - {name: L1,              position_limit: [-2.5307, 6.8940], torque_limit: 1.375, axis: [0, -1, 0], parent_link: base_link, group: left_leg}
+  - {name: R1,              position_limit: [-2.5307, 6.8940], torque_limit: 1.375, axis: [0, -1, 0], parent_link: base_link, group: right_leg}
+  - {name: L2,              position_limit: [-0.7854, 1.1345], torque_limit: 4.6,   axis: [0, -1, 0], parent_link: L1_Link, group: left_leg}
+  - {name: R2,              position_limit: [-0.7854, 1.1345], torque_limit: 4.6,   axis: [0, -1, 0], parent_link: R1_Link, group: right_leg}
+  - {name: LW,                                                 torque_limit: 0.6,   axis: [0, -1, 0], parent_link: L2_Link, drive: velocity, group: wheel}
+  - {name: RW,                                                 torque_limit: 0.6,   axis: [0, -1, 0], parent_link: R2_Link, drive: velocity, group: wheel}
+  - {name: head_yaw_joint,  position_limit: [-5.20, 5.20],     torque_limit: 0.1,   axis: [0, 0, 1],  parent_link: base_link, group: head}
+  - {name: head_roll_joint, position_limit: [-0.05, 0.05],     torque_limit: 1.0,   axis: [1, 0, 0],  parent_link: head_intermediate, group: head}
 
 # The model is Open-Beni's (Mondo Robotics, MIT, commit 4545b86), from
 # `hirobot assets fetch mondo_beni`. beni_hirobot.xml is beni.xml with one torque

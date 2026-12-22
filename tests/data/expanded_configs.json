@@ -12,11 +12,15 @@
      }
     },
     "head": {
-     "from": "camera/intel/d457"
+     "from": "camera/intel/d457",
+     "overrides": {
+      "role": "head"
+     }
     },
     "left_wrist": {
      "from": "camera/intel/d405",
      "overrides": {
+      "role": "wrist",
       "driver": {
        "topic": "/camera/hand_left_color"
       }
@@ -25,6 +29,7 @@
     "right_wrist": {
      "from": "camera/intel/d405",
      "overrides": {
+      "role": "wrist",
       "driver": {
        "topic": "/camera/hand_right_color"
       }
@@ -67,7 +72,10 @@
      }
     },
     "scene": {
-     "from": "camera/orbbec/dabai_dc1"
+     "from": "camera/orbbec/dabai_dc1",
+     "overrides": {
+      "role": "scene"
+     }
     }
    },
    "placement": {
@@ -105,6 +113,7 @@
        "wrist": {
         "from": "camera/intel/d405",
         "overrides": {
+         "role": "wrist",
          "fovy": 58,
          "driver": null
         }
@@ -132,6 +141,7 @@
        "wrist": {
         "from": "camera/intel/d405",
         "overrides": {
+         "role": "wrist",
          "fovy": 58,
          "driver": null
         }
@@ -147,6 +157,7 @@
     "scene": {
      "from": "camera/intel/d435i_realsense",
      "overrides": {
+      "role": "scene",
       "driver": null
      }
     }
@@ -215,6 +226,7 @@
        "wrist": {
         "from": "camera/intel/d405",
         "overrides": {
+         "role": "wrist",
          "fovy": 58,
          "driver": null
         }
@@ -242,6 +254,7 @@
        "wrist": {
         "from": "camera/intel/d405",
         "overrides": {
+         "role": "wrist",
          "fovy": 58,
          "driver": null
         }
@@ -257,6 +270,7 @@
     "scene": {
      "from": "camera/intel/d435i_realsense",
      "overrides": {
+      "role": "scene",
       "driver": null
      }
     }
@@ -323,7 +337,10 @@
      }
     },
     "scene": {
-     "from": "camera/orbbec/dabai_dc1"
+     "from": "camera/orbbec/dabai_dc1",
+     "overrides": {
+      "role": "scene"
+     }
     }
    },
    "placement": {
@@ -508,7 +525,10 @@
      }
     },
     "head": {
-     "from": "camera/intel/d435i"
+     "from": "camera/intel/d435i",
+     "overrides": {
+      "role": "head"
+     }
     }
    },
    "placement": {
@@ -531,7 +551,10 @@
      }
     },
     "head": {
-     "from": "camera/intel/d435i"
+     "from": "camera/intel/d435i",
+     "overrides": {
+      "role": "head"
+     }
     }
    },
    "placement": {
@@ -561,13 +584,22 @@
      }
     },
     "wrist": {
-     "from": "camera/stereolabs/zed_mini"
+     "from": "camera/stereolabs/zed_mini",
+     "overrides": {
+      "role": "wrist"
+     }
     },
     "left": {
-     "from": "camera/stereolabs/zed2i"
+     "from": "camera/stereolabs/zed2i",
+     "overrides": {
+      "role": "scene"
+     }
     },
     "right": {
-     "from": "camera/stereolabs/zed2i"
+     "from": "camera/stereolabs/zed2i",
+     "overrides": {
+      "role": "scene"
+     }
     }
    },
    "placement": {
@@ -662,18 +694,21 @@
     "wrist": {
      "from": "camera/stereolabs/zed_mini",
      "overrides": {
+      "role": "wrist",
       "driver": null
      }
     },
     "left": {
      "from": "camera/stereolabs/zed2i",
      "overrides": {
+      "role": "scene",
       "driver": null
      }
     },
     "right": {
      "from": "camera/stereolabs/zed2i",
      "overrides": {
+      "role": "scene",
       "driver": null
      }
     }
@@ -771,18 +806,21 @@
     "wrist": {
      "from": "camera/stereolabs/zed_mini",
      "overrides": {
+      "role": "wrist",
       "driver": null
      }
     },
     "left": {
      "from": "camera/stereolabs/zed2i",
      "overrides": {
+      "role": "scene",
       "driver": null
      }
     },
     "right": {
      "from": "camera/stereolabs/zed2i",
      "overrides": {
+      "role": "scene",
       "driver": null
      }
     }
@@ -853,6 +891,7 @@
     },
     "scene": {
      "device": "camera",
+     "role": "scene",
      "width": 640,
      "height": 480
     }
@@ -1186,18 +1225,21 @@
     "overhead": {
      "from": "camera/intel/d435i_realsense",
      "overrides": {
+      "role": "scene",
       "fovy": 58
      }
     },
     "left_wrist": {
      "from": "camera/intel/d405",
      "overrides": {
+      "role": "wrist",
       "fovy": 58
      }
     },
     "right_wrist": {
      "from": "camera/intel/d405",
      "overrides": {
+      "role": "wrist",
       "fovy": 58
      }
     }
@@ -1236,10 +1278,16 @@
      }
     },
     "wrist": {
-     "from": "camera/intel/d435i_realsense"
+     "from": "camera/intel/d435i_realsense",
+     "overrides": {
+      "role": "wrist"
+     }
     },
     "scene": {
-     "from": "camera/intel/d435i_realsense"
+     "from": "camera/intel/d435i_realsense",
+     "overrides": {
+      "role": "scene"
+     }
     }
    },
    "placement": {
@@ -1273,10 +1321,16 @@
      }
     },
     "wrist": {
-     "from": "camera/intel/d435i_realsense"
+     "from": "camera/intel/d435i_realsense",
+     "overrides": {
+      "role": "wrist"
+     }
     },
     "scene": {
-     "from": "camera/intel/d435i_realsense"
+     "from": "camera/intel/d435i_realsense",
+     "overrides": {
+      "role": "scene"
+     }
     }
    },
    "placement": {
@@ -1314,7 +1368,10 @@
      }
     },
     "head": {
-     "from": "camera/intel/d435i"
+     "from": "camera/intel/d435i",
+     "overrides": {
+      "role": "head"
+     }
     },
     "head_mic": {
      "from": "microphone/unitree/g1"
@@ -1487,7 +1544,10 @@
      "from": "end_effector/unitree/dex3_1_right"
     },
     "head": {
-     "from": "camera/intel/d435i"
+     "from": "camera/intel/d435i",
+     "overrides": {
+      "role": "head"
+     }
     },
     "head_mic": {
      "from": "microphone/unitree/g1"
@@ -1668,6 +1728,7 @@
     "head": {
      "from": "camera/intel/d435i",
      "overrides": {
+      "role": "head",
       "depth": true
      }
     },
@@ -1720,6 +1781,7 @@
     "head": {
      "from": "camera/intel/d435i",
      "overrides": {
+      "role": "head",
       "depth": true
      }
     },
@@ -1766,6 +1828,7 @@
     "head": {
      "from": "camera/intel/d435i",
      "overrides": {
+      "role": "head",
       "depth": true
      }
     },
@@ -1808,7 +1871,10 @@
      }
     },
     "front": {
-     "from": "camera/unitree/go2_front"
+     "from": "camera/unitree/go2_front",
+     "overrides": {
+      "role": "head"
+     }
     }
    },
    "placement": {
@@ -1838,7 +1904,10 @@
      }
     },
     "front": {
-     "from": "camera/unitree/go2_front"
+     "from": "camera/unitree/go2_front",
+     "overrides": {
+      "role": "head"
+     }
     }
    },
    "placement": {
@@ -1877,7 +1946,10 @@
      }
     },
     "head": {
-     "from": "camera/intel/d435i_image_server"
+     "from": "camera/intel/d435i_image_server",
+     "overrides": {
+      "role": "head"
+     }
     }
    },
    "placement": {
@@ -2019,7 +2091,10 @@
      "from": "end_effector/inspire/rh56dfx_right"
     },
     "head": {
-     "from": "camera/intel/d435i_image_server"
+     "from": "camera/intel/d435i_image_server",
+     "overrides": {
+      "role": "head"
+     }
     }
    },
    "placement": {
