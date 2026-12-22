@@ -514,7 +514,7 @@ path to its joint span and children.
 | `speakers` | `List[AudioDevice]` | `[]` | Speakers |
 | `battery_soc_limit` | `(warn, shutdown)` or `None` | `None` | Battery charge (percent) where a monitor flags it as low (`warn`) and where it is unsafe to keep commanding (`shutdown`). Both within 0-100, `warn >= shutdown`. The gate uses `shutdown` when `safety:` sets no `min_battery_soc` |
 | `model` | `ModelRef` or `None` | `None` | Model file of the robot's one body, from its device file's `model:`. `None` with more than one body or no `model:`. Filled by `load_embodiment` and `make_robot`, real robots included |
-| `action_mode_info` | `Dict[str, ActionModeInfo]` | `{}` | Per action mode (`"cartesian_delta"`, ...), what its values mean on this robot: `range` `[low, high]`, `clipped`, `units`, `frame`, `notes`, all optional. A driver sets it when the numbers are not self-explanatory (normalised inputs, say). MCP `describe_robot` shows it to the agent as it is. A key that is not a `ControlMode` value is an error |
+| `action_mode_info` | `Dict[str, ActionModeInfo]` | `{}` | Per action mode (`"cartesian_delta"`, ...), what its values mean on this robot: `range` `[low, high]`, `clipped`, `units`, `frame`, `notes`, `ignored_joints`, all optional. `ignored_joints` lists the joints this mode takes no command for: their `joint_target` values are accepted and dropped (the leg and waist joints under `position` when a whole-body controller owns them). Each name must be one of `joints`. A driver sets it when the numbers are not self-explanatory (normalised inputs, say). MCP `describe_robot` shows it to the agent as it is. A key that is not a `ControlMode` value is an error |
 
 Properties: `joint_names -> List[str]`, `num_dofs -> int`.
 

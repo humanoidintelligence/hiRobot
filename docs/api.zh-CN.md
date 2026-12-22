@@ -429,7 +429,7 @@ maintainers: []
 | `speakers` | `List[AudioDevice]` | `[]` | 扬声器 |
 | `battery_soc_limit` | `(warn, shutdown)` 或 `None` | `None` | 电池电量（百分比）：`warn` 是监控该标为电量低的值，`shutdown` 是不能再继续命令的值。两档都在 0-100 内，`warn >= shutdown`。`safety:` 没写 `min_battery_soc` 时安全门用 `shutdown` |
 | `model` | `ModelRef` 或 `None` | `None` | 机器人唯一本体的模型文件，来自它设备文件的 `model:`。有多个本体或没写 `model:` 时为 `None`。由 `load_embodiment` 和 `make_robot` 填写，真机也有 |
-| `action_mode_info` | `Dict[str, ActionModeInfo]` | `{}` | 每种动作模式（`"cartesian_delta"` 等）在这台机器人上的取值含义：`range`（`[low, high]`）、`clipped`（超出是否裁剪）、`units`、`frame`、`notes`，都可不填。数值本身看不出含义时（比如归一化输入）由驱动填写。MCP 的 `describe_robot` 原样给 agent 看。键不是 `ControlMode` 的值时报错 |
+| `action_mode_info` | `Dict[str, ActionModeInfo]` | `{}` | 每种动作模式（`"cartesian_delta"` 等）在这台机器人上的取值含义：`range`（`[low, high]`）、`clipped`（超出是否裁剪）、`units`、`frame`、`notes`、`ignored_joints`，都可不填。`ignored_joints` 列出这种模式不下发命令的关节：它们在 `joint_target` 里的值照收但丢掉（比如全身控制器接管时 `position` 下的腿和腰）。每个名字都必须在 `joints` 里。数值本身看不出含义时（比如归一化输入）由驱动填写。MCP 的 `describe_robot` 原样给 agent 看。键不是 `ControlMode` 的值时报错 |
 
 属性：`joint_names -> List[str]`、`num_dofs -> int`。
 

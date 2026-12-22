@@ -129,6 +129,24 @@ def test_describe_robot_action_mode_info():
         Embodiment(name="x", action_mode_info={"warp": ActionModeInfo()})
 
 
+def test_action_mode_info_ignored_joints():
+    """ignored_joints reaches describe_robot; names that are not joints are refused."""
+    from hirobot import ActionModeInfo
+
+    robot = _robot()
+    emb = robot.embodiment
+    first = emb.joint_names[0]
+    info = {"position": ActionModeInfo(units="rad", ignored_joints=(first,))}
+    robot._embodiment = emb.model_copy(update={"action_mode_info": info})
+    tools, _ = _tools(robot)
+    with tools:
+        d = tools.call("describe_robot").data
+    assert d["action_mode_info"] == {"position": {"units": "rad", "ignored_joints": [first]}}
+    with pytest.raises(ValueError, match="unknown joints"):
+        type(emb).model_validate({**emb.model_dump(), "action_mode_info": {
+            "position": {"ignored_joints": ["no_such_joint"]}}})
+
+
 def test_get_observation_with_and_without_images():
     pytest.importorskip("PIL")  # JPEG encoding: the mcp extra
     tools, _ = _tools(image_max_side=32)

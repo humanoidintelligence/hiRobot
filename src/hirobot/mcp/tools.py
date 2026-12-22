@@ -343,7 +343,8 @@ _ACTION_SCHEMA: Dict[str, Any] = {
     "description": (
         "One robot command. mode is one of the robot's action_modes (describe_robot). "
         "describe_robot's action_mode_info gives, per mode, the value range, whether "
-        "values outside it are clipped, units and frame on this robot: read it first. "
+        "values outside it are clipped, units and frame on this robot, and ignored_joints: "
+        "joints that mode does not command (their values are dropped): read it first. "
         "Joint modes (position, velocity, torque, pd) take joint_target: a list with one value "
         "per joint in describe_robot order, or {joint name: value}. cartesian takes "
         "ee_targets {end effector: [x, y, z, qx, qy, qz, qw]}; cartesian_delta takes "
@@ -771,7 +772,7 @@ class RobotTools:
             "cameras": cameras,
             "action_modes": [m.value for m in robot.action_modes],
             "action_mode_info": {
-                m.value: emb.action_mode_info[m.value].model_dump(exclude_none=True)
+                m.value: emb.action_mode_info[m.value].model_dump(exclude_none=True, exclude_defaults=True)
                 for m in robot.action_modes if m.value in emb.action_mode_info},
             "direct_joints": list(robot.direct_joints),
             "parts": sorted(p for p in (emb.parts or {}) if p),

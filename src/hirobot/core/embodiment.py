@@ -529,6 +529,12 @@ class ActionModeInfo(BaseModel):
             about 0.0126 m per tick"``).
         frame: The frame the values are in (e.g. ``"base, +z up"``).
         notes: Anything else an agent or caller should know, free text.
+        ignored_joints: Joints (embodiment names) this mode takes no command
+            for: their values in ``joint_target`` are accepted and dropped, so
+            the joint does not move toward them. E.g. the leg and waist joints
+            under ``POSITION`` when a whole-body controller owns them. A caller
+            such as hiUI leaves them out of per-joint controls. Every name
+            must be one of the embodiment's joints.
     """
 
     range: Optional[Tuple[float, float]] = None
@@ -536,6 +542,7 @@ class ActionModeInfo(BaseModel):
     units: Optional[str] = None
     frame: Optional[str] = None
     notes: Optional[str] = None
+    ignored_joints: Tuple[str, ...] = ()
 
 
 class TactileRegion(BaseModel):
@@ -736,6 +743,16 @@ class Embodiment(BaseModel):
             raise ValueError(f"action_mode_info names unknown modes {unknown}; "
                              f"the modes are {sorted(known)}")
         return value
+
+    @model_validator(mode="after")
+    def _check_ignored_joints(self) -> "Embodiment":
+        names = set(self.joint_names)
+        for mode, info in self.action_mode_info.items():
+            unknown = [j for j in info.ignored_joints if j not in names]
+            if unknown:
+                raise ValueError(f"embodiment {self.name!r}: action_mode_info[{mode!r}]."
+                                 f"ignored_joints names unknown joints {unknown}")
+        return self
 
     @model_validator(mode="after")
     def _check_battery_soc_limit(self) -> "Embodiment":

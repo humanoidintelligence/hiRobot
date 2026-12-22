@@ -5,6 +5,18 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.19] - 2026-12-22
+
+A driver can say which joints an action mode does not command.
+
+### Added
+
+- `ActionModeInfo.ignored_joints`: the joints an action mode takes no command
+  for; their `joint_target` values are accepted and dropped (e.g. the leg and
+  waist joints under `position` when a whole-body controller owns them). MCP
+  `describe_robot` shows it; a name that is not one of the robot's joints is
+  an error.
+
 ## [0.0.18] - 2026-12-20
 
 The Unitree Go2, grippers and dexterous hands that open and close in MuJoCo,
@@ -947,6 +959,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.19]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.17...v0.0.18
 [0.0.17]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.16...v0.0.17
 [0.0.16]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.15...v0.0.16
