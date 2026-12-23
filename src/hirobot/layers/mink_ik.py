@@ -24,6 +24,19 @@ each part's root body placed by its fixed ``placement:`` pose
 names prefixed by part: ``frames: {left/ee: {name: left/fr3_link7}}``. A
 floating base's free joint is frozen (a constraint in the QP) and never solved
 for; since targets are relative to the base, the base pose does not enter.
+``base: <MJCF body>`` puts targets and ``ee_poses`` in that body's frame
+instead (``torso_link`` on a G1 whose waist a whole-body controller moves).
+Every frame must be below it; the joints not below it (waist, legs, and the
+joints of that body itself) are frozen, since they do not move a frame relative to it.
+
+**Frozen joints.** Joints the robot below lists in its ``POSITION`` mode's
+``ignored_joints`` (``Embodiment.action_mode_info``; legs and waist under a
+whole-body controller) are frozen too: the IK does not move them, since the
+robot would not follow. They stay at the measured value of the last re-seed.
+
+**Speed.** ``max_ee_speed: [m/s, rad/s]`` caps how far each end-effector's
+target moves per command (``dt``): a far ``CARTESIAN`` target is approached
+over several commands, a large ``CARTESIAN_DELTA`` is cut short.
 
 **Targets.** ``CARTESIAN``: ``ee_targets[name]`` is a pose ``[x, y, z, qx, qy,
 qz, qw]``. ``CARTESIAN_DELTA``: ``[dx, dy, dz, dax, day, daz]`` per tick,
@@ -51,7 +64,7 @@ import logging
 import os
 import threading
 import time
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -63,8 +76,10 @@ from hirobot.geometry.transforms import (
     axis_angle_to_quat,
     pose_compose,
     pose_inverse,
+    quat_conjugate,
     quat_multiply,
     quat_normalize,
+    quat_to_axis_angle,
 )
 from hirobot.loading.registry import register_layer
 
@@ -100,6 +115,26 @@ def _import_ik() -> Tuple[Any, Any]:
         raise ImportError(f"the mink_ik layer needs mink and mujoco (Python >= 3.11): "
                           f"{_INSTALL} ({exc})") from exc
     return mink, mujoco
+
+
+def _frozen_dofs_limit(mink: Any, nv: int, dofs: Sequence[int]) -> Any:
+    """A mink limit that keeps ``dofs`` where they are: ``dq[d] <= 0`` and ``-dq[d] <= 0``.
+
+    Works with every mink from 0.0.13 (``mink.limits.Limit``), unlike
+    ``DofFreezingTask`` (mink 1.x only).
+    """
+    from mink.limits import Constraint, Limit
+
+    rows = np.zeros((len(dofs), nv))
+    rows[np.arange(len(dofs)), list(dofs)] = 1.0
+    G = np.vstack([rows, -rows])
+    h = np.zeros(2 * len(dofs))
+
+    class FrozenDofs(Limit):
+        def compute_qp_inequalities(self, configuration: Any, dt: float) -> Any:
+            return Constraint(G=G, h=h)
+
+    return FrozenDofs()
 
 
 def resolve_model(model: Any) -> str:
@@ -161,6 +196,10 @@ class MinkIkLayer(Layer):
             ``None`` turns the limit off.
         joint_limits: Keep the solution inside the model's joint ranges.
         solver: QP solver name for qpsolvers (``daqp`` comes with mink).
+        base: MJCF body the targets and ``ee_poses`` are relative to; default
+            the robot's base (the root body of the tree the joints are on).
+        max_ee_speed: ``[linear m/s, angular rad/s]`` an end-effector target
+            may move; ``None`` (default) does not limit it.
     """
 
     def __init__(self, inner: Robot, model: Optional[str] = None,
@@ -169,7 +208,8 @@ class MinkIkLayer(Layer):
                  position_cost: float = 1.0, orientation_cost: float = 0.5,
                  posture_cost: float = 1e-2, damping: float = 1e-3, lm_damping: float = 1e-3,
                  max_joint_velocity: Optional[float] = 3.0, joint_limits: bool = True,
-                 solver: str = "daqp") -> None:
+                 solver: str = "daqp", base: Optional[str] = None,
+                 max_ee_speed: Optional[Any] = None) -> None:
         super().__init__(inner)
         if ControlMode.POSITION not in tuple(self.inner.action_modes):
             raise ValueError("mink_ik: the robot below must take POSITION actions")
@@ -186,6 +226,15 @@ class MinkIkLayer(Layer):
         self._max_vel = None if max_joint_velocity is None else float(max_joint_velocity)
         self._joint_limits = bool(joint_limits)
         self._solver = str(solver)
+        if base is not None and (not isinstance(base, str) or not base):
+            raise ValueError("mink_ik: base: must be an MJCF body name")
+        self._base = base
+        self._max_ee_speed: Optional[Tuple[float, float]] = None
+        if max_ee_speed is not None:
+            speed = np.asarray(max_ee_speed, dtype=float).reshape(-1)
+            if speed.shape != (2,) or not np.all(np.isfinite(speed)) or np.any(speed <= 0):
+                raise ValueError("mink_ik: max_ee_speed: must be [m/s, rad/s], both > 0")
+            self._max_ee_speed = (float(speed[0]), float(speed[1]))
         self._ik_lock = threading.RLock()
         self._model_ref = model
         self._ik: Optional[Dict[str, Any]] = None  # the model and everything built from it
@@ -280,12 +329,39 @@ class MinkIkLayer(Layer):
                 missing.append(f"{ee}: {kind} {fname!r}")
         if missing:
             raise ValueError(f"mink_ik: frame(s) not in the IK model: {missing}")
+        below_base = None  # with base:, the bodies of its subtree
+        base_id = -1
+        if self._base is not None:
+            base_id = mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY, self._base)
+            if base_id < 0:
+                raise ValueError(f"mink_ik: base: body {self._base!r} is not in the IK model")
+            below_base = {base_id}
+            for b in range(base_id + 1, model.nbody):  # parents come before children
+                if int(model.body_parentid[b]) in below_base:
+                    below_base.add(b)
+            outside = []
+            for ee, (fname, kind, _) in self._frames.items():
+                fid = mj.mj_name2id(model, getattr(mj.mjtObj, f"mjOBJ_{kind.upper()}"), fname)
+                body = fid if kind == "body" else int(
+                    model.site_bodyid[fid] if kind == "site" else model.geom_bodyid[fid])
+                if body not in below_base:
+                    outside.append(ee)
+            if outside:
+                raise ValueError(f"mink_ik: frame(s) {outside} are not below base: "
+                                 f"{self._base!r}")
         # Every other degree of freedom (a free joint, joints the robot does not
-        # have) is frozen: an equality constraint of the QP, never solved for.
-        moving = {int(model.jnt_dofadr[j]) for j in jids}
+        # have, joints the robot ignores under POSITION, and with base: the joints
+        # outside its subtree, which do not move a frame relative to it) is frozen:
+        # an equality constraint of the QP, never solved for.
+        info = self.inner.embodiment.action_mode_info.get(ControlMode.POSITION.value)
+        ignored = set(info.ignored_joints) if info is not None else set()
+        moving = {int(model.jnt_dofadr[j]) for j, name in zip(jids, index)
+                  if name not in ignored and (below_base is None or (
+                      int(model.jnt_bodyid[j]) in below_base
+                      and int(model.jnt_bodyid[j]) != base_id))}
         frozen = [d for d in range(model.nv) if d not in moving]
         pos_cost, ori_cost, posture_cost = self._costs
-        limits: List[Any] = []
+        limits: List[Any] = [_frozen_dofs_limit(mink, model.nv, frozen)] if frozen else []
         if self._joint_limits:
             limits.append(mink.ConfigurationLimit(model))
         if vel:
@@ -311,7 +387,9 @@ class MinkIkLayer(Layer):
                       for ee, (fname, kind, _) in self._frames.items()},
             "posture": mink.PostureTask(model, cost=posture_cost),
             "limits": limits,
-            "constraints": [mink.DofFreezingTask(model, dof_indices=frozen)] if frozen else [],
+            # Frozen dofs: a limit (dq = 0), not mink's DofFreezingTask, which mink
+            # 0.0.x lacks (an environment pinned to an older mujoco has only that).
+            "freeze": [_frozen_dofs_limit(mink, model.nv, frozen)] if frozen else [],
             "solve": mink.Configuration(model), "fk": mink.Configuration(model),
             # check_reachable's own configuration and tasks: it never touches the ones
             # above, so a check between two commands changes nothing they use.
@@ -337,6 +415,9 @@ class MinkIkLayer(Layer):
         ``get_observation`` reports them.
         """
         mj = self._mujoco
+        if self._base is not None:
+            body = mj.mj_name2id(model, mj.mjtObj.mjOBJ_BODY, self._base)
+            return {ee: (body, _IDENTITY.copy()) for ee in self._frames}
         first = int(model.body_rootid[model.jnt_bodyid[jids[0]]])
         place = getattr(self.inner, "part_frame", None)
         out: Dict[str, Tuple[int, np.ndarray]] = {}
@@ -534,8 +615,8 @@ class MinkIkLayer(Layer):
                     and idle < CHECK_PATIENCE:
                 try:
                     v = mink.solve_ik(cfg, tasks, self._dt, self._solver,
-                                      damping=self._damping, limits=chk["limits"] or None,
-                                      constraints=ik["constraints"] or None)
+                                      damping=self._damping,
+                                      limits=(ik["freeze"] + chk["limits"]) or None)
                 except Exception as exc:  # noqa: BLE001 - report the best so far
                     logger.warning("mink_ik: check_reachable: IK step failed (%s: %s)",
                                    type(exc).__name__, exc)
@@ -665,7 +746,21 @@ class MinkIkLayer(Layer):
                 targets[ee] = np.concatenate([old[:3] + v[:3], quat_normalize(quat)])
             else:
                 targets[ee] = np.concatenate([v[:3], quat_normalize(v[3:])])
+            if self._max_ee_speed is not None and ee in (self._targets or {}):
+                targets[ee] = self._limit_step(self._targets[ee], targets[ee])
         return self._carry(targets, action.ee_targets)
+
+    def _limit_step(self, old: np.ndarray, new: np.ndarray) -> np.ndarray:
+        """``new``, moved back towards ``old`` to within ``max_ee_speed * dt``."""
+        lin, ang = (v * self._dt for v in self._max_ee_speed)
+        step = new[:3] - old[:3]
+        dist = float(np.linalg.norm(step))
+        pos = old[:3] + step * (lin / dist) if dist > lin else new[:3]
+        rot = quat_to_axis_angle(quat_multiply(new[3:], quat_conjugate(old[3:])))
+        angle = float(np.linalg.norm(rot))
+        quat = new[3:] if angle <= ang else quat_normalize(
+            quat_multiply(axis_angle_to_quat(rot * (ang / angle)), old[3:]))
+        return np.concatenate([pos, quat])
 
     def _send_ik(self, action: Action) -> None:
         ik = self._need_ik()
@@ -691,7 +786,7 @@ class MinkIkLayer(Layer):
         try:
             for _ in range(self._iterations):
                 v = mink.solve_ik(cfg, tasks, step, self._solver, damping=self._damping,
-                                  limits=ik["limits"], constraints=ik["constraints"] or None)
+                                  limits=ik["limits"])
                 if not np.all(np.isfinite(v)):
                     raise FloatingPointError("non-finite joint velocity")
                 cfg.integrate_inplace(v, step)

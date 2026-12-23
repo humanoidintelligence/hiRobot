@@ -412,6 +412,130 @@ def test_floating_base_is_frozen(tmp_path, mink):
     assert np.linalg.norm(layer.commanded_ee_poses["tcp"][:3] - goal[:3]) < 0.01
 
 
+def _sim_with(tmp_path, **emb_update):
+    from hirobot.drivers.sim.mujoco.driver import MujocoRobot
+    return MujocoRobot(_embodiment().model_copy(update=emb_update),
+                       model_path=_xml(tmp_path), realtime=False, ramp_seconds=0.0,
+                       default_kp=200.0, default_kd=5.0,
+                       initial_joint_pos=[0.3, -0.4, 0.8, 0.0, -0.4, 0.0])
+
+
+def test_ignored_joints_are_frozen(tmp_path, mink):
+    """A joint the robot ignores under POSITION (a WBC's waist) is never solved for."""
+    from hirobot import ActionModeInfo
+    from hirobot.layers.mink_ik import MinkIkLayer
+
+    info = {"position": ActionModeInfo(ignored_joints=("j1",))}
+    layer = MinkIkLayer(_sim_with(tmp_path, action_mode_info=info), **LAYER)
+    layer.connect()
+    layer.reset()
+    start = layer.get_observation().ee_poses["tcp"]
+    goal = start.copy()
+    goal[:3] += [0.0, 0.05, 0.0]  # sideways: without j1 the arm cannot get there
+    _run(layer, _cart(goal), 60)
+    cmd = layer.commanded_joint_targets
+    assert cmd["j1"] == pytest.approx(0.3, abs=1e-6)
+    assert cmd["j2"] != pytest.approx(-0.4, abs=1e-3)  # the others still move
+    # Without the ignored joint the same goal moves j1.
+    free = MinkIkLayer(_sim_with(tmp_path), **LAYER)
+    free.connect()
+    free.reset()
+    _run(free, _cart(goal), 60)
+    assert abs(free.commanded_joint_targets["j1"] - 0.3) > 0.05
+
+
+def test_base_body_frame(tmp_path, mink):
+    """base: puts targets and ee_poses in that body's frame, whatever the joints below it do."""
+    from hirobot.geometry.transforms import pose_compose, pose_inverse
+    from hirobot.layers.mink_ik import MinkIkLayer
+
+    sim = _sim_with(tmp_path)
+    # Position only: below link2 the arm has two pitch joints for x and z.
+    layer = MinkIkLayer(sim, base="link2", orientation_cost=0.0, **LAYER)
+    layer.connect()
+    layer.reset()
+    root = MinkIkLayer(sim, **LAYER)
+    root.connect()
+    in_link2 = layer.get_observation().ee_poses["tcp"]
+    in_base = root.get_observation().ee_poses["tcp"]
+    import mujoco
+    m, d = sim.model, sim.data
+    def body(name):
+        i = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, name)
+        w = d.xquat[i]
+        return np.concatenate([d.xpos[i], [w[1], w[2], w[3], w[0]]])
+    link2_in_base = pose_compose(pose_inverse(body("base")), body("link2"))
+    np.testing.assert_allclose(pose_compose(link2_in_base, in_link2)[:3], in_base[:3], atol=1e-6)
+    # A target in link2's frame is reached there.
+    goal = in_link2.copy()
+    goal[:3] += [-0.03, 0.0, 0.02]  # towards j3: the arm below link2 is almost straight
+    _run(layer, _cart(goal), 80)
+    assert np.linalg.norm(layer.commanded_ee_poses["tcp"][:3] - goal[:3]) < 0.005
+    cmd = layer.commanded_joint_targets  # j1, j2 are above link2: frozen
+    assert (cmd["j1"], cmd["j2"]) == (pytest.approx(0.3, abs=1e-6), pytest.approx(-0.4, abs=1e-6))
+    for base, match in (("nope", "not in the IK model"), ("link6", "not below base")):
+        bad = MinkIkLayer(_sim_with(tmp_path), base=base, frames={"tcp": {"name": "link3"}})
+        with pytest.raises(ValueError, match=match):
+            bad.connect()
+
+
+def test_max_ee_speed_caps_the_target_step(tmp_path, mink):
+    layer = _layer(tmp_path, max_ee_speed=[0.5, 1.5])  # 50 Hz: 1 cm, 0.03 rad per command
+    start = layer.get_observation().ee_poses["tcp"]
+    layer.send_action(_delta([0.05, 0, 0, 0, 0, 0.2]))
+    t = layer._targets["tcp"]
+    assert np.linalg.norm(t[:3] - start[:3]) == pytest.approx(0.01, abs=1e-9)
+    from hirobot.geometry.transforms import quat_conjugate, quat_multiply, quat_to_axis_angle
+    turn = quat_to_axis_angle(quat_multiply(t[3:], quat_conjugate(start[3:])))
+    assert np.linalg.norm(turn) == pytest.approx(0.03, abs=1e-6)
+    assert turn[2] > 0  # about the axis asked for
+    # A far CARTESIAN target is approached a step at a time.
+    goal = start.copy()
+    goal[:3] += [0.0, 0.0, 0.05]
+    _run(layer, _cart(goal), 3)
+    assert layer._targets["tcp"][2] < goal[2] - 0.01
+    _run(layer, _cart(goal), 10)
+    np.testing.assert_allclose(layer._targets["tcp"][:3], goal[:3], atol=1e-9)
+    # A small step passes unchanged.
+    small = _layer(tmp_path, max_ee_speed=[0.5, 1.5])
+    p = small.get_observation().ee_poses["tcp"]
+    small.send_action(_delta([0.002, 0, 0, 0, 0, 0]))
+    np.testing.assert_allclose(small._targets["tcp"][:3], p[:3] + [0.002, 0, 0], atol=1e-9)
+    for bad in ([0.5], [0.5, 0.0], [-1, 1]):
+        with pytest.raises(ValueError, match="max_ee_speed"):
+            _layer(tmp_path, max_ee_speed=bad)
+
+
+def test_freezing_without_the_mujoco_driver(tmp_path, mink):
+    """Frozen joints on a robot that is not a MuJoCo simulation (toy driver, model: given).
+
+    Runs on any mink and mujoco the layer supports (mink 0.0.13 on mujoco 3.3.1 has
+    no DofFreezingTask), unlike the tests above that need the MuJoCo driver.
+    """
+    from hirobot import ActionModeInfo
+    from hirobot.drivers.sim.toy.driver import ToyRobot
+    from hirobot.layers.mink_ik import MinkIkLayer
+
+    info = {"position": ActionModeInfo(ignored_joints=("j1",))}
+    toy = ToyRobot(_embodiment().model_copy(update={"action_mode_info": info}), dt=0.02)
+    layer = MinkIkLayer(toy, model=_xml(tmp_path), base="link1", max_ee_speed=[0.5, 1.5],
+                        **LAYER)
+    layer.connect()
+    layer.reset()
+    start = np.array([0.3, -0.4, 0.8, 0.0, -0.4, 0.0])
+    layer.send_action(Action(mode=ControlMode.POSITION, joint_target=start))
+    layer.hold()
+    goal = layer.get_observation().ee_poses["tcp"].copy()
+    goal[:3] += [0.0, 0.03, 0.02]
+    _run(layer, _cart(goal), 30)
+    cmd = layer.commanded_joint_targets
+    assert cmd["j1"] == pytest.approx(0.3, abs=1e-6)
+    assert max(abs(cmd[j] - v) for j, v in zip(JOINTS[1:], start[1:])) > 0.01
+    assert layer.stats["failures"] == 0
+    reach = layer.check_reachable({"tcp": goal}, orientation_tolerance=None)
+    assert reach["iterations"] > 0
+
+
 def test_joints_outside_the_ik_model_are_free(tmp_path, mink):
     from hirobot.layers.mink_ik import MinkIkLayer
 

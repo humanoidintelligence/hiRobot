@@ -253,7 +253,8 @@ layer 通过 `inner.send_action` 发送关节指令，所以 `make_robot` 挂在
 
 `mink_ik`（`hirobot.layers.MinkIkLayer`）接收末端目标、发出关节目标：每个 `CARTESIAN` 或 `CARTESIAN_DELTA` 动作在机器人的
 MuJoCo 模型上跑几步微分 IK（[mink](https://github.com/kevinzakka/mink)），再经 `inner.send_action` 发一个含全部关节的
-`POSITION` 动作，所以下面的安全门会检查它。其他模式原样透传。安装：`pip install 'hirobot[ik]'`（mink 要 Python 3.11+）；
+`POSITION` 动作，所以下面的安全门会检查它。其他模式原样透传。安装：`pip install 'hirobot[ik]'`（mink 要 Python 3.11+）。mink 0.0.13 起的版本都能用，所以固定了旧 mujoco 的环境可以不升级：
+`pip install hirobot 'mink==0.0.13'` 在 mujoco 3.3.1 上能跑（MuJoCo 仿真驱动本身仍要 mujoco 3.16+）。
 没装时 `hirobot` 照常导入，层也照常注册，构建它时抛 `ImportError`，提示要装的 extra。
 
 ```yaml
@@ -276,9 +277,16 @@ layers:
 | `max_joint_velocity` | `3.0` | 每个关节的 rad/s（或 m/s）；`null` 关掉速度限制 |
 | `joint_limits` | `true` | 解保持在模型的关节范围内 |
 | `solver` | `daqp` | QP 求解器名（qpsolvers） |
+| `base` | 机器人基座 | 目标和 `ee_poses` 相对的 MJCF body（`torso_link`） |
+| `max_ee_speed` | 不限 | 末端目标每秒最多移动 `[m/s, rad/s]` |
 
 - **坐标系。** 目标和层报告的 `ee_poses` 都在机器人基座系：关节所在那棵树的根 body（人形的骨盆、机械臂的基座连杆），与 MuJoCo
-  驱动报告 `ee_poses` 的坐标系相同。浮动基座的自由关节在 QP 里被冻结，不参与求解。
+  驱动报告 `ee_poses` 的坐标系相同。浮动基座的自由关节在 QP 里被冻结，不参与求解。写了 `base: <body>` 时改在那个 body 的坐标系；
+  每个 frame 都要在它下面，不在它下面的关节被冻结。G1 在会动腰的全身控制器下时，`base: torso_link` 让手的目标只由手臂负责。
+- **冻结的关节。** 下层机器人在 `POSITION` 模式的 `ignored_joints`（`Embodiment.action_mode_info`）里列出的关节不参与求解，
+  保持上次重新取种时的测量值。
+- **速度。** 写了 `max_ee_speed` 时，每条命令让末端目标离上一个目标最多 `[m/s, rad/s] × dt`：远的 `CARTESIAN` 目标分几条命令走到，
+  过大的 `CARTESIAN_DELTA` 被截短。
 - **目标。** `CARTESIAN`：`ee_targets[name]` 是 `[x, y, z, qx, qy, qz, qw]`。`CARTESIAN_DELTA`：每个 tick 一个
   `[dx, dy, dz, dax, day, daz]`（位置加基座系下的轴角旋转），加在该末端上一个目标上，而不是加在测量位姿上。动作里没写的末端保持上一个目标。
   第一次使用、`reset()`、`hold()` 以及透传过一条命令之后，目标从测量位姿重新取种。未知的末端或长度不对的目标抛 `SafetyError`。

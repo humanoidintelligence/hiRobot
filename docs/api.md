@@ -310,8 +310,11 @@ differential IK ([mink](https://github.com/kevinzakka/mink)) on a MuJoCo model o
 the robot and sends one `POSITION` action with every joint through
 `inner.send_action`, so the gate below checks it. Every other mode passes
 through unchanged. Install with `pip install 'hirobot[ik]'` (mink needs Python
-3.11+); without it `hirobot` still imports and the layer stays registered, and
-building it raises an `ImportError` that names the extra.
+3.11+). Any mink from 0.0.13 works, so an environment pinned to an older
+mujoco can keep it: `pip install hirobot 'mink==0.0.13'` runs on mujoco 3.3.1
+(the MuJoCo simulation driver itself still needs mujoco 3.16+). Without mink
+`hirobot` still imports and the layer stays registered, and building it raises
+an `ImportError` that names the extra.
 
 ```yaml
 layers:
@@ -333,11 +336,22 @@ layers:
 | `max_joint_velocity` | `3.0` | rad/s (or m/s) per joint; `null` turns the velocity limit off |
 | `joint_limits` | `true` | Keep the solution inside the model's joint ranges |
 | `solver` | `daqp` | QP solver name (qpsolvers) |
+| `base` | the robot's base | MJCF body the targets and `ee_poses` are relative to (`torso_link`) |
+| `max_ee_speed` | none | `[m/s, rad/s]` an end-effector target may move per second |
 
 - **Frame.** Targets and the `ee_poses` the layer reports are in the robot's
   base frame: the root body of the tree the joints are on (a humanoid's pelvis,
   an arm's base link), as the MuJoCo driver reports `ee_poses`. A floating
-  base's free joint is frozen in the QP, never solved for.
+  base's free joint is frozen in the QP, never solved for. With `base: <body>`
+  they are in that body's frame instead; every frame must be below it, and the
+  joints not below it are frozen. On a G1 under a whole-body controller that
+  moves the waist, `base: torso_link` keeps the hand targets on the arms.
+- **Frozen joints.** Joints the robot below lists in its `POSITION` mode's
+  `ignored_joints` (`Embodiment.action_mode_info`) are not solved for: they stay
+  at the measured value of the last re-seed.
+- **Speed.** With `max_ee_speed`, each command moves an end-effector's target
+  at most `[m/s, rad/s] × dt` from the last one: a far `CARTESIAN` target is
+  approached over several commands, a large `CARTESIAN_DELTA` is cut short.
 - **Targets.** `CARTESIAN`: `ee_targets[name]` is `[x, y, z, qx, qy, qz, qw]`.
   `CARTESIAN_DELTA`: `[dx, dy, dz, dax, day, daz]` per tick (position plus an
   axis-angle rotation in the base frame), added to that end-effector's last

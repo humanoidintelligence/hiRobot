@@ -4,6 +4,23 @@
 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。0.1.0 之前任何版本都可能有不兼容的接口改动，
 这类改动列在"移除"或"变更"下，并标 **不兼容**。
 
+## [0.0.21] - 2026-12-23
+
+`mink_ik` 层可以驱动腿和腰归全身控制器管的人形机器人的手臂。
+
+### 新增
+
+- `mink_ik` 的 `base:`（MJCF body 名，例如 `torso_link`）：目标和层报告的 `ee_poses` 相对这个 body。每个 frame 都要在它下面；
+  不在它下面的关节不参与求解。
+- `mink_ik` 的 `max_ee_speed: [m/s, rad/s]`：末端目标每秒最多移动多远。远的 `CARTESIAN` 目标分几条命令走到，过大的
+  `CARTESIAN_DELTA` 被截短。默认不限。
+
+### 变更
+
+- `mink_ik` 不再求解下层机器人 `POSITION` 模式 `ignored_joints` 里的关节，它们保持测量值。以前会解，机器人再丢掉结果。
+- `ik` extra 接受 0.0.13 起的 mink（原来要 1.4）和 3.1.6 起的 mujoco，所以 `mink_ik` 能在固定了旧 mujoco 的环境里跑
+  （mujoco 3.3.1 上的 mink 0.0.13）。MuJoCo 仿真驱动仍要 mujoco 3.16+。
+
 ## [0.0.20] - 2026-12-22
 
 机器人自己声明是什么类型、每个相机从哪里看、每个关节属于哪一肢，用户界面不用再按名字猜。
@@ -635,6 +652,7 @@ MCP agent 能拿到深度图，以及拍图那一刻每个相机的位姿；每�
   和底盘，以及它的头部（RealSense D457）和腕部（RealSense D405）相机；Unitree G1 和 H1 上的 RealSense D435i 头部相机。
   Fourier GRx、AgiBot X1、Franka FR3 和 UR5e 的驱动已包含，还没在真机上验证。
 
+[0.0.21]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.20...v0.0.21
 [0.0.20]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.17...v0.0.18

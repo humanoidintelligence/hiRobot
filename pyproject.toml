@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hirobot"
-version = "0.0.20"
+version = "0.0.21"
 description = "A unified interface layer for controlling diverse robots."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -50,9 +50,10 @@ audio = ["sounddevice>=0.4"]
 # The MCP server (hirobot/mcp/, `hirobot mcp`). The mcp SDK needs Python 3.10+;
 # the tools (hirobot.mcp.tools) work without it.
 mcp = ["mcp>=2.3,<3; python_version >= '3.10'", "Pillow>=9.0"]
-# The mink_ik layer (hirobot/layers/mink_ik.py): differential IK with mink. mink
-# needs Python 3.11+; mujoco as in sim.
-ik = ["mink>=1.4; python_version >= '3.11'", "mujoco>=3.16; python_version >= '3.11'"]
+# The mink_ik layer (hirobot/layers/mink_ik.py): differential IK with mink, any
+# mink from 0.0.13 (tested with 0.0.13 on mujoco 3.3.1 and 1.4 on 3.17); mink
+# itself picks a mujoco it works with. Python 3.11+.
+ik = ["mink>=0.0.13; python_version >= '3.11'", "mujoco>=3.1.6; python_version >= '3.11'"]
 # Recording episodes as LeRobot v3.0 datasets (hirobot/record/): parquet + H.264 mp4.
 record = ["pyarrow>=12", "av>=12.0"]
 # Watching a robot live from another process (hirobot/record/live.py): JPEG frames.

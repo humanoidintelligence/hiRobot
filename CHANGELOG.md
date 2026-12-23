@@ -5,6 +5,30 @@ User-facing changes in each hiRobot release, newest first. The format follows
 release may change the API incompatibly; such changes are listed under
 "Removed" or "Changed" and marked **breaking**.
 
+## [0.0.21] - 2026-12-23
+
+The `mink_ik` layer can drive the arms of a humanoid whose legs and waist a
+whole-body controller owns.
+
+### Added
+
+- `mink_ik` `base:` (an MJCF body name, e.g. `torso_link`): targets and the
+  `ee_poses` the layer reports are relative to that body. Every frame must be
+  below it; the joints not below it are not solved for.
+- `mink_ik` `max_ee_speed: [m/s, rad/s]`: how far an end-effector target may
+  move per second. A far `CARTESIAN` target is approached over several commands
+  and a large `CARTESIAN_DELTA` is cut short. Off by default.
+
+### Changed
+
+- `mink_ik` no longer solves for the joints the robot below lists in its
+  `POSITION` mode's `ignored_joints`; they stay where they were measured.
+  Before, it solved for them and the robot dropped the result.
+- The `ik` extra accepts any mink from 0.0.13 (it required 1.4) and any mujoco
+  from 3.1.6, so `mink_ik` runs in an environment pinned to an older mujoco
+  (mink 0.0.13 on mujoco 3.3.1). The MuJoCo simulation driver still needs
+  mujoco 3.16+.
+
 ## [0.0.20] - 2026-12-22
 
 A robot says what kind it is, what each camera looks from and which limb each
@@ -983,6 +1007,7 @@ once against `Observation` / `Action` and run on any robot with a driver.
   GRx, AgiBot X1, Franka FR3 and UR5e are included but not yet checked on
   hardware.
 
+[0.0.21]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.20...v0.0.21
 [0.0.20]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/humanoidintelligence/hiRobot/compare/v0.0.17...v0.0.18
