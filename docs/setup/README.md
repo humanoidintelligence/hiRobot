@@ -28,6 +28,7 @@ safety, connection parameters, the minimal hiRobot loop, and common pitfalls.
 | Franka FR3 | arm with gripper, 7 DoF, on a DROID station | `franka_droid` | zerorpc to a DROID robot server | `franka_fr3_droid` | [franka.md](franka.md) |
 | UR5e | arm, 6 DoF | `ur_rtde` | ur_rtde | `ur_ur5e` | [ur.md](ur.md) |
 | AgileX PiPER | arm with gripper, 6 DoF | `agilex_piper_sdk` | piper_sdk | `agilex_piper` | [agilex_piper.md](agilex_piper.md) |
+| AgileX ALOHA | Tracer mobile base + dual PiPER arms with grippers + 3 cameras, 12 DoF | `agilex_pyagxarm`, `agilex_tracer_can` | pyAgxArm, python-can | `agilex_aloha` | [agilex_aloha.md](agilex_aloha.md) |
 | Trossen WidowX 250S | arm with gripper, 6 DoF | `trossen_dynamixel` | dynamixel_sdk | `trossen_wx250s` | [trossen_wx250s.md](trossen_wx250s.md) |
 | SO-101 / SO-100 | arm with gripper, 5 DoF | `feetech_sts` | feetech-servo-sdk | `robotstudio_so101`, `robotstudio_so100` | [robotstudio_so101.md](robotstudio_so101.md) |
 | Mondo Beni | two-wheeled legged robot, base only (no joints) | `mondo_nebi` | nebi-lib (unofficial) | `mondo_beni_real` | [mondo_beni.md](mondo_beni.md) |

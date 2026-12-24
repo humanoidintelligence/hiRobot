@@ -1,0 +1,28 @@
+# Drivers registered here: agilex_tracer_can
+sdk:
+  - distribution: python-can
+    module: can
+    minimum: "3.3.4"
+    install: "pip install 'python-can>=3.3.4'"
+    setup: {pip: "python-can>=3.3.4"}
+system:
+  - id: can_up
+    what: "the Tracer base's SocketCAN interface {can} up at 500 kbit/s (after every boot or replug)"
+    check: {netif_up: "{can}"}
+    fix: "sudo ip link set {can} up type can bitrate 500000"
+  - id: can_utils
+    what: "candump, to check the bus"
+    check: {executable: candump}
+    fix: "sudo apt install can-utils"
+    optional: true
+robot:
+  - "Power on the Tracer mobile base, release the e-stop, and verify frames 0x211/0x221 on candump {can}"
+verified:
+  - model: "AgileX ALOHA Tracer 2.0 mobile base (SocketCAN can0 @ 500 kbit/s, CAN Protocol V2): zero-TX read-only connect (0x211/0x221/0x251/0x252/0x261/0x262/0x311/0x361), BASE_VELOCITY reverse/forward & in-place CCW/CW turns with odometry + vy/limit rejection, 0.3 s watchdog auto-stop, and mid-motion estop() + reset() recovery"
+    sdk: {python-can: "4.7.0"}
+    date: 2026-12-23
+  - model: "AgileX ALOHA whole-robot assembly (Tracer can0 + dual PiPER can_left/can_right): 3-bus zero-TX read-only connect, simultaneous reverse/forward/CCW/CW motion with dual arms & grippers, and mid-motion whole-robot estop() (0.18 mm drift over 1.0 s) + reset() recovery"
+    sdk: {python-can: "4.7.0"}
+    date: 2026-12-24
+maintainers:
+  - y-y-y-y-t

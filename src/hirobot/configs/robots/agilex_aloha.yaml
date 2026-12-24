@@ -1,0 +1,50 @@
+# AgileX ALOHA (Cobot Magic): AgileX Tracer differential-drive mobile base
+# carrying two 6-DoF PiPER arms with parallel grippers over pyAgxArm
+# (agilex_pyagxarm) and three Orbbec Dabai DC1 RGB-D cameras (left wrist,
+# right wrist, and a rig-mounted front camera).
+#
+# Structure (floating node — the base is the node frame, and the arms and front
+# camera ride on its mounts):
+#   base:  body/agilex/tracer (0 joints, BASE_VELOCITY [vx, 0, wz] + odometry)
+#   left:  left/joint1..6, left/ee, left/wrist
+#   right: right/joint1..6, right/ee, right/wrist
+#   front: rig-mounted front RGB-D camera
+#
+# All bodies default to the toy driver so the config runs offline without
+# hardware or vendor SDKs; hardware cameras are skipped when the body is
+# simulated. See examples/agilex_aloha_real.yaml for the real-hardware overlay
+# (can0 for Tracer, can_left/can_right for the two PiPER arms, USB uids for the
+# three Orbbec cameras). Whole-robot MuJoCo simulation is not included yet
+# because no redistributable Tracer/ALOHA chassis MJCF asset is available.
+
+assembly:
+  name: agilex-aloha
+  control_hz: 50
+  parts:
+    base: {from: body/agilex/tracer, overrides: {driver: {type: toy, mobile_base: true}}}
+    left:
+      assembly:
+        name: agilex-piper
+        parts:
+          body: {from: body/agilex/piper_pyagxarm, overrides: {driver: {type: toy}}}
+          wrist: {from: camera/orbbec/dabai_dc1, overrides: {role: wrist}}
+        placement:
+          wrist: {on: body.wrist_camera}
+    right:
+      assembly:
+        name: agilex-piper
+        parts:
+          body: {from: body/agilex/piper_pyagxarm, overrides: {driver: {type: toy}}}
+          wrist: {from: camera/orbbec/dabai_dc1, overrides: {role: wrist}}
+        placement:
+          wrist: {on: body.wrist_camera}
+    front: {from: camera/orbbec/dabai_dc1, overrides: {role: scene}}
+  placement:
+    left:  {on: base.left_arm_mount}
+    right: {on: base.right_arm_mount}
+    front: {on: base.front_camera_mount}
+    # base is not placed: in a floating node the moving part is the node frame.
+
+safety:
+  joint_limit: embodiment
+  gripper_range: [0, 1]

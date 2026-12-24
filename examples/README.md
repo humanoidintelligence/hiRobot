@@ -24,6 +24,7 @@ robot = make_robot("examples/humanoid.yaml")
 | `unitree_h1_inspire_camera.yaml` | Change one part (the head camera's address and size) with `overrides` |
 | `unitree_h1_inspire_grip.yaml`, `scenes/inspire_grip.xml` | The H1's Inspire hands close on a bar each in MuJoCo: `sim.scene`, and the fingers' touch values in `Observation.tactile` (N). Load from the repository root |
 | `franka_ur5e_dual_real.yaml` | A built-in robot of two robots on hardware: `overrides` per arm |
+| `agilex_aloha_real.yaml` | AgileX ALOHA Tracer mobile base (`agilex_tracer_can`) + dual PiPER arms (`agilex_pyagxarm`) + 3 Orbbec Dabai DC1 cameras on hardware |
 | `ur5e_dual_real.yaml` | Two UR5e arms, one config for real and `sim=True`: `overrides` per arm, a `sim:` section |
 | `ur5e_dual_checked.yaml` | The same arms with the `sim_check` guarding each command from a private MuJoCo world |
 | `ur5e_dual_inline.yaml` | The three ways to give a part: `from:` a reference, an inline `assembly:` node, an inline `device:` |

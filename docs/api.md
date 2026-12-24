@@ -416,6 +416,8 @@ which first calls `require_sdk` (below).
 | `franka_droid` | `FrankaDroidRobot` | `drivers/body/franka/droid/` | Franka FR3 and its gripper behind a DROID robot server (zerorpc) |
 | `ur_rtde` | `URRobot` | `drivers/body/ur/rtde/` | Universal Robots UR5e |
 | `agilex_piper_sdk` | `PiperRobot` | `drivers/body/agilex/piper_sdk/` | AgileX PiPER and its gripper over SocketCAN (`piper_sdk`) |
+| `agilex_pyagxarm` | `AgxArmRobot` | `drivers/body/agilex/pyagxarm/` | AgileX PiPER series / Nero and `agx_gripper` over SocketCAN (`pyAgxArm`; used by `agilex_aloha`) |
+| `agilex_tracer_can` | `TracerRobot` | `drivers/body/agilex/tracer_can/` | AgileX Tracer differential-drive mobile base over SocketCAN (`python-can`, AgileX CAN Protocol V2, 500 kbit/s; used by `agilex_aloha`) |
 | `pollen_dynamixel` | `MicroduckRobot` | `drivers/body/pollen/dynamixel/` | Pollen Robotics microduck, 15 XL330 servos and its IMU board on one Dynamixel bus (`dynamixel_sdk`). Stop the robot's `robotd` first. Not run on hardware |
 | `feetech_sts` | `FeetechArmRobot` | `drivers/body/feetech/sts/` | The Robot Studio SO-101 / SO-100 arm and gripper, six Feetech STS3215 servos on one serial bus (`feetech-servo-sdk`). Reads the calibration lerobot-calibrate stores in the servos; 0 rad is the middle of each joint's calibrated range. Not run on hardware |
 | `pollen_reachy_mini_sdk` | `ReachyMiniRobot` | `drivers/body/pollen/reachy_mini_sdk/` | Pollen Robotics Reachy Mini, 9 motor joints, through its daemon (`reachy_mini`, Python 3.11+). Not run on hardware |

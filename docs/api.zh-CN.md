@@ -335,6 +335,8 @@ entry-point 组添加驱动；它们与内置驱动一起加载。厂商 SDK 在
 | `franka_droid` | `FrankaDroidRobot` | `drivers/body/franka/droid/` | 走 DROID 机器人服务（zerorpc）的 Franka FR3 和夹爪 |
 | `ur_rtde` | `URRobot` | `drivers/body/ur/rtde/` | Universal Robots UR5e |
 | `agilex_piper_sdk` | `PiperRobot` | `drivers/body/agilex/piper_sdk/` | AgileX PiPER 及其夹爪，走 SocketCAN（`piper_sdk`） |
+| `agilex_pyagxarm` | `AgxArmRobot` | `drivers/body/agilex/pyagxarm/` | AgileX PiPER 系列 / Nero 及 `agx_gripper` 夹爪，走 SocketCAN（`pyAgxArm`，用于 `agilex_aloha`） |
+| `agilex_tracer_can` | `TracerRobot` | `drivers/body/agilex/tracer_can/` | AgileX Tracer 差速移动底盘，走 SocketCAN（`python-can`，松灵 CAN 协议 V2，500 kbit/s；用于 `agilex_aloha`） |
 | `pollen_dynamixel` | `MicroduckRobot` | `drivers/body/pollen/dynamixel/` | Pollen Robotics microduck，15 个 XL330 舵机和 IMU 板在同一条 Dynamixel 总线上（`dynamixel_sdk`）。先停掉机器人上的 `robotd`。未在硬件上运行过 |
 | `feetech_sts` | `FeetechArmRobot` | `drivers/body/feetech/sts/` | The Robot Studio SO-101 / SO-100 机械臂和夹爪，6 个 Feetech STS3215 舵机在同一条串口总线上（`feetech-servo-sdk`）。读 lerobot-calibrate 写进舵机的标定；0 rad 是每个关节标定范围的中点。未在硬件上运行过 |
 | `pollen_reachy_mini_sdk` | `ReachyMiniRobot` | `drivers/body/pollen/reachy_mini_sdk/` | Pollen Robotics Reachy Mini，9 个电机关节，经它的 daemon（`reachy_mini`，Python 3.11+）。未在硬件上运行过 |

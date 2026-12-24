@@ -36,7 +36,7 @@ Click a photo for its setup guide.
 <tr><td colspan="5"><b>Quadrupeds</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/unitree.md#simulated-go2-no-robot"><img src="../assets/hardware/unitree_go2.png" width="150" alt="Unitree Go2"></a><br><b>Unitree Go2</b><br><sub>12 DoF quadruped</sub><br><sub>Sim ✅ · Real ⌛</sub></td></tr>
 <tr><td colspan="5"><b>Dual arms on a wheeled base</b></td></tr>
-<tr><td align="center" valign="top"><a href="setup/agibot_g1.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 DoF</sub><br><sub>Sim ⌛ · Real ✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 DoF</sub><br><sub>Sim ⌛ · Real ⌛</sub></td><td align="center" valign="top"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"><br><b>AgileX ALOHA</b><br><sub>12 DoF</sub><br><sub>Sim ⌛ · Real ⌛</sub></td></tr>
+<tr><td align="center" valign="top"><a href="setup/agibot_g1.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 DoF</sub><br><sub>Sim ⌛ · Real ✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 DoF</sub><br><sub>Sim ⌛ · Real ⌛</sub></td><td align="center" valign="top"><a href="setup/agilex_aloha.md"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"></a><br><b>AgileX ALOHA</b><br><sub>12 DoF</sub><br><sub>Sim ⌛ · Real ✅</sub></td></tr>
 <tr><td colspan="5"><b>Arms</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/franka.md"><img src="../assets/hardware/franka_fr3.png" width="150" alt="Franka FR3"></a><br><b>Franka FR3</b><br><sub>7 DoF</sub><br><sub>Sim ✅ · Real ✅</sub></td><td align="center" valign="top"><a href="setup/ur.md"><img src="../assets/hardware/ur_ur5e.png" width="150" alt="UR5e"></a><br><b>UR5e</b><br><sub>6 DoF</sub><br><sub>Sim ✅ · Real ✅</sub></td><td align="center" valign="top"><a href="setup/agilex_piper.md"><img src="../assets/hardware/agilex_piper.png" width="150" alt="AgileX PiPER"></a><br><b>AgileX PiPER</b><br><sub>6 DoF</sub><br><sub>Sim ✅ · Real ✅</sub></td><td align="center" valign="top"><a href="setup/trossen_wx250s.md"><img src="../assets/hardware/widowx_250s.png" width="150" alt="WidowX 250S"></a><br><b>WidowX 250S</b><br><sub>6 DoF</sub><br><sub>Sim ✅ · Real ✅</sub></td></tr>
 <tr><td colspan="5"><b>Hands and grippers</b></td></tr>
@@ -64,7 +64,7 @@ Click a photo for its setup guide.
 | AgiBot G1 | 18 | `agibot_g1` | `agibot_gdk` | GDK topics (cosine_bus) | [agibot_g1.md](setup/agibot_g1.md) | ⌛ | ✅ |
 | AgiBot G2 | 22 | — | — | agibot_gdk (GDK 2.1) | — | ⌛ | ⌛ |
 | AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 to AimRT | [agibot_x1.md](setup/agibot_x1.md) | ⌛ | ⌛ |
-| AgileX ALOHA | 12 | — | — | pyAgxArm | — | ⌛ | ⌛ |
+| AgileX ALOHA | 12 | `agilex_aloha` | `agilex_pyagxarm`, `agilex_tracer_can` | pyAgxArm, python-can | [agilex_aloha.md](setup/agilex_aloha.md) | ⌛ | ✅ |
 | AgileX PiPER | 6 | `agilex_piper` | `agilex_piper_sdk` | piper_sdk | [agilex_piper.md](setup/agilex_piper.md) | ✅ | ✅ |
 | Mondo Beni | 8 (real: base only) | `mondo_beni`, `mondo_beni_real` | `mondo_nebi` | nebi-lib (unofficial): base velocity, no joints | [mondo_beni.md](setup/mondo_beni.md) | ✅ | ⌛ |
 | EngineAI PM01 | 24 | `engineai_pm01` | — (sim only) | — | [engineai.md](setup/engineai.md) | ✅ | ⌛ |
@@ -91,6 +91,7 @@ A wheeled base is driven by its body's driver and commanded with
 | Base | Under | Configs | Driver | Transport | Commands | Setup guide | Hardware-verified |
 | --- | --- | --- | --- | --- | --- | --- | :---: |
 | AgiBot G1 chassis | AgiBot G1 | `agibot_g1` with `chassis_host` | `agibot_gdk` (body driver) | HTTP + WebSocket to the chassis controller box | `[vx, 0, wz]`, in soft-manual mode only | [agibot_g1.md](setup/agibot_g1.md#2-power-on-and-safety) | ✅ |
+| AgileX Tracer | AgileX ALOHA | `agilex_aloha` | `agilex_tracer_can` | SocketCAN (`can0`, 500 kbit/s, AgileX CAN V2) | `[vx, 0, wz]` (differential drive) | [agilex_aloha.md](setup/agilex_aloha.md) | ✅ |
 
 ### End effectors
 
@@ -107,7 +108,7 @@ the body driver handles `gripper` itself.
 | Unitree Dex3-1 | 7 | Unitree G1 (×2) | `unitree_g1_dex3` | `unitree_handcmd` | `joints` | unitree_sdk2py | [unitree.md](setup/unitree.md#dex3-hands-g1) | ✅ |
 | Inspire RH56DFX | 6 | Unitree H1 (×2) | `unitree_h1_inspire` | `unitree_motorcmds` (h1_inspire_service 1.0.1) or `inspire_sdkpy` | `joints` | unitree_sdk2py | [unitree.md](setup/unitree.md#inspire-hands-h1) | ✅ |
 | AgiBot OmniPicker | 1 | AgiBot G1 (×2) | `agibot_g1` | `agibot_gdk` (body driver) | `gripper` | GDK topics (cosine_bus) | [agibot_g1.md](setup/agibot_g1.md#4-observation-and-action) | ✅ |
-| AgileX PiPER gripper | 1 | AgileX PiPER | `agilex_piper` | `agilex_piper_sdk` (body driver) | `gripper` | piper_sdk | [agilex_piper.md](setup/agilex_piper.md#4-observation-and-action) | ✅ |
+| AgileX PiPER gripper | 1 | AgileX PiPER / ALOHA | `agilex_piper`, `agilex_aloha` | `agilex_piper_sdk`, `agilex_pyagxarm` (body driver) | `gripper` | piper_sdk / pyAgxArm | [agilex_piper.md](setup/agilex_piper.md#4-observation-and-action), [agilex_aloha.md](setup/agilex_aloha.md#4-observation-and-action) | ✅ |
 | WidowX 250S gripper | 1 | Trossen WidowX 250S | `trossen_wx250s` | `trossen_dynamixel` (body driver) | `gripper` | dynamixel_sdk | [trossen_wx250s.md](setup/trossen_wx250s.md#4-observation-and-action) | ✅ |
 | Robotiq 2F-85 | 1 | Universal Robots arms | `ur_ur5e_robotiq` | `robotiq_urcap` | `opening` | none (UR URCap socket, port 63352) | [ur.md](setup/ur.md#8-gripper-robotiq-2f) | ✅ |
 | Robotiq 2F-85 | 1 | Franka FR3 on a DROID station | `franka_fr3_droid` | `franka_droid` (body driver) | `gripper` | DROID robot server | [franka.md](setup/franka.md) | ✅ |
@@ -125,7 +126,7 @@ simulation (`video_file`, `array`) are in [api.md](api.md#extension-points-camer
 | --- | --- | --- | --- | --- | --- | :---: |
 | Intel RealSense D435i / D405 | Anywhere, USB to the hiRobot computer | `intel/d435i_realsense`, `trossen_wx250s` | `intel_realsense` | pyrealsense2, local USB; colour + depth aligned to colour | [ur.md](setup/ur.md#7-realsense-camera-optional), [trossen_wx250s.md](setup/trossen_wx250s.md#6-realsense-cameras) | ✅ (D435i) |
 | Intel RealSense L515 | Anywhere, USB to the hiRobot computer | `intel/l515_realsense` | `intel_realsense` | pyrealsense2 2.54.2, local USB; colour + depth aligned to colour | [ur.md](setup/ur.md#l515) | ✅ |
-| Orbbec Dabai DC1 | Anywhere, USB to the hiRobot computer | `orbbec/dabai_dc1`, `agilex_piper` | `orbbec_pyorbbecsdk` | pyorbbecsdk 1.x (OrbbecSDK 1.10), local USB; colour + depth aligned to colour | [agilex_piper.md](setup/agilex_piper.md#6-orbbec-camera) | ✅ |
+| Orbbec Dabai DC1 | Anywhere, USB to the hiRobot computer | `orbbec/dabai_dc1`, `agilex_piper`, `agilex_aloha` | `orbbec_pyorbbecsdk` | pyorbbecsdk 1.x (OrbbecSDK 1.10), local USB; colour + depth aligned to colour | [agilex_piper.md](setup/agilex_piper.md#6-orbbec-camera), [agilex_aloha.md](setup/agilex_aloha.md#6-three-orbbec-dabai-dc1-cameras) | ✅ |
 | Stereolabs ZED 2i / ZED Mini | Anywhere, USB to the hiRobot computer | `stereolabs/zed2i`, `stereolabs/zed_mini`, `franka_fr3_droid` | `stereolabs_zed` | pyzed (ZED SDK, NVIDIA GPU), local USB; left colour + depth registered to it | [franka.md](setup/franka.md) | ✅ |
 | Intel RealSense D435i | Unitree G1, head | `unitree_g1`, `unitree_g1_dex3` | `unitree_videohub` | unitree_sdk2py videohub (`videohub_pc4` on PC2) | [unitree.md](setup/unitree.md#head-camera-g1) | ✅ |
 | Intel RealSense D435i | Unitree H1, head | `unitree_h1`, `unitree_h1_inspire` | `unitree_image_server` | JPEG over ZeroMQ (Unitree `image_server`, or `scripts/camera_image_server.py`) | [unitree.md](setup/unitree.md#head-camera-h1) | ✅ |

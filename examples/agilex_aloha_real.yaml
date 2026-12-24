@@ -1,0 +1,31 @@
+# AgileX ALOHA (Tracer mobile base + dual PiPER arms + 3 Orbbec Dabai DC1
+# cameras) on hardware:
+#
+#   real:  make_robot("examples/agilex_aloha_real.yaml")
+#
+# Copy this file, bring up the SocketCAN interfaces:
+#   - can0 at 500 kbit/s for the AgileX Tracer mobile base
+#   - can_left and can_right at 1 Mbit/s for the two PiPER arms
+# and replace the camera uid placeholders with the USB port paths reported by
+# pyorbbecsdk on your machine (or set a camera's driver to null to skip it).
+# To run arms-only without a powered Tracer base, keep base on the toy driver.
+# Inherits safety.joint_limit: embodiment (clamp: false) from robots/agilex_aloha,
+# so SafetyGate rejects out-of-range joint commands with SafetyError while
+# preserving raw sensor feedback in get_observation().
+
+defaults: [robots/agilex_aloha]
+
+assembly:
+  parts:
+    base: {overrides: {driver: {type: agilex_tracer_can, can: can0, bitrate: 500000}}}
+    left:
+      assembly:
+        parts:
+          body: {overrides: {driver: {type: agilex_pyagxarm, robot: piper, can: can_left, speed_percent: 20}}}
+          wrist: {overrides: {driver: {uid: "<left-wrist-usb-uid>"}}}
+    right:
+      assembly:
+        parts:
+          body: {overrides: {driver: {type: agilex_pyagxarm, robot: piper, can: can_right, speed_percent: 20}}}
+          wrist: {overrides: {driver: {uid: "<right-wrist-usb-uid>"}}}
+    front: {overrides: {driver: {uid: "<front-usb-uid>"}}}

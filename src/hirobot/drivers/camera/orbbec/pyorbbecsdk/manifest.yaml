@@ -19,4 +19,7 @@ verified:
   - model: Orbbec Dabai DC1, colour + aligned depth at 640x480 (hw align) and 1280x720 (sw align), 30 fps
     sdk: {pyorbbecsdk: "1.x (OrbbecSDK 1.10.5), numpy 1.26"}
     date: 2026-11-12
+  - model: "Orbbec Dabai DC1 x3 concurrent (front + left/right wrist on AgileX ALOHA via USB uid), colour + hw-aligned depth at 640x480, ~29.9 fps each"
+    sdk: {pyorbbecsdk: "1.x (OrbbecSDK 1.10.16), numpy 1.26"}
+    date: 2026-12-23
 maintainers: []
