@@ -1,0 +1,25 @@
+# AgileX Tracer differential-drive mobile base (real hardware over SocketCAN).
+#
+# Exposes 0 joints and floating_base: true; commands are BASE_VELOCITY [vx, 0, wz]
+# over AgileX CAN Protocol V2 (500 kbit/s on can0 by default, driver agilex_tracer_can).
+# Has no simulation model yet (no redistributable Tracer/ALOHA chassis MJCF asset).
+#
+# Mount coordinates in base_link (+x forward, +y left, +z up, ground plane at z = 0):
+# - Arm mounting deck at z = 0.72 m, arm bases at x = 0.18 m, y = +-0.25 m (0.50 m spacing).
+# - Front Orbbec Dabai DC1 camera optical frame (z forward, x right, y down): 0.05 m behind
+#   the arm base line (x = 0.13 m), 0.50 m above the arm mounting plane (z = 1.22 m),
+#   pitched 50 deg down toward the workspace.
+
+device: body
+control_hz: 50
+floating_base: true
+joints: []
+
+mounts:
+  left_arm_mount:     {link: base_link, pose: [0.18,  0.25, 0.72,  0.0,    0.0,    0.0,     1.0]}
+  right_arm_mount:    {link: base_link, pose: [0.18, -0.25, 0.72,  0.0,    0.0,    0.0,     1.0]}
+  front_camera_mount: {link: base_link, pose: [0.13,  0.00, 1.22, -0.6645, 0.6645, -0.2418, 0.2418]}
+
+driver:
+  type: agilex_tracer_can
+  can: can0

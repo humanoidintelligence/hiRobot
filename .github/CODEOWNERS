@@ -17,6 +17,8 @@
 /src/hirobot/drivers/_sdk/                          @artpli
 /src/hirobot/drivers/body/agibot/gdk/               @artpli
 /src/hirobot/drivers/body/agilex/piper_sdk/         @artpli
+/src/hirobot/drivers/body/agilex/pyagxarm/          @artpli @y-y-y-y-t
+/src/hirobot/drivers/body/agilex/tracer_can/        @artpli @y-y-y-y-t
 /src/hirobot/drivers/body/feetech/sts/              @artpli
 /src/hirobot/drivers/body/fourier/grx/              @artpli
 /src/hirobot/drivers/body/franka/droid/             @artpli
@@ -46,6 +48,8 @@
 
 /tests/drivers/body/agibot/gdk/                     @artpli
 /tests/drivers/body/agilex/piper_sdk/               @artpli
+/tests/drivers/body/agilex/pyagxarm/                @artpli @y-y-y-y-t
+/tests/drivers/body/agilex/tracer_can/              @artpli @y-y-y-y-t
 /tests/drivers/body/feetech/sts/                    @artpli
 /tests/drivers/body/fourier/grx/                    @artpli
 /tests/drivers/body/franka/droid/                   @artpli

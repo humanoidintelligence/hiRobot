@@ -31,7 +31,7 @@
 <tr><td colspan="5"><b>四足</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/unitree.zh-CN.md#仿真-go2无机器人"><img src="../assets/hardware/unitree_go2.png" width="150" alt="Unitree Go2"></a><br><b>Unitree Go2</b><br><sub>12 自由度四足</sub><br><sub>仿真 ✅ · 真机 ⌛</sub></td></tr>
 <tr><td colspan="5"><b>轮式双臂</b></td></tr>
-<tr><td align="center" valign="top"><a href="setup/agibot_g1.zh-CN.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 自由度</sub><br><sub>仿真 ⌛ · 真机 ✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 自由度</sub><br><sub>仿真 ⌛ · 真机 ⌛</sub></td><td align="center" valign="top"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"><br><b>AgileX ALOHA</b><br><sub>12 自由度</sub><br><sub>仿真 ⌛ · 真机 ⌛</sub></td></tr>
+<tr><td align="center" valign="top"><a href="setup/agibot_g1.zh-CN.md"><img src="../assets/hardware/agibot_g1.png" width="150" alt="AgiBot G1"></a><br><b>AgiBot G1</b><br><sub>18 自由度</sub><br><sub>仿真 ⌛ · 真机 ✅</sub></td><td align="center" valign="top"><img src="../assets/hardware/agibot_g2.png" width="150" alt="AgiBot G2"><br><b>AgiBot G2</b><br><sub>22 自由度</sub><br><sub>仿真 ⌛ · 真机 ⌛</sub></td><td align="center" valign="top"><a href="setup/agilex_aloha.zh-CN.md"><img src="../assets/hardware/agilex_aloha.png" width="150" alt="AgileX ALOHA"></a><br><b>AgileX ALOHA</b><br><sub>12 自由度</sub><br><sub>仿真 ⌛ · 真机 ✅</sub></td></tr>
 <tr><td colspan="5"><b>机械臂</b></td></tr>
 <tr><td align="center" valign="top"><a href="setup/franka.zh-CN.md"><img src="../assets/hardware/franka_fr3.png" width="150" alt="Franka FR3"></a><br><b>Franka FR3</b><br><sub>7 自由度</sub><br><sub>仿真 ✅ · 真机 ✅</sub></td><td align="center" valign="top"><a href="setup/ur.zh-CN.md"><img src="../assets/hardware/ur_ur5e.png" width="150" alt="UR5e"></a><br><b>UR5e</b><br><sub>6 自由度</sub><br><sub>仿真 ✅ · 真机 ✅</sub></td><td align="center" valign="top"><a href="setup/agilex_piper.zh-CN.md"><img src="../assets/hardware/agilex_piper.png" width="150" alt="AgileX PiPER"></a><br><b>AgileX PiPER</b><br><sub>6 自由度</sub><br><sub>仿真 ✅ · 真机 ✅</sub></td><td align="center" valign="top"><a href="setup/trossen_wx250s.zh-CN.md"><img src="../assets/hardware/widowx_250s.png" width="150" alt="WidowX 250S"></a><br><b>WidowX 250S</b><br><sub>6 自由度</sub><br><sub>仿真 ✅ · 真机 ✅</sub></td></tr>
 <tr><td colspan="5"><b>灵巧手与夹爪</b></td></tr>
@@ -59,7 +59,7 @@
 | AgiBot G1 | 18 | `agibot_g1` | `agibot_gdk` | GDK topics (cosine_bus) | [agibot_g1.zh-CN.md](setup/agibot_g1.zh-CN.md) | ⌛ | ✅ |
 | AgiBot G2 | 22 | — | — | agibot_gdk (GDK 2.1) | — | ⌛ | ⌛ |
 | AgiBot X1 | 29 | `agibot_x1` | `ros2` | ROS 2 连到 AimRT | [agibot_x1.zh-CN.md](setup/agibot_x1.zh-CN.md) | ⌛ | ⌛ |
-| AgileX ALOHA | 12 | — | — | pyAgxArm | — | ⌛ | ⌛ |
+| AgileX ALOHA | 12 | `agilex_aloha` | `agilex_pyagxarm`、`agilex_tracer_can` | pyAgxArm、python-can | [agilex_aloha.zh-CN.md](setup/agilex_aloha.zh-CN.md) | ⌛ | ✅ |
 | AgileX PiPER | 6 | `agilex_piper` | `agilex_piper_sdk` | piper_sdk | [agilex_piper.zh-CN.md](setup/agilex_piper.zh-CN.md) | ✅ | ✅ |
 | Mondo Beni | 8（真机：只有底盘） | `mondo_beni`、`mondo_beni_real` | `mondo_nebi` | nebi-lib（非官方）：底盘速度，无关节 | [mondo_beni.zh-CN.md](setup/mondo_beni.zh-CN.md) | ✅ | ⌛ |
 | EngineAI PM01 | 24 | `engineai_pm01` | —（只有仿真） | — | [engineai.zh-CN.md](setup/engineai.zh-CN.md) | ✅ | ⌛ |
@@ -84,6 +84,7 @@
 | 底盘 | 所属机器人 | 配置 | 驱动 | 传输 | 命令 | 设置指南 | 真机验证 |
 | --- | --- | --- | --- | --- | --- | --- | :---: |
 | AgiBot G1 底盘 | AgiBot G1 | `agibot_g1`，需设置 `chassis_host` | `agibot_gdk`（本体驱动） | 通过 HTTP + WebSocket 连接底盘控制盒 | `[vx, 0, wz]`，仅在软手动模式下 | [agibot_g1.zh-CN.md](setup/agibot_g1.zh-CN.md#2-上电与安全) | ✅ |
+| AgileX Tracer | AgileX ALOHA | `agilex_aloha` | `agilex_tracer_can` | SocketCAN（`can0`，500 kbit/s，AgileX CAN V2） | `[vx, 0, wz]`（差速驱动） | [agilex_aloha.zh-CN.md](setup/agilex_aloha.zh-CN.md) | ✅ |
 
 ### 末端执行器
 
@@ -98,7 +99,7 @@
 | Unitree Dex3-1 | 7 | Unitree G1（×2） | `unitree_g1_dex3` | `unitree_handcmd` | `joints` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md#dex3-灵巧手g1) | ✅ |
 | Inspire RH56DFX | 6 | Unitree H1（×2） | `unitree_h1_inspire` | `unitree_motorcmds`（h1_inspire_service 1.0.1）或 `inspire_sdkpy` | `joints` | unitree_sdk2py | [unitree.zh-CN.md](setup/unitree.zh-CN.md#inspire-灵巧手h1) | ✅ |
 | AgiBot OmniPicker | 1 | AgiBot G1（×2） | `agibot_g1` | `agibot_gdk`（本体驱动） | `gripper` | GDK topics (cosine_bus) | [agibot_g1.zh-CN.md](setup/agibot_g1.zh-CN.md#4-观测与动作) | ✅ |
-| AgileX PiPER 夹爪 | 1 | AgileX PiPER | `agilex_piper` | `agilex_piper_sdk`（本体驱动） | `gripper` | piper_sdk | [agilex_piper.zh-CN.md](setup/agilex_piper.zh-CN.md#4-观测与动作) | ✅ |
+| AgileX PiPER 夹爪 | 1 | AgileX PiPER / ALOHA | `agilex_piper`、`agilex_aloha` | `agilex_piper_sdk`、`agilex_pyagxarm`（本体驱动） | `gripper` | piper_sdk / pyAgxArm | [agilex_piper.zh-CN.md](setup/agilex_piper.zh-CN.md#4-观测与动作)、[agilex_aloha.zh-CN.md](setup/agilex_aloha.zh-CN.md#4-观测与动作) | ✅ |
 | WidowX 250S 夹爪 | 1 | Trossen WidowX 250S | `trossen_wx250s` | `trossen_dynamixel`（本体驱动） | `gripper` | dynamixel_sdk | [trossen_wx250s.zh-CN.md](setup/trossen_wx250s.zh-CN.md#4-观测与动作) | ✅ |
 | Robotiq 2F-85 | 1 | Universal Robots 机械臂 | `ur_ur5e_robotiq` | `robotiq_urcap` | `opening` | 无（UR URCap socket，端口 63352） | [ur.zh-CN.md](setup/ur.zh-CN.md#8-夹爪robotiq-2f) | ✅ |
 | Sharpa Wave | 22 | Universal Robots 机械臂（左右手） | `ur_ur5e_sharpa_mujoco`、`ur_ur5e_sharpa_left_mujoco`（仿真 ✅），`ur_ur5e_sharpa`、`ur_ur5e_sharpa_left`（真机 ⌛） | `sharpa_wave_sdk` | `joints` | Sharpa Wave SDK（`sharpa`，闭源） | [sharpa.zh-CN.md](setup/sharpa.zh-CN.md) | ⌛ |
@@ -115,7 +116,7 @@
 | --- | --- | --- | --- | --- | --- | :---: |
 | Intel RealSense D435i / D405 | 任意位置，USB 接跑 hiRobot 的计算机 | `intel/d435i_realsense`, `trossen_wx250s` | `intel_realsense` | pyrealsense2，本地 USB；彩色 + 对齐到彩色的深度 | [ur.zh-CN.md](setup/ur.zh-CN.md#7-realsense-相机可选)、[trossen_wx250s.zh-CN.md](setup/trossen_wx250s.zh-CN.md#6-realsense-相机) | ✅（D435i） |
 | Intel RealSense L515 | 任意位置，USB 接跑 hiRobot 的计算机 | `intel/l515_realsense` | `intel_realsense` | pyrealsense2 2.54.2，本地 USB；彩色 + 对齐到彩色的深度 | [ur.zh-CN.md](setup/ur.zh-CN.md#l515) | ✅ |
-| Orbbec Dabai DC1 | 任意位置，USB 接跑 hiRobot 的计算机 | `orbbec/dabai_dc1`、`agilex_piper` | `orbbec_pyorbbecsdk` | pyorbbecsdk 1.x（OrbbecSDK 1.10），本地 USB；彩色 + 对齐到彩色的深度 | [agilex_piper.zh-CN.md](setup/agilex_piper.zh-CN.md#6-orbbec-相机) | ✅ |
+| Orbbec Dabai DC1 | 任意位置，USB 接跑 hiRobot 的计算机 | `orbbec/dabai_dc1`、`agilex_piper`、`agilex_aloha` | `orbbec_pyorbbecsdk` | pyorbbecsdk 1.x（OrbbecSDK 1.10），本地 USB；彩色 + 对齐到彩色的深度 | [agilex_piper.zh-CN.md](setup/agilex_piper.zh-CN.md#6-orbbec-相机)、[agilex_aloha.zh-CN.md](setup/agilex_aloha.zh-CN.md#6-三路-orbbec-dabai-dc1-相机) | ✅ |
 | Stereolabs ZED 2i / ZED Mini | 任意位置，USB 接跑 hiRobot 的计算机 | `stereolabs/zed2i`、`stereolabs/zed_mini`、`franka_fr3_droid` | `stereolabs_zed` | pyzed（ZED SDK，NVIDIA GPU），本地 USB；左目彩色 + 对齐到它的深度 | [franka.zh-CN.md](setup/franka.zh-CN.md) | ✅ |
 | Intel RealSense D435i | Unitree G1 头部 | `unitree_g1`, `unitree_g1_dex3` | `unitree_videohub` | unitree_sdk2py videohub（PC2 上的 `videohub_pc4`） | [unitree.zh-CN.md](setup/unitree.zh-CN.md#头部相机g1) | ✅ |
 | Intel RealSense D435i | Unitree H1 头部 | `unitree_h1`, `unitree_h1_inspire` | `unitree_image_server` | 基于 ZeroMQ 的 JPEG（Unitree `image_server`，或 `scripts/camera_image_server.py`） | [unitree.zh-CN.md](setup/unitree.zh-CN.md#头部相机h1) | ✅ |

@@ -20,7 +20,7 @@ BODIES = available_configs("body")
 # Bodies with no model: no MJCF or URDF whose license allows redistribution
 # (see the dataset README's "Not included"), or no joints to model (the real
 # Beni is a base without joints; body/mondo/beni is its model).
-NO_MODEL = {"body/agibot/g1", "body/agibot/x1", "body/mondo/beni_base"}
+NO_MODEL = {"body/agibot/g1", "body/agibot/x1", "body/agilex/tracer", "body/mondo/beni_base"}
 # Bodies whose model ships in the vendor's Python package, not in the dataset (its
 # license is unclear), read with a pkg:// path.
 FROM_PACKAGE = {"body/pollen/reachy_mini"}

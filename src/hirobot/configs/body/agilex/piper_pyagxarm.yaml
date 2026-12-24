@@ -1,0 +1,40 @@
+# AgileX PiPER: 6-DoF arm with a parallel gripper, over pyAgxArm (agilex_pyagxarm).
+#
+# Joint names, limits, wrist camera mount, and MuJoCo Menagerie model match
+# body/agilex/piper.yaml, while using the agilex_pyagxarm driver (pyAgxArm SDK)
+# so configs built on pyAgxArm leave the existing agilex_piper_sdk config untouched.
+
+device: body
+control_hz: 50
+floating_base: false
+joints:
+  - {name: joint1, position_limit: [-2.618, 2.618], group: arm}
+  - {name: joint2, position_limit: [0.0, 3.14], group: arm}
+  - {name: joint3, position_limit: [-2.967, 0.0], group: arm}
+  - {name: joint4, position_limit: [-1.745, 1.745], group: arm}
+  - {name: joint5, position_limit: [-1.22, 1.22], group: arm}
+  - {name: joint6, position_limit: [-2.094, 2.094], group: arm}
+
+frames:
+  - {name: ee, link: link6}            # the flange (the fingers, link7/8, are below it)
+grippers: [ee]
+
+mounts:
+  # Nominal wrist camera mount on the flange (link6, z along the fingers, which
+  # open along y): 7.5 cm off the axis, 3 cm past the flange, tilted toward the
+  # fingertips. Override with a measured pose in a local config when needed.
+  wrist_camera:
+    link: link6
+    pose: [-0.075, 0.0, 0.03, 0.1721, -0.1721, 0.6858, -0.6858]
+
+# MuJoCo Menagerie model (agilex_piper, MIT); fetch with:
+#   hirobot assets fetch menagerie_agilex_piper
+model:
+  mjcf: ~/.cache/hirobot/assets/menagerie/agilex_piper/piper.xml
+  kp: [80, 80, 80, 40, 10, 10]
+  kd: [5, 5, 5, 5, 1.5, 1.5]
+  home: [0.0, 1.57, -1.3485, 0.0, 0.0, 0.0]
+  grippers:
+    ee: {actuator: gripper, ctrl: [0.0, 0.035], joint: joint7, qpos: [0.0, 0.035]}
+
+driver: {type: agilex_pyagxarm, robot: piper, can: can0}

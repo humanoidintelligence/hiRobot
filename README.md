@@ -114,7 +114,7 @@ Sim / Real: ✅ supported and verified · ⌛ not yet supported, or supported bu
 | --- | --- |
 | Humanoids | Unitree G1 ✅/✅, H1 ⌛/✅, H1-2 ✅/⌛, H2 ✅/⌛; Fourier GR1 ✅/⌛, GR2 ✅/⌛; AgiBot X1 ⌛/⌛; EngineAI PM01 ✅/⌛, T800 ✅/⌛; RoboParty RPO ✅/⌛, RP1 ✅/⌛ |
 | Quadrupeds | Unitree Go2 ✅/⌛ |
-| Wheeled dual-arm | AgiBot G1 ⌛/✅, G2 ⌛/⌛; AgileX ALOHA ⌛/⌛ |
+| Wheeled dual-arm | AgiBot G1 ⌛/✅, G2 ⌛/⌛; AgileX ALOHA ⌛/✅ |
 | Arms | Franka FR3 ⌛/✅; UR5e ✅/✅ (also dual); AgileX PiPER ✅/✅; Trossen WidowX 250S ✅/✅; SO-101, SO-100 ✅/⌛ |
 | Small robots | Mondo Beni ✅/⌛; Pollen microduck ✅/⌛, Reachy Mini ✅/⌛ |
 | Hands, grippers | Unitree Dex3-1 ✅/✅; Inspire RH56DFX ⌛/✅; Sharpa Wave ✅/⌛; Wuji Hand ✅/⌛; Robotiq 2F-85, AgiBot OmniPicker, PiPER and WidowX grippers ⌛/✅ |

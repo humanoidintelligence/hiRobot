@@ -59,6 +59,99 @@
    }
   }
  },
+ "robots/agilex_aloha": {
+  "assembly": {
+   "name": "agilex-aloha",
+   "control_hz": 50,
+   "parts": {
+    "base": {
+     "from": "body/agilex/tracer",
+     "overrides": {
+      "driver": {
+       "type": "toy",
+       "mobile_base": true
+      }
+     }
+    },
+    "left": {
+     "assembly": {
+      "name": "agilex-piper",
+      "parts": {
+       "body": {
+        "from": "body/agilex/piper_pyagxarm",
+        "overrides": {
+         "driver": {
+          "type": "toy"
+         }
+        }
+       },
+       "wrist": {
+        "from": "camera/orbbec/dabai_dc1",
+        "overrides": {
+         "role": "wrist"
+        }
+       }
+      },
+      "placement": {
+       "wrist": {
+        "true": "body.wrist_camera"
+       }
+      }
+     }
+    },
+    "right": {
+     "assembly": {
+      "name": "agilex-piper",
+      "parts": {
+       "body": {
+        "from": "body/agilex/piper_pyagxarm",
+        "overrides": {
+         "driver": {
+          "type": "toy"
+         }
+        }
+       },
+       "wrist": {
+        "from": "camera/orbbec/dabai_dc1",
+        "overrides": {
+         "role": "wrist"
+        }
+       }
+      },
+      "placement": {
+       "wrist": {
+        "true": "body.wrist_camera"
+       }
+      }
+     }
+    },
+    "front": {
+     "from": "camera/orbbec/dabai_dc1",
+     "overrides": {
+      "role": "scene"
+     }
+    }
+   },
+   "placement": {
+    "left": {
+     "true": "base.left_arm_mount"
+    },
+    "right": {
+     "true": "base.right_arm_mount"
+    },
+    "front": {
+     "true": "base.front_camera_mount"
+    }
+   }
+  },
+  "safety": {
+   "joint_limit": "embodiment",
+   "gripper_range": [
+    0,
+    1
+   ]
+  }
+ },
  "robots/agilex_piper": {
   "assembly": {
    "name": "agilex-piper",

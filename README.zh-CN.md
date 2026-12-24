@@ -102,7 +102,7 @@ hiRobot 为模型和 agent 提供一种统一的方式来观测和控制机器�
 | --- | --- |
 | 人形 | Unitree G1 ✅/✅、H1 ⌛/✅、H1-2 ✅/⌛、H2 ✅/⌛；Fourier GR1 ✅/⌛、GR2 ✅/⌛；AgiBot X1 ⌛/⌛；EngineAI PM01 ✅/⌛、T800 ✅/⌛；RoboParty RPO ✅/⌛、RP1 ✅/⌛ |
 | 四足 | Unitree Go2 ✅/⌛ |
-| 轮式双臂 | AgiBot G1 ⌛/✅、G2 ⌛/⌛；AgileX ALOHA ⌛/⌛ |
+| 轮式双臂 | AgiBot G1 ⌛/✅、G2 ⌛/⌛；AgileX ALOHA ⌛/✅ |
 | 机械臂 | Franka FR3 ⌛/✅；UR5e ✅/✅（也可双臂）；AgileX PiPER ✅/✅；Trossen WidowX 250S ✅/✅；SO-101、SO-100 ✅/⌛ |
 | 小型机器人 | Mondo Beni ✅/⌛；Pollen microduck ✅/⌛、Reachy Mini ✅/⌛ |
 | 灵巧手、夹爪 | Unitree Dex3-1 ✅/✅；Inspire RH56DFX ⌛/✅；Sharpa Wave ✅/⌛；Wuji 灵巧手 ✅/⌛；Robotiq 2F-85、AgiBot OmniPicker、PiPER 和 WidowX 的夹爪 ⌛/✅ |

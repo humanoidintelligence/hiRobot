@@ -1,0 +1,31 @@
+# Drivers registered here: agilex_pyagxarm
+sdk:
+  - distribution: pyAgxArm
+    module: pyAgxArm
+    minimum: "1.0.0"
+    install: "hirobot setup (clones pyAgxArm at d90e234 and pip install -e it)"
+    setup:
+      git:
+        url: "https://github.com/agilexrobotics/pyAgxArm"
+        commit: "d90e234ba8e408cfa964b38aa9120b3131fc9f85"
+system:
+  - id: can_up
+    what: "the arm's SocketCAN interface {can} up at 1 Mbit/s (after every boot or replug)"
+    check: {netif_up: "{can}"}
+    fix: "sudo ip link set {can} up type can bitrate 1000000"
+  - id: can_utils
+    what: "candump, to check the bus"
+    check: {executable: candump}
+    fix: "sudo apt install can-utils"
+    optional: true
+robot:
+  - "Power the arm and wait for its controller to boot (candump {can} shows frames 0x2A1..0x2A8)"
+verified:
+  - model: "AgileX ALOHA (dual PiPER arms with grippers, SocketCAN, firmware S-V1.6-5): zero-TX read-only connect, solo/simultaneous POSITION moves (~9 cm lift and return), dual grippers, mid-motion target replacement, and estop() hold + reset() recovery"
+    sdk: {pyAgxArm: "1.0.0 (d90e234)"}
+    date: 2026-12-23
+  - model: "AgileX ALOHA whole-robot assembly (Tracer can0 + dual PiPER can_left/can_right + 3x Dabai DC1): 3-bus zero-TX read-only connect, SafetyGate joint_limit rejection, simultaneous base+dual-arm+gripper motion, and mid-motion whole-robot estop() + reset() recovery"
+    sdk: {pyAgxArm: "1.0.0 (d90e234)"}
+    date: 2026-12-24
+maintainers:
+  - y-y-y-y-t
